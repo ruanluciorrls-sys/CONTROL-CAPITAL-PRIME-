@@ -1,4 +1,4 @@
-import { eq, desc, sql, inArray, and, asc, isNull, isNotNull, or } from "drizzle-orm";
+import { eq, desc, sql, inArray, and, asc, isNull, or } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { InsertUser, users, casas, relatorios, contas, userSettings, gastosProxy, Casa, Relatorio, InsertCasa, InsertRelatorio, Conta, InsertConta, UserSettings, GastoProxy, InsertGastoProxy, slots, Slot, InsertSlot, plataformas, PlataformaDb, InsertPlataforma, pushConfig, PushConfig, pushSubscriptions, PushSubscriptionRow, InsertPushSubscription, receitas, Receita, InsertReceita, pixTags, chavesPix, PixTag, ChavePix, InsertPixTag, InsertChavePix, redeNotas } from "../drizzle/schema";
@@ -11,7 +11,6 @@ import { TRPCError } from "@trpc/server";
 import { operadoresVinculos as ov, operadoresMetas as om } from "../drizzle/schema";
 import { calcularLinhasOperador, centavos, metaOperadorInput, salvarOperacaoInput } from "@shared/operadores";
 import type { z } from "zod";
-import { lerPixProtegido, protegerPix } from "./operadores-pix";
 import { nanoid } from "nanoid";
 
 let _db: ReturnType<typeof drizzle> | null = null;
@@ -197,7 +196,7 @@ export async function ensureOperadoresSchema() {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('capital-prime:operadores'))`);
     await tx.execute(sql`CREATE TABLE IF NOT EXISTS operadores_vinculos (
       gestor_id integer NOT NULL REFERENCES users(id), operador_id integer NOT NULL REFERENCES users(id),
-      ativo boolean NOT NULL DEFAULT true, pix text, PRIMARY KEY (gestor_id, operador_id)
+      ativo boolean NOT NULL DEFAULT true, PRIMARY KEY (gestor_id, operador_id)
     )`);
     await tx.execute(sql`CREATE TABLE IF NOT EXISTS operadores_metas (
       id varchar(64) PRIMARY KEY, gestor_id integer NOT NULL, operador_id integer NOT NULL,
@@ -207,7 +206,7 @@ export async function ensureOperadoresSchema() {
       depositado bigint NOT NULL DEFAULT 0, depositos integer NOT NULL DEFAULT 0,
       status text NOT NULL DEFAULT 'enviada' CHECK (status IN ('enviada', 'andamento', 'finalizada')),
       linhas jsonb NOT NULL DEFAULT '[]'::jsonb, revisao integer NOT NULL DEFAULT 0,
-      atualizada_em timestamp NOT NULL DEFAULT NOW(), solicitada_em timestamp, paga_em timestamp, pix_solicitado text,
+      atualizada_em timestamp NOT NULL DEFAULT NOW(),
       FOREIGN KEY (gestor_id, operador_id) REFERENCES operadores_vinculos(gestor_id, operador_id)
     )`);
     await tx.execute(sql`CREATE INDEX IF NOT EXISTS operadores_metas_vinculo ON operadores_metas (gestor_id, operador_id)`);
@@ -220,7 +219,6 @@ export async function ensureOperadoresSchema() {
 
 const vinculoOperador = (gestorId: number, operadorId: number) =>
   and(eq(ov.gestorId, gestorId), eq(ov.operadorId, operadorId));
-const pixContexto = (gestorId: number, operadorId: number) => `operadores-pix:v1:${gestorId}:${operadorId}`;
 const acessoNegado = () => new TRPCError({ code: "FORBIDDEN", message: "Seu vínculo com a equipe não está ativo." });
 const metaNaoEncontrada = () => new TRPCError({ code: "NOT_FOUND", message: "Meta não encontrada." });
 const operacaoMudou = () => new TRPCError({ code: "CONFLICT", message: "A meta mudou em outra sessão. Recarregue a planilha antes de continuar." });
@@ -229,17 +227,17 @@ const resumoOperador = {
   prazo: sql<string>`${om.prazo}::text`, quantidade: om.quantidade, alvo: om.alvo, salario: om.salario,
   status: om.status, receita: om.receita, resultado: om.resultado, revisao: om.revisao,
   depositado: om.depositado, depositos: om.depositos,
-  atualizadaEm: om.atualizadaEm, solicitadaEm: om.solicitadaEm, pagaEm: om.pagaEm,
+  atualizadaEm: om.atualizadaEm,
 };
 const detalheOperador = { ...resumoOperador, linhas: om.linhas };
 
-async function comOperadorAtivo<T>(gestorId: number, operadorId: number, executar: (tx: TransacaoDb, pix: string | null) => Promise<T>) {
+async function comOperadorAtivo<T>(gestorId: number, operadorId: number, executar: (tx: TransacaoDb) => Promise<T>) {
   const db = await ensureOperadoresSchema();
   return db.transaction(async tx => {
-    const [vinculo] = await tx.select({ pix: ov.pix }).from(ov)
+    const [vinculo] = await tx.select({ ativo: ov.ativo }).from(ov)
       .where(and(vinculoOperador(gestorId, operadorId), eq(ov.ativo, true))).for("share");
     if (!vinculo) throw acessoNegado();
-    return executar(tx, vinculo.pix);
+    return executar(tx);
   });
 }
 
@@ -265,7 +263,7 @@ export async function cadastrarOperador(gestorId: number, email: string) {
 
 export async function desativarOperador(gestorId: number, operadorId: number) {
   const db = await ensureOperadoresSchema();
-  await db.update(ov).set({ ativo: false, pix: null }).where(vinculoOperador(gestorId, operadorId));
+  await db.update(ov).set({ ativo: false }).where(vinculoOperador(gestorId, operadorId));
 }
 
 export async function listarEquipeOperadores(gestorId: number) {
@@ -287,8 +285,7 @@ export async function enviarMetaOperador(gestorId: number, input: z.infer<typeof
 }
 
 export async function listarMinhasMetasOperador(gestorId: number, operadorId: number) {
-  return comOperadorAtivo(gestorId, operadorId, async (tx, pix) => ({
-    temPix: Boolean(pix),
+  return comOperadorAtivo(gestorId, operadorId, async tx => ({
     metas: await tx.select(resumoOperador).from(om).where(and(eq(om.gestorId, gestorId), eq(om.operadorId, operadorId)))
       .orderBy(desc(om.atualizadaEm)),
   }));
@@ -328,44 +325,6 @@ export async function salvarMetaOperador(gestorId: number, operadorId: number, i
     if (!meta) throw operacaoMudou();
     return meta;
   });
-}
-
-export async function salvarPixOperador(gestorId: number, operadorId: number, pix: string) {
-  const db = await ensureOperadoresSchema();
-  const segredo = protegerPix(pix, pixContexto(gestorId, operadorId));
-  const [salvo] = await db.update(ov).set({ pix: segredo })
-    .where(and(vinculoOperador(gestorId, operadorId), eq(ov.ativo, true))).returning({ ativo: ov.ativo });
-  if (!salvo) throw acessoNegado();
-}
-
-export async function solicitarPagamentoOperador(gestorId: number, operadorId: number, id: string) {
-  return comOperadorAtivo(gestorId, operadorId, async (tx, pix) => {
-    if (!pix) throw new TRPCError({ code: "BAD_REQUEST", message: "Cadastre sua chave Pix antes de solicitar." });
-    const agora = new Date();
-    const [meta] = await tx.update(om).set({ pixSolicitado: pix, solicitadaEm: agora, atualizadaEm: agora })
-      .where(and(eq(om.id, id), eq(om.gestorId, gestorId), eq(om.operadorId, operadorId), eq(om.status, "finalizada"),
-        sql`${om.salario} > 0`, isNull(om.solicitadaEm))).returning(detalheOperador);
-    if (!meta) throw new TRPCError({ code: "CONFLICT", message: "O pagamento não está disponível ou já foi solicitado." });
-    return meta;
-  });
-}
-
-export async function consultarPixSolicitadoOperador(gestorId: number, id: string) {
-  const db = await ensureOperadoresSchema();
-  const [meta] = await db.select({ pix: om.pixSolicitado, operadorId: om.operadorId }).from(om)
-    .where(and(eq(om.id, id), eq(om.gestorId, gestorId), isNotNull(om.solicitadaEm), isNull(om.pagaEm)));
-  if (!meta?.pix) throw metaNaoEncontrada();
-  return { pix: lerPixProtegido(meta.pix, pixContexto(gestorId, meta.operadorId)) };
-}
-
-export async function registrarPagamentoOperador(gestorId: number, id: string) {
-  const db = await ensureOperadoresSchema();
-  const agora = new Date();
-  const [meta] = await db.update(om).set({ pagaEm: agora, atualizadaEm: agora, pixSolicitado: null })
-    .where(and(eq(om.id, id), eq(om.gestorId, gestorId), isNotNull(om.solicitadaEm), isNull(om.pagaEm)))
-    .returning(resumoOperador);
-  if (!meta) throw new TRPCError({ code: "CONFLICT", message: "Não há uma solicitação pendente para esta meta." });
-  return meta;
 }
 
 export async function createUserWithPassword(data: {

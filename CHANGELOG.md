@@ -11,7 +11,7 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 ### Adicionado
 - Piloto de Operadores exclusivo do administrador principal: vínculo por e-mail, envio de metas CPA ou Recarga, planilha com salvamento automático e acompanhamento das metas, dos prazos e do resultado.
-- Área Metas recebidas para contas vinculadas, com cadastro criptografado de chave Pix e solicitação de pagamento após finalizar. O administrador registra pagamentos feitos fora do painel.
+- Área Metas recebidas para contas vinculadas, com confirmação do baú e histórico de relatórios finalizados. O salário combinado fica apenas como informação da meta.
 
 ### Segurança
 - Produção exige um segredo de sessão configurado. Dados do piloto ficam separados das operações pessoais e protegidos por vínculo no servidor.

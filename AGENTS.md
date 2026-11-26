@@ -70,7 +70,7 @@ todo.md          → histórico de tarefas (legado, quase tudo concluído)
 5. A ordem dos cartões de relatórios ativos é uma preferência privada da conta (tabela `ordemRelatorios`), não parte da aparência compartilhada.
 6. O feed por plataforma só expõe publicações conscientes dos operadores: avisos, jogos, observação, nome público e data. Não consulta relatórios de outras contas no cliente nem republica histórico privado.
 7. O piloto de Operadores usa tabelas próprias (`operadores_vinculos`, `operadores_metas`) com RLS e filtro no servidor por gestor e operador. Não autorize outros administradores só pela UI. As gravações usam revisão para proteger contra sobrescrita entre abas. Salário não compõe o resultado da planilha.
-8. Solicitar pagamento congela a chave Pix criptografada para aquela meta. Apenas o gestor revela a chave de um pedido pendente; marcar como pago só registra a conferência e remove a cópia do pedido, sem integração bancária.
+8. O salário combinado do operador é informativo. A área não cadastra chaves Pix nem solicita ou registra pagamentos.
 
 ## 4. Convenções (siga para manter consistência)
 
@@ -97,7 +97,7 @@ npm test         # vitest — ⚠ alguns testes falham por env/setup
 ```
 Variáveis de ambiente (Fly secrets / `.env`): `DATABASE_URL`/Supabase, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`. Há fallback embutido para as chaves VAPID.
 
-Produção precisa de `JWT_SECRET` aleatório com pelo menos 32 caracteres para iniciar sessões. Trocar esse segredo exige novo login de todos. O Pix de Operadores exige `OPERADORES_PIX_KEY` (32 bytes aleatórios em hexadecimal); não o exponha ao cliente nem o troque sem planejar migração das chaves criptografadas.
+Produção precisa de `JWT_SECRET` aleatório com pelo menos 32 caracteres para iniciar sessões. Trocar esse segredo exige novo login de todos.
 
 **Deploy (AUTOMÁTICO no `git push origin main`)**: não precisa deploy manual.
 - **Frontend (Vercel)**: build automático a cada push.

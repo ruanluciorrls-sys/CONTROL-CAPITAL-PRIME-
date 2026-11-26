@@ -38,7 +38,6 @@ export const operadoresVinculos = pgTable("operadores_vinculos", {
   gestorId: integer("gestor_id").notNull().references(() => users.id),
   operadorId: integer("operador_id").notNull().references(() => users.id),
   ativo: boolean("ativo").notNull().default(true),
-  pix: text("pix"),
 }, t => [primaryKey({ columns: [t.gestorId, t.operadorId] })]);
 
 export const operadoresMetas = pgTable("operadores_metas", {
@@ -60,9 +59,6 @@ export const operadoresMetas = pgTable("operadores_metas", {
   linhas: jsonb("linhas").$type<LinhaOperador[]>().notNull().default([]),
   revisao: integer("revisao").notNull().default(0),
   atualizadaEm: timestamp("atualizada_em").notNull().defaultNow(),
-  solicitadaEm: timestamp("solicitada_em"),
-  pagaEm: timestamp("paga_em"),
-  pixSolicitado: text("pix_solicitado"),
 }, t => [
   foreignKey({ columns: [t.gestorId, t.operadorId], foreignColumns: [operadoresVinculos.gestorId, operadoresVinculos.operadorId] }),
   index("operadores_metas_vinculo").on(t.gestorId, t.operadorId),

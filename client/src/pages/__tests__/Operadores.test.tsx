@@ -8,14 +8,14 @@ const dados = vi.hoisted(() => {
     meta: { id: "m", operadorId: 2, nome: "CPA teste", plataforma: "Rede teste", prazo: "2026-12-01",
       alvo: 100000, quantidade: 10, salario: 25000, status: "andamento", linhas: [],
       depositado: 0, depositos: 0, receita: 0, resultado: 0, revisao: 3, atualizadaEm: agora,
-      solicitadaEm: null as Date | null, pagaEm: null },
-    salvar: vi.fn(), solicitar: vi.fn(), salvarPix: vi.fn(), reset: vi.fn(),
+    },
+    salvar: vi.fn(),
   };
 });
 
 vi.mock("@/lib/trpc", () => ({
   trpc: { operadores: {
-    minhasMetas: { useQuery: () => ({ data: { temPix: true, metas: [dados.meta] } }) },
+    minhasMetas: { useQuery: () => ({ data: { metas: [dados.meta] } }) },
     minhaMeta: { useQuery: () => ({ data: dados.meta }) },
   } },
 }));
@@ -23,8 +23,6 @@ vi.mock("@/contexts/AppContext", () => ({
   useAcoesEquipeOperadores: () => ({
     iniciar: { isPending: false },
     salvar: { mutateAsync: dados.salvar, isPending: false },
-    solicitar: { mutateAsync: dados.solicitar, isPending: false },
-    salvarPix: { mutateAsync: dados.salvarPix, reset: dados.reset, isPending: false },
   }),
 }));
 vi.mock("@/components/RelatorioSpreadsheet", () => ({
@@ -35,11 +33,8 @@ vi.mock("@/components/RelatorioSpreadsheet", () => ({
 
 beforeEach(() => {
   dados.meta.status = "andamento";
-  dados.meta.solicitadaEm = null;
   vi.resetAllMocks();
   dados.salvar.mockImplementation(async entrada => ({ ...dados.meta, ...entrada, revisao: entrada.revisao + 1 }));
-  dados.solicitar.mockResolvedValue({});
-  dados.salvarPix.mockResolvedValue(undefined);
 });
 
 it("salva ciclos automaticamente e exige a confirmacao do bau para finalizar", async () => {
@@ -57,17 +52,12 @@ it("salva ciclos automaticamente e exige a confirmacao do bau para finalizar", a
   await waitFor(() => expect(dados.salvar.mock.calls[1][0]).toMatchObject({ id: "m", revisao: 4, bauConfirmado: true }));
 });
 
-it("cadastra a chave sem exibir o valor salvo e pede confirmacao para solicitar", async () => {
+it("mostra o relatorio finalizado e o salario combinado sem acoes de pagamento", () => {
   dados.meta.status = "finalizada";
   render(<Operadores gestor={false} />);
-  const entrada = screen.getByLabelText("Nova chave Pix");
-  fireEvent.change(entrada, { target: { value: "pay@example.test" } });
-  fireEvent.click(screen.getByRole("button", { name: "Salvar chave" }));
-  await waitFor(() => expect(dados.salvarPix).toHaveBeenCalledWith({ pix: "pay@example.test" }));
-  await waitFor(() => expect(entrada).toHaveValue(""));
-  fireEvent.click(screen.getByRole("button", { name: "Ver relatório e pagamento" }));
-  fireEvent.click(screen.getByRole("button", { name: "Solicitar pagamento" }));
-  expect(dados.solicitar).not.toHaveBeenCalled();
-  fireEvent.click(screen.getAllByRole("button", { name: "Solicitar pagamento" }).at(-1)!);
-  await waitFor(() => expect(dados.solicitar).toHaveBeenCalledWith({ id: "m" }));
+  fireEvent.click(screen.getByRole("button", { name: "Ver relatório finalizado" }));
+  expect(screen.getByRole("heading", { name: "CPA teste · Finalizada" })).toBeInTheDocument();
+  expect(screen.getByText(/salário combinado: R\$\s*250,00/i)).toBeInTheDocument();
+  expect(screen.queryByText(/chave pix|solicitar pagamento|marcar como pago/i)).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Salvar alterações" })).not.toBeInTheDocument();
 });

@@ -19,11 +19,11 @@ import { sdk } from "./_core/sdk";
 import fs from "fs";
 import path from "path";
 import { TRPCError } from "@trpc/server";
-import { identificadorMeta, metaOperadorInput, pixOperadorInput, salvarOperacaoInput } from "@shared/operadores";
+import { identificadorMeta, metaOperadorInput, salvarOperacaoInput } from "@shared/operadores";
 import {
-  cadastrarOperador, consultarMetaOperador, consultarPixSolicitadoOperador, desativarOperador,
+  cadastrarOperador, consultarMetaOperador, desativarOperador,
   enviarMetaOperador, iniciarMetaOperador, listarEquipeOperadores, listarMinhasMetasOperador,
-  operadorTemAcesso, registrarPagamentoOperador, salvarMetaOperador, salvarPixOperador, solicitarPagamentoOperador,
+  operadorTemAcesso, salvarMetaOperador,
 } from "./db";
 
 const plataformaInput = z.object({
@@ -141,13 +141,6 @@ export const appRouter = router({
       .mutation(({ ctx, input }) => enviarMetaOperador(ctx.user.id, input)),
     acompanhar: primaryAdminProcedure.input(z.object({ id: identificadorMeta }))
       .query(({ ctx, input }) => consultarMetaOperador(ctx.user.id, input.id)),
-    verPix: primaryAdminProcedure.input(z.object({ id: identificadorMeta }))
-      .mutation(({ ctx, input }) => {
-        ctx.res.setHeader("Cache-Control", "private, no-store");
-        return consultarPixSolicitadoOperador(ctx.user.id, input.id);
-      }),
-    registrarPagamento: primaryAdminProcedure.input(z.object({ id: identificadorMeta }))
-      .mutation(({ ctx, input }) => registrarPagamentoOperador(ctx.user.id, input.id)),
     minhasMetas: operadorProcedure.query(({ ctx }) => listarMinhasMetasOperador(ctx.gestorId, ctx.user.id)),
     minhaMeta: operadorProcedure.input(z.object({ id: identificadorMeta }))
       .query(({ ctx, input }) => consultarMetaOperador(ctx.gestorId, input.id, ctx.user.id)),
@@ -155,10 +148,6 @@ export const appRouter = router({
       .mutation(({ ctx, input }) => iniciarMetaOperador(ctx.gestorId, ctx.user.id, input.id)),
     salvar: operadorProcedure.input(salvarOperacaoInput)
       .mutation(({ ctx, input }) => salvarMetaOperador(ctx.gestorId, ctx.user.id, input)),
-    salvarPix: operadorProcedure.input(z.object({ pix: pixOperadorInput }))
-      .mutation(({ ctx, input }) => salvarPixOperador(ctx.gestorId, ctx.user.id, input.pix)),
-    solicitarPagamento: operadorProcedure.input(z.object({ id: identificadorMeta }))
-      .mutation(({ ctx, input }) => solicitarPagamentoOperador(ctx.gestorId, ctx.user.id, input.id)),
   }),
 
   // Admin router — apenas admins podem usar

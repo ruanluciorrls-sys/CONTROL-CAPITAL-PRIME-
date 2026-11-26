@@ -53,14 +53,8 @@ export function useAcoesEquipeOperadores() {
     cadastrar: trpc.operadores.cadastrar.useMutation({ onSuccess: atualizarEquipe }),
     desativar: trpc.operadores.desativar.useMutation({ onSuccess: atualizarEquipe }),
     enviar: trpc.operadores.enviar.useMutation({ onSuccess: atualizarEquipe }),
-    verPix: trpc.operadores.verPix.useMutation({ gcTime: 0 }),
-    pagar: trpc.operadores.registrarPagamento.useMutation({ onSuccess: atualizarEquipe }),
     iniciar: trpc.operadores.iniciar.useMutation({ onSuccess: atualizarPlanilha }),
     salvar: trpc.operadores.salvar.useMutation({
-      onSuccess: meta => { utils.operadores.minhaMeta.setData({ id: meta.id }, meta); atualizarMinhasMetas(); },
-    }),
-    salvarPix: trpc.operadores.salvarPix.useMutation({ gcTime: 0, onSuccess: atualizarMinhasMetas }),
-    solicitar: trpc.operadores.solicitarPagamento.useMutation({
       onSuccess: meta => { utils.operadores.minhaMeta.setData({ id: meta.id }, meta); atualizarMinhasMetas(); },
     }),
   };

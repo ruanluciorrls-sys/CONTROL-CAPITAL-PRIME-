@@ -33,9 +33,3 @@ export const salvarOperacaoInput = z.object({
   linhas: z.array(valoresLinha).max(500),
   bauConfirmado: z.literal(true).optional(),
 });
-
-export const pixOperadorInput = z.string().trim().min(1).max(320).refine(chave =>
-  z.string().email().safeParse(chave).success ||
-  /^(?:\d{11}|\d{14}|\+55\d{10,11}|[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12})$/i.test(chave),
-  "Informe e-mail, CPF/CNPJ sem pontuação, celular com +55 ou chave aleatória.",
-);

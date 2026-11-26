@@ -3,7 +3,7 @@ import type { FormEvent, ReactNode } from "react";
 import type { inferRouterOutputs } from "@trpc/server";
 import { TRPCClientError } from "@trpc/client";
 import type { AppRouter } from "../../../server/routers";
-import { ClipboardCheck, KeyRound, Users } from "lucide-react";
+import { ClipboardCheck, Users } from "lucide-react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { useAcoesEquipeOperadores } from "@/contexts/AppContext";
@@ -11,7 +11,7 @@ import { useConfirm } from "@/hooks/useConfirm";
 import { navigateToTab } from "@/lib/navigate";
 import RelatorioSpreadsheet from "@/components/RelatorioSpreadsheet";
 import type { RelatorioRow } from "@/lib/types";
-import { calcularLinhasOperador, centavos, metaOperadorInput, pixOperadorInput } from "@shared/operadores";
+import { calcularLinhasOperador, centavos, metaOperadorInput } from "@shared/operadores";
 
 type Saidas = inferRouterOutputs<AppRouter>["operadores"];
 type Meta = Saidas["equipe"]["metas"][number];
@@ -48,7 +48,7 @@ export default function Operadores({ gestor }: { gestor: boolean }) {
           <span className="rounded-full border border-[#d4a017]/40 px-2 py-1 text-xs font-bold text-[#d4a017]">Piloto</span>
         </div>
         <p className="mt-2 text-sm text-muted-foreground">
-          {gestor ? "Atribua metas, acompanhe os resultados salvos e confira solicitações de pagamento." : "Acesse as metas atribuídas a você, registre os ciclos e solicite o pagamento combinado."}
+          {gestor ? "Atribua metas e acompanhe os prazos e resultados salvos." : "Acesse as metas atribuídas a você, registre os ciclos e finalize seus relatórios."}
         </p>
       </header>
       {gestor ? <PainelGestor /> : <PainelOperador />}
@@ -60,12 +60,12 @@ function PainelGestor() {
   const acoes = useAcoesEquipeOperadores();
   const equipe = trpc.operadores.equipe.useQuery(undefined, { refetchInterval: 12000 });
   const [selecionada, setSelecionada] = useState("");
-  const [filtro, setFiltro] = useState<"todas" | "andamento" | "finalizada" | "pagamento">("todas");
+  const [filtro, setFiltro] = useState<"todas" | Meta["status"]>("todas");
   const relatorioRef = useRef<HTMLDivElement>(null);
   const { confirm, confirmEl } = useConfirm();
   const pessoas = equipe.data?.pessoas ?? [];
   const metas = equipe.data?.metas ?? [];
-  const visiveis = metas.filter(meta => filtro === "todas" || (filtro === "pagamento" ? meta.solicitadaEm && !meta.pagaEm : meta.status === filtro));
+  const visiveis = metas.filter(meta => filtro === "todas" || meta.status === filtro);
   const ativas = pessoas.filter(pessoa => pessoa.ativo);
   const metaAtual = metas.find(meta => meta.id === selecionada);
   useEffect(() => {
@@ -96,7 +96,7 @@ function PainelGestor() {
           <div key={pessoa.id} className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2">
             <div className="min-w-0 break-all text-sm"><b>{pessoa.nome || pessoa.email}</b><p className="text-muted-foreground">{pessoa.email} · {pessoa.ativo ? "Ativo" : "Desativado"}</p></div>
             {pessoa.ativo && <button className={botao} disabled={acoes.desativar.isPending} onClick={async () => {
-              if (!(await confirm({ mensagem: "O operador perde acesso às metas e precisa cadastrar a chave novamente se for reativado. Seu histórico e os pedidos pendentes serão mantidos.", confirmar: "Desativar", perigo: true }))) return;
+              if (!(await confirm({ mensagem: "O operador perde acesso às metas. O histórico da equipe será mantido.", confirmar: "Desativar", perigo: true }))) return;
               try {
                 await acoes.desativar.mutateAsync({ operadorId: pessoa.id });
                 toast.success("Acesso à equipe desativado.");
@@ -111,8 +111,8 @@ function PainelGestor() {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div><h3 className="font-bold">Acompanhamento</h3><p className="text-xs text-muted-foreground">Atualiza a cada 12 segundos com a tela aberta.</p></div>
         <select aria-label="Filtrar metas" className={campo + " sm:w-auto"} value={filtro} onChange={e => setFiltro(e.target.value as typeof filtro)}>
-          <option value="todas">Todas as metas</option><option value="andamento">Em andamento</option>
-          <option value="finalizada">Finalizadas</option><option value="pagamento">Pagamentos pendentes</option>
+          <option value="todas">Todas as metas</option><option value="enviada">Não iniciadas</option>
+          <option value="andamento">Em andamento</option><option value="finalizada">Finalizadas</option>
         </select>
       </div>
       {equipe.isPending && <p role="status">Carregando equipe...</p>}
@@ -181,7 +181,7 @@ function Cartao({ meta, pessoa, acao }: { meta: Meta; pessoa?: string | null; ac
     <p className="text-sm">Alvo: <b>{dinheiro(meta.alvo)}</b>{meta.quantidade !== null && " · " + meta.quantidade + " depósitos"}</p>
     <p className="text-sm">Depositado: <b>{dinheiro(meta.depositado)}</b>{meta.quantidade !== null && " · " + meta.depositos + " de " + meta.quantidade}</p>
     <p className="text-sm">Resultado: <b className={meta.resultado >= 0 ? "text-green-500" : "text-red-400"}>{dinheiro(meta.resultado)}</b></p>
-    <p className="text-sm">Salário: <b>{dinheiro(meta.salario)}</b>{meta.pagaEm ? " · Pago" : meta.solicitadaEm ? " · Solicitado" : ""}</p>
+    <p className="text-sm">Salário combinado: <b>{dinheiro(meta.salario)}</b></p>
     <p className="text-xs text-muted-foreground">Última atividade: {quando(meta.atualizadaEm)}</p>
     {acao}
   </article>;
@@ -201,8 +201,6 @@ function ResumoLinhas({ meta }: { meta: Detalhe }) {
 }
 
 function AcompanharMeta({ id }: { id: string }) {
-  const { verPix, pagar } = useAcoesEquipeOperadores();
-  const { confirm, confirmEl } = useConfirm();
   const detalhe = trpc.operadores.acompanhar.useQuery({ id }, { refetchInterval: 12000 });
   const meta = detalhe.data;
   if (!meta) return <p role={detalhe.isError ? "alert" : "status"}>{detalhe.isError ? "Não foi possível abrir o relatório." : "Carregando relatório..."}</p>;
@@ -211,25 +209,6 @@ function AcompanharMeta({ id }: { id: string }) {
     <h3 className="text-lg font-bold break-words">{meta.nome}</h3>
     <p className="text-sm">Receita da operação: {dinheiro(meta.receita)} · Resultado salvo: {dinheiro(meta.resultado)}</p>
     <ResumoLinhas meta={meta} />
-    {meta.pagaEm && <p className="text-sm">Pagamento registrado em {quando(meta.pagaEm)}.</p>}
-    {meta.solicitadaEm && !meta.pagaEm && <div className="space-y-3 rounded-xl border border-[#d4a017]/35 p-3">
-      <h4 className="font-bold">Pagamento solicitado · {dinheiro(meta.salario)}</h4>
-      <p className="text-sm text-muted-foreground">Confira o titular no seu banco. Só marque como pago depois da transferência fora do painel.</p>
-      {verPix.data ? <div className="flex flex-wrap items-center gap-2">
-        <code className="break-all rounded bg-muted px-2 py-1">{verPix.data.pix}</code>
-        <button className={botao} onClick={async () => {
-          try { await navigator.clipboard.writeText(verPix.data.pix); toast.success("Chave copiada."); }
-          catch { toast.error("Não foi possível copiar. Selecione a chave e copie manualmente."); }
-        }}>Copiar chave</button>
-        <button className={botao} onClick={() => verPix.reset()}>Ocultar chave</button>
-      </div> : <button className={botao} disabled={verPix.isPending} onClick={() => verPix.mutate({ id }, { onError: erro })}>Ver chave Pix</button>}
-      <button className={destaque} disabled={pagar.isPending} onClick={async () => {
-        if (!(await confirm({ mensagem: "Você já pagou " + dinheiro(meta.salario) + " fora do painel? Esta ação só registra o pagamento, não envia Pix.", confirmar: "Registrar como pago" }))) return;
-        try { await pagar.mutateAsync({ id }); verPix.reset(); await detalhe.refetch(); toast.success("Pagamento registrado."); }
-        catch (e) { erro(e); }
-      }}>Marcar como pago</button>
-    </div>}
-    {confirmEl}
   </section>;
 }
 
@@ -246,60 +225,33 @@ function PainelOperador() {
   const data = minhas.data;
   if (!data) return null;
 
-  async function salvarPix(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const form = e.currentTarget;
-    const entrada = pixOperadorInput.safeParse(new FormData(form).get("pix"));
-    if (!entrada.success) { toast.error(entrada.error.issues[0].message); return; }
-    try {
-      await acoes.salvarPix.mutateAsync({ pix: entrada.data });
-      form.reset();
-      toast.success("Chave Pix cadastrada.");
-    } catch (e) { erro(e); }
-    finally { acoes.salvarPix.reset(); }
-  }
-
   return <>
     {minhas.isError && <p role="status" className="text-sm text-amber-500">Sem atualização das metas no momento. O rascunho continua aberto.</p>}
-    <form className={painel + " space-y-2"} onSubmit={salvarPix}>
-      <h3 className="flex items-center gap-2 font-bold"><KeyRound size={18} className="text-[#d4a017]" /> Minha chave Pix</h3>
-      <p className="text-sm text-muted-foreground">
-        {data.temPix ? "Você já tem uma chave cadastrada. Salvar outra chave só afeta pedidos novos." : "Cadastre uma chave da sua titularidade para poder solicitar o pagamento."}
-      </p>
-      <div className="grid items-end gap-2 sm:grid-cols-[1fr_auto]">
-        <Campo nome={data.temPix ? "Nova chave Pix" : "Chave Pix"}><input type="password" className={campo} autoComplete="off" name="pix" maxLength={320} required /></Campo>
-        <button className={destaque} disabled={acoes.salvarPix.isPending}>Salvar chave</button>
-      </div>
-    </form>
     {selecionada ? <div className="space-y-3">
       <button className={botao} onClick={async () => {
         if (!alteracoesLocais || await confirm({ mensagem: "Alterações ainda não salvas nesta planilha serão descartadas.", confirmar: "Voltar para as metas" })) setSelecionada("");
       }}>Voltar para as metas</button>
-      <MinhaMeta key={selecionada} id={selecionada} temPix={data.temPix} acoes={acoes} onAlteracao={setAlteracoesLocais} />
+      <MinhaMeta key={selecionada} id={selecionada} salvar={acoes.salvar} onAlteracao={setAlteracoesLocais} />
     </div> : <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {!data.metas.length && <p className="text-sm text-muted-foreground">Você ainda não recebeu nenhuma meta.</p>}
       {data.metas.map(meta => <Cartao key={meta.id} meta={meta} acao={
         <button className={destaque} disabled={acoes.iniciar.isPending} onClick={async () => {
           try { if (meta.status === "enviada") await acoes.iniciar.mutateAsync({ id: meta.id }); setSelecionada(meta.id); }
           catch (e) { erro(e); }
-        }}>{meta.status === "enviada" ? "Iniciar operação CPA" : meta.status === "finalizada" ? "Ver relatório e pagamento" : "Abrir planilha"}</button>
+        }}>{meta.status === "enviada" ? "Iniciar operação" : meta.status === "finalizada" ? "Ver relatório finalizado" : "Abrir planilha"}</button>
       } />)}
     </section>}
     {confirmEl}
   </>;
 }
 
-function MinhaMeta({ id, temPix, acoes, onAlteracao }: { id: string; temPix: boolean; acoes: Acoes; onAlteracao: (v: boolean) => void }) {
+function MinhaMeta({ id, salvar, onAlteracao }: { id: string; salvar: Acoes["salvar"]; onAlteracao: (v: boolean) => void }) {
   const [reset, setReset] = useState(0);
-  const detalhe = trpc.operadores.minhaMeta.useQuery({ id }, {
-    refetchOnWindowFocus: false, refetchOnReconnect: false, retry: false,
-    refetchInterval: query => query.state.data?.status === "finalizada" && !query.state.data.pagaEm ? 12000 : false,
-  });
-  const { confirm, confirmEl } = useConfirm();
+  const detalhe = trpc.operadores.minhaMeta.useQuery({ id }, { refetchOnWindowFocus: false, refetchOnReconnect: false, retry: false });
   const meta = detalhe.data;
   if (detalhe.isError && (!meta || detalhe.error.data?.code === "FORBIDDEN")) return <p role="alert">{detalhe.error.message}</p>;
   if (!meta) return <p role="status">Carregando planilha...</p>;
-  if (meta.status === "andamento") return <EditorMeta key={reset} meta={meta} salvar={acoes.salvar} onAlteracao={onAlteracao} recarregar={async () => {
+  if (meta.status === "andamento") return <EditorMeta key={reset} meta={meta} salvar={salvar} onAlteracao={onAlteracao} recarregar={async () => {
     const consulta = await detalhe.refetch();
     if (consulta.isSuccess) setReset(r => r + 1);
     else toast.error("Não foi possível recarregar. O rascunho foi mantido.");
@@ -308,17 +260,6 @@ function MinhaMeta({ id, temPix, acoes, onAlteracao }: { id: string; temPix: boo
     <h3 className="text-lg font-bold break-words">{meta.nome} · {statusTexto[meta.status]}</h3>
     <p>Resultado: {dinheiro(meta.resultado)} · Salário combinado: {dinheiro(meta.salario)}</p>
     <ResumoLinhas meta={meta} />
-    {meta.pagaEm ? <p>Pagamento registrado em {quando(meta.pagaEm)}.</p>
-      : meta.solicitadaEm ? <p role="status">Pagamento solicitado. Aguarde a conferência do administrador.</p>
-      : meta.status === "finalizada" && meta.salario > 0 && <>
-        {!temPix && <p className="text-sm text-muted-foreground">Cadastre sua chave Pix acima para poder solicitar.</p>}
-        <button className={destaque} disabled={!temPix || acoes.solicitar.isPending} onClick={async () => {
-          if (!(await confirm({ mensagem: "Solicitar " + dinheiro(meta.salario) + " com a chave Pix cadastrada?", confirmar: "Solicitar pagamento" }))) return;
-          try { await acoes.solicitar.mutateAsync({ id }); toast.success("Solicitação enviada ao administrador."); }
-          catch (e) { erro(e); }
-        }}>Solicitar pagamento</button>
-      </>}
-    {confirmEl}
   </section>;
 }
 
