@@ -117,8 +117,9 @@ function AppContent() {
   }, []);
 
   const renderContent = (tab: string) => {
+    const dashboard = <Dashboard mostrarOperadores={podeGerirOperadores} />;
     switch (tab) {
-      case "dashboard": return <Dashboard />;
+      case "dashboard": return dashboard;
       case "faturamento": return <Faturamento />;
       case "gasto-proxy": return <GastoProxy />;
       case "gerenciar-casas": return <MinhasOperacoes />;
@@ -127,10 +128,10 @@ function AppContent() {
       case "calendario": return <Calendario />;
       case "editar-dados": return <EditarDados />;
       case "slots": return <Slots />;
-      case "operadores": return podeGerirOperadores ? <Operadores gestor /> : <Dashboard />;
-      case "metas-recebidas": return podeUsarAreaOperador ? <Operadores gestor={false} /> : <Dashboard />;
-      case "admin": return canUseAdmin ? <AdminPanel /> : <Dashboard />;
-      default: return <Dashboard />;
+      case "operadores": return podeGerirOperadores ? <Operadores gestor /> : dashboard;
+      case "metas-recebidas": return podeUsarAreaOperador ? <Operadores gestor={false} /> : dashboard;
+      case "admin": return canUseAdmin ? <AdminPanel /> : dashboard;
+      default: return dashboard;
     }
   };
 

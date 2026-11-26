@@ -9,7 +9,6 @@ import {
   Activity,
   TrendingDown,
   TrendingUp,
-  Target,
   Edit3,
   X,
   BarChart3,
@@ -21,7 +20,9 @@ import {
   Award,
   Percent,
 } from "lucide-react";
-import { useApp } from "@/contexts/AppContext";
+import { useApp, useMetaFaturamento } from "@/contexts/AppContext";
+import { dataFinanceira, diaEmBrasilia, progressoDaMeta, somarDias } from "@shared/meta-faturamento";
+import FaturamentoMeta, { ProgressoFaturamento } from "./FaturamentoMeta";
 const GraficoResultado = lazy(() => import("./FaturamentoGraficos").then(mod => ({ default: mod.GraficoResultado })));
 const GraficoComparativo = lazy(() => import("./FaturamentoGraficos").then(mod => ({ default: mod.GraficoComparativo })));
 const GraficoLucroHistorico = lazy(() => import("./FaturamentoGraficos").then(mod => ({ default: mod.GraficoLucroHistorico })));
@@ -31,7 +32,7 @@ function CarregandoGrafico({ altura }: { altura: number }) {
 }
 
 const HISTORICO_KEY = "faturamento-historico-v1";
-const META_KEY = "faturamento-meta-v1";
+const rotulosPeriodo = { hoje: "Hoje", "7dias": "Últimos 7 dias", mes: "Mês atual", total: "Histórico" };
 
 interface HistoricoMes {
   mes: string; // "2026-06"
@@ -73,7 +74,8 @@ function parseLocalDate(value?: string | Date | null): Date | null {
 }
 
 export default function Faturamento() {
-  const { state } = useApp();
+  const { state, relatoriosSincronizadosEm } = useApp();
+  const acoesMeta = useMetaFaturamento();
   const { data: gastosProxyList = [] } = trpc.gastosProxy.list.useQuery();
   const { data: receitasList = [] } = trpc.receitas.list.useQuery();
   const utilsFat = trpc.useUtils();
@@ -82,11 +84,11 @@ export default function Faturamento() {
   const deletarReceita = trpc.receitas.delete.useMutation({ onSuccess: () => utilsFat.receitas.list.invalidate() });
   const [showAddReceita, setShowAddReceita] = useState(false);
   const [editandoReceitaId, setEditandoReceitaId] = useState<string | null>(null);
-  const [novaReceita, setNovaReceita] = useState({ valor: "", descricao: "", data: new Date().toISOString().slice(0, 10) });
+  const [novaReceita, setNovaReceita] = useState(() => ({ valor: "", descricao: "", data: diaEmBrasilia() }));
 
   const abrirNovaReceita = () => {
     setEditandoReceitaId(null);
-    setNovaReceita({ valor: "", descricao: "", data: new Date().toISOString().slice(0, 10) });
+    setNovaReceita({ valor: "", descricao: "", data: diaEmBrasilia() });
     setShowAddReceita(true);
   };
   const abrirEditarReceita = (r: any) => {
@@ -95,13 +97,8 @@ export default function Faturamento() {
     setShowAddReceita(true);
   };
   const [activeTab, setActiveTab] = useState("visao-geral");
-  const [period, setPeriod] = useState("mes");
+  const [period, setPeriod] = useState<keyof typeof rotulosPeriodo>("mes");
   const [showApresentacao, setShowApresentacao] = useState(false);
-  const [metaGlobal, setMetaGlobal] = useState<number>(() => {
-    try { return JSON.parse(localStorage.getItem(META_KEY) || "100000"); } catch { return 100000; }
-  });
-  const [editandoMeta, setEditandoMeta] = useState(false);
-  const [metaTemp, setMetaTemp] = useState(metaGlobal);
   const [historico, setHistorico] = useState<HistoricoMes[]>(() => {
     try { return JSON.parse(localStorage.getItem(HISTORICO_KEY) || "[]"); } catch { return []; }
   });
@@ -132,17 +129,16 @@ export default function Faturamento() {
   // Calcular lucros do sistema
   const relatoriosFinalizados = state.relatorios.filter((r) => r.status === "finalizado");
 
+  const resultadoRelatorio = (rel: typeof relatoriosFinalizados[number]) =>
+    rel.rows.reduce((s, r) => s + (Number(r.resultado) || 0), 0)
+    + (Number(rel.cooperacao) || 0) + valorRecebidoDoReembolso(rel);
   const calcLucro = (relatorios: typeof relatoriosFinalizados) =>
-    relatorios.reduce((total, rel) => {
-      const resultado = rel.rows.reduce((s, r) => s + (Number(r.resultado) || 0), 0);
-      return total + resultado + (Number(rel.cooperacao) || 0) + valorRecebidoDoReembolso(rel);
-    }, 0);
+    relatorios.reduce((total, rel) => total + resultadoRelatorio(rel), 0);
 
   const hoje = new Date();
-  const inicioHoje = startOfDay(hoje);
-  const fimHoje = endOfDay(hoje);
-  const inicio7Dias = startOfDay(new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - 6));
-  const inicioMes = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
+  const diaHoje = diaEmBrasilia(hoje);
+  const inicio7Dias = somarDias(diaHoje, -6);
+  const inicioMes = diaHoje.slice(0, 7) + "-01";
 
   const getDataFaturamento = (relatorio: typeof relatoriosFinalizados[number]) => {
     return (
@@ -152,10 +148,11 @@ export default function Faturamento() {
     );
   };
 
-  const isRelatorioNoPeriodo = (relatorio: typeof relatoriosFinalizados[number], inicio: Date) => {
-    const data = getDataFaturamento(relatorio);
-    return !!data && data >= inicio && data <= fimHoje;
-  };
+  const diasPorRelatorio = new Map(relatoriosFinalizados.map(rel => [rel.id,
+    dataFinanceira(rel.finalizadoEm) ?? dataFinanceira(rel.atualizadoEm) ?? dataFinanceira(rel.criadoEm)]));
+  const diaDoRelatorio = (rel: typeof relatoriosFinalizados[number]) => diasPorRelatorio.get(rel.id) ?? null;
+  const dentroDoPeriodo = (data: string | null, inicio: string, fim = diaHoje) =>
+    data !== null && data >= inicio && data <= fim;
 
   // Meses com movimento (para o seletor de mês)
   const mesesFinance = (() => {
@@ -168,21 +165,21 @@ export default function Faturamento() {
     return Array.from(set).sort().reverse();
   })();
 
-  const relHoje = relatoriosFinalizados.filter((r) => isRelatorioNoPeriodo(r, inicioHoje));
-  const rel7Dias = relatoriosFinalizados.filter((r) => isRelatorioNoPeriodo(r, inicio7Dias));
-  const relMes = relatoriosFinalizados.filter((r) => isRelatorioNoPeriodo(r, inicioMes));
+  const relHoje = relatoriosFinalizados.filter(r => dentroDoPeriodo(diaDoRelatorio(r), diaHoje));
+  const rel7Dias = relatoriosFinalizados.filter(r => dentroDoPeriodo(diaDoRelatorio(r), inicio7Dias));
+  const relMes = relatoriosFinalizados.filter(r => dentroDoPeriodo(diaDoRelatorio(r), inicioMes));
+  const relAteHoje = relatoriosFinalizados.filter(r => dentroDoPeriodo(diaDoRelatorio(r), ""));
 
   // Receitas manuais (bônus) somam no lucro
-  const sumReceitas = (inicio: Date) =>
-    (receitasList as any[])
-      .filter((r) => { const d = parseLocalDate(r.data); return d && d >= inicio && d <= fimHoje; })
-      .reduce((s, r) => s + (Number(r.valor) || 0), 0);
-  const receitasTotal = (receitasList as any[]).reduce((s, r) => s + (Number(r.valor) || 0), 0);
+  const lancamentosManuais = receitasList.map(r => ({ data: dataFinanceira(r.data), valor: Number(r.valor) || 0 }));
+  const sumReceitas = (inicio: string, fim = diaHoje) =>
+    lancamentosManuais.reduce((s, r) => s + (dentroDoPeriodo(r.data, inicio, fim) ? r.valor : 0), 0);
+  const receitasTotal = sumReceitas("");
 
-  const lucroHoje = calcLucro(relHoje) + sumReceitas(inicioHoje);
+  const lucroHoje = calcLucro(relHoje) + sumReceitas(diaHoje);
   const lucro7Dias = calcLucro(rel7Dias) + sumReceitas(inicio7Dias);
   const lucroMes = calcLucro(relMes) + sumReceitas(inicioMes);
-  const lucroTotal = calcLucro(relatoriosFinalizados) + receitasTotal;
+  const lucroTotal = calcLucro(relAteHoje) + receitasTotal;
 
   const handleAddReceita = () => {
     const valor = parseFloat(novaReceita.valor);
@@ -193,7 +190,7 @@ export default function Faturamento() {
       criarReceita.mutate({ valor: valor.toString(), descricao: novaReceita.descricao || undefined, data: novaReceita.data });
       celebrar({ valor, mensagem: "Receita adicionada! 💰" }); // 🎉 comemora nova receita
     }
-    setNovaReceita({ valor: "", descricao: "", data: new Date().toISOString().slice(0, 10) });
+    setNovaReceita({ valor: "", descricao: "", data: diaEmBrasilia() });
     setEditandoReceitaId(null);
     setShowAddReceita(false);
   };
@@ -206,26 +203,25 @@ export default function Faturamento() {
   const relExibidos =
     period === "hoje" ? relHoje :
     period === "7dias" ? rel7Dias :
-    period === "mes" ? relMes : relatoriosFinalizados;
+    period === "mes" ? relMes : relAteHoje;
 
-  const percentMeta = metaGlobal > 0 ? Math.min((lucroTotal / metaGlobal) * 100, 100) : 0;
+  const meta = acoesMeta.consulta.data;
+  const progresso = meta ? progressoDaMeta(meta, [
+    ...relatoriosFinalizados.map(r => ({ data: diaDoRelatorio(r), valor: resultadoRelatorio(r) })),
+    ...lancamentosManuais,
+  ], diaHoje) : null;
 
   // Comparação: mês atual vs mês anterior (tendência)
-  const inicioMesAnterior = new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1);
-  const fimMesAnterior = endOfDay(new Date(hoje.getFullYear(), hoje.getMonth(), 0));
-  const relMesAnterior = relatoriosFinalizados.filter((r) => {
-    const d = getDataFaturamento(r);
-    return !!d && d >= inicioMesAnterior && d <= fimMesAnterior;
-  });
-  const receitasMesAnterior = (receitasList as any[])
-    .filter((r) => { const d = parseLocalDate(r.data); return d && d >= inicioMesAnterior && d <= fimMesAnterior; })
-    .reduce((s, r) => s + (Number(r.valor) || 0), 0);
+  const fimMesAnterior = somarDias(inicioMes, -1);
+  const inicioMesAnterior = fimMesAnterior.slice(0, 7) + "-01";
+  const relMesAnterior = relatoriosFinalizados.filter(r => dentroDoPeriodo(diaDoRelatorio(r), inicioMesAnterior, fimMesAnterior));
+  const receitasMesAnterior = sumReceitas(inicioMesAnterior, fimMesAnterior);
   const lucroMesAnterior = calcLucro(relMesAnterior) + receitasMesAnterior;
   const variacaoMes = lucroMesAnterior !== 0
     ? ((lucroMes - lucroMesAnterior) / Math.abs(lucroMesAnterior)) * 100
-    : (lucroMes > 0 ? 100 : 0);
-  const labelMesAtual = MESES_NOMES[hoje.getMonth()];
-  const labelMesAnterior = MESES_NOMES[(hoje.getMonth() + 11) % 12];
+    : null;
+  const labelMesAtual = MESES_NOMES[Number(inicioMes.slice(5, 7)) - 1];
+  const labelMesAnterior = MESES_NOMES[Number(inicioMesAnterior.slice(5, 7)) - 1];
 
   const saveHistorico = (novoHistorico: HistoricoMes[]) => {
     setHistorico(novoHistorico);
@@ -245,12 +241,6 @@ export default function Faturamento() {
     setShowAddMes(false);
   };
 
-  const saveMeta = () => {
-    setMetaGlobal(metaTemp);
-    localStorage.setItem(META_KEY, JSON.stringify(metaTemp));
-    setEditandoMeta(false);
-  };
-
   const dadosEvolucao = historico.length > 0 ? historico : [
     { label: "Sem dados", lucro: 0, depositos: 0, saques: 0, operacoes: 0, mes: "" },
   ];
@@ -258,17 +248,26 @@ export default function Faturamento() {
   const corLucro = lucroExibido >= 0 ? "#4ade80" : "#f87171";
 
   // Gastos proxy filtrados pelo período
-  const gastosNoPeriodo = (gastosProxyList as any[]).reduce((sum, g) => {
-    const d = parseLocalDate(g.data);
-    if (!d) return sum;
-    const limite =
-      period === "hoje" ? inicioHoje :
-      period === "7dias" ? inicio7Dias :
-      period === "mes" ? inicioMes : new Date(0);
-    if (d >= limite && d <= fimHoje) return sum + parseFloat(g.valor?.toString() || "0");
-    return sum;
-  }, 0);
+  const limiteGastos = period === "hoje" ? diaHoje : period === "7dias" ? inicio7Dias : period === "mes" ? inicioMes : "";
+  const gastosNoPeriodo = gastosProxyList.reduce((sum, g) =>
+    sum + (dentroDoPeriodo(dataFinanceira(g.data), limiteGastos) ? Number(g.valor) || 0 : 0), 0);
   const lucroRealPeriodo = lucroExibido - gastosNoPeriodo;
+
+  const operacoesAbertas = state.relatorios.filter(r => r.status === "ativo" && r.reembolso !== "pendente");
+  const casasPorId = new Map(state.casas.map(casa => [casa.id, casa]));
+  const prazosOperacoes = operacoesAbertas.map(relatorio =>
+    dataFinanceira(relatorio.prazo || casasPorId.get(relatorio.casaId)?.prazo));
+  const atrasadas = prazosOperacoes.filter(prazo => prazo && prazo < diaHoje).length;
+  const vencemHoje = prazosOperacoes.filter(prazo => prazo === diaHoje).length;
+  const limiteProximo = somarDias(diaHoje, 2);
+  const vencemEmBreve = prazosOperacoes.filter(prazo => prazo && prazo > diaHoje && prazo <= limiteProximo).length;
+  const alertas = [
+    ...(atrasadas ? [atrasadas + (atrasadas === 1 ? " operação com prazo vencido." : " operações com prazo vencido.")] : []),
+    ...(vencemHoje ? [vencemHoje + (vencemHoje === 1 ? " operação vence hoje." : " operações vencem hoje.")] : []),
+    ...(vencemEmBreve ? [vencemEmBreve + (vencemEmBreve === 1 ? " operação vence nos próximos 2 dias." : " operações vencem nos próximos 2 dias.")] : []),
+    ...(progresso && !progresso.atingida && progresso.intervalo?.fim === diaHoje ? ["A meta de faturamento vence hoje e ainda não foi atingida."] : []),
+    ...(lucroRealPeriodo < 0 ? ["O resultado após despesas está negativo no período selecionado."] : []),
+  ];
 
   const formatCurrency = (value: number) =>
     `R$ ${value.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -499,7 +498,7 @@ export default function Faturamento() {
               onClick={abrirNovaReceita}
               className="flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-xs uppercase tracking-wider transition-all hover:scale-105 border border-[#d4a017]/30"
               style={{ background: "rgba(212,160,23,0.1)", color: "#f3d078" }}
-              title="Adicionar receita manual (bônus)"
+              title="Registrar receita manual, inclusive resultado de operador"
             >
               <DollarSign size={14} />
               + Receita
@@ -554,18 +553,19 @@ export default function Faturamento() {
               <Filter size={14} className="text-[#d4a017]" />
               <span className="text-[10px] uppercase font-bold tracking-wider text-white/40">Período</span>
             </div>
-            <div className="flex gap-1 rounded-xl p-1 border border-white/8"
+            <div className="flex flex-wrap gap-1 rounded-xl p-1 border border-white/8"
               style={{ background: "rgba(0,0,0,0.3)" }}
             >
-              {[
+              {([
                 { id: "hoje", label: "Hoje" },
                 { id: "7dias", label: "7 dias" },
                 { id: "mes", label: "Mês Atual" },
                 { id: "total", label: "Total" },
-              ].map((p) => (
+              ] as const).map((p) => (
                 <button
                   key={p.id}
                   onClick={() => setPeriod(p.id)}
+                  aria-pressed={period === p.id}
                   className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${
                     period === p.id
                       ? "bg-[#d4a017] text-[#050b18]"
@@ -660,13 +660,11 @@ export default function Faturamento() {
                 )}
               </div>
 
-              {/* 4 Stats */}
-              <div className="grid grid-rows-4 gap-3">
+              <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-1">
                 {[
                   { label: "Rel. finalizados", sub: "no período", value: relExibidos.length, color: "#4ade80", icon: <Award size={14} /> },
                   { label: "Total casas ativas", sub: "no sistema", value: state.casas.filter(c => c.status === "ativa").length, color: "#60a5fa", icon: <BarChart3 size={14} /> },
                   { label: "Casas finalizadas", sub: "histórico", value: state.casas.filter(c => c.status === "finalizada").length, color: "#a78bfa", icon: <CheckCircleIcon /> },
-                  { label: "Meta global", sub: `${percentMeta.toFixed(1)}% atingido`, value: `${percentMeta.toFixed(0)}%`, color: "#f59e0b", icon: <Target size={14} /> },
                 ].map((s, i) => (
                   <div key={i} className="rounded-2xl p-4 flex items-center justify-between transition-all hover:border-opacity-50"
                     style={{
@@ -693,12 +691,13 @@ export default function Faturamento() {
             >
               <div className="flex items-center justify-between gap-3 flex-wrap">
                 <div className="flex items-center gap-2">
-                  {variacaoMes >= 0 ? <TrendingUp size={16} className="text-emerald-400" /> : <TrendingDown size={16} className="text-red-400" />}
+                  {variacaoMes === null ? <Activity size={16} className="text-white/60" />
+                    : variacaoMes >= 0 ? <TrendingUp size={16} className="text-emerald-400" /> : <TrendingDown size={16} className="text-red-400" />}
                   <span className="text-sm font-black text-white/85">Comparativo mensal</span>
                 </div>
-                <span className={`rounded-full px-3 py-1 text-xs font-black ${variacaoMes >= 0 ? "text-emerald-300 bg-emerald-300/10 border border-emerald-300/20" : "text-red-300 bg-red-300/10 border border-red-300/20"}`}>
+                {variacaoMes !== null && <span className={`rounded-full px-3 py-1 text-xs font-black ${variacaoMes >= 0 ? "text-emerald-300 bg-emerald-300/10 border border-emerald-300/20" : "text-red-300 bg-red-300/10 border border-red-300/20"}`}>
                   {variacaoMes >= 0 ? "▲" : "▼"} {Math.abs(variacaoMes).toFixed(0)}% vs {labelMesAnterior}
-                </span>
+                </span>}
               </div>
               <div className="mt-4 grid grid-cols-2 gap-3">
                 <div className="rounded-xl border border-white/8 bg-white/[0.03] p-4">
@@ -711,163 +710,43 @@ export default function Faturamento() {
                 </div>
               </div>
               <p className="mt-3 text-[11px] text-white/35">
-                {variacaoMes >= 0
-                  ? `📈 Você está lucrando ${Math.abs(variacaoMes).toFixed(0)}% a mais que em ${labelMesAnterior}.`
-                  : `📉 Atenção: ${Math.abs(variacaoMes).toFixed(0)}% abaixo de ${labelMesAnterior}.`}
+                {variacaoMes === null ? "O resultado do mês anterior foi zero, sem base para comparação percentual."
+                  : variacaoMes === 0 ? "O resultado está igual ao do mês anterior."
+                  : variacaoMes > 0
+                    ? `Resultado ${Math.abs(variacaoMes).toFixed(0)}% acima de ${labelMesAnterior}.`
+                    : `Resultado ${Math.abs(variacaoMes).toFixed(0)}% abaixo de ${labelMesAnterior}.`}
               </p>
             </div>
 
-            {/* Middle: Intelligence + Meta */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              {/* Inteligência */}
-              <div className="rounded-3xl p-5 border border-white/8"
-                style={{ background: "linear-gradient(145deg, #070e20, #0c1524)" }}
-              >
-                <div className="flex items-start justify-between mb-6">
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-full flex items-center justify-center border border-[#d4a017]/20"
-                      style={{ background: "rgba(212,160,23,0.08)" }}
-                    >
-                      <Activity size={14} className="text-[#d4a017]" />
-                    </div>
-                    <div>
-                      <h3 className="font-bold text-white/90 text-sm">Performance da Operação</h3>
-                      <p className="text-[10px] text-white/30">Análise em tempo real</p>
-                    </div>
+            <div className="grid items-start gap-4 lg:grid-cols-2">
+              <FaturamentoMeta acoes={acoesMeta} progresso={progresso} hoje={diaHoje} periodo={period === "total" ? "acumulada" : period} />
+              <section aria-label="Performance da Operação" className="min-w-0 space-y-4 rounded-3xl border border-white/10 bg-gradient-to-br from-[#0c1524] to-[#070e20] p-5">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <h3 className="flex items-center gap-2 text-lg font-black"><Activity size={19} className="text-[#f3d078]" /> Performance da Operação</h3>
+                    <p className="mt-1 text-sm text-white/65">Com base nos dados salvos no painel.</p>
                   </div>
-                  <div className="px-2 py-1 rounded flex items-center gap-1.5 border border-white/10"
-                    style={{ background: "rgba(255,255,255,0.04)" }}
-                  >
-                    <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                    <span className="text-[9px] font-bold text-white/60 uppercase tracking-widest">Ao Vivo</span>
-                  </div>
+                  {relatoriosSincronizadosEm ? <span className="text-xs text-white/70">
+                    Relatórios atualizados às {new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" }).format(relatoriosSincronizadosEm)}
+                  </span> : null}
                 </div>
-                <div className="grid grid-cols-3 gap-3">
-                  {[
-                    {
-                      label: "Tendência",
-                      content: (
-                        <div className="flex items-center gap-2">
-                          {lucroMes >= 0
-                            ? <TrendingUp size={14} className="text-emerald-400" />
-                            : <TrendingDown size={14} className="text-red-400" />
-                          }
-                          <span className="text-xs font-bold text-white/70">
-                            {lucroMes >= 0 ? "Positiva" : "Negativa"}
-                          </span>
-                        </div>
-                      ),
-                    },
-                    {
-                      label: "Lucro Real",
-                      content: (
-                        <>
-                          <p className="text-sm font-black" style={{ color: lucroMes >= 0 ? "#4ade80" : "#f87171" }}>
-                            {lucroMes >= 0 ? "+" : ""}R$ {lucroMes.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
-                          </p>
-                          <p className="text-[9px] text-white/30">{relatoriosFinalizados.length} metas · mês atual</p>
-                        </>
-                      ),
-                    },
-                    {
-                      label: "Alerta",
-                      content: (
-                        <p className="text-xs font-medium text-white/40">
-                          {lucroMes < 0 ? "⚠️ Prejuízo este mês" : "Sem alertas"}
-                        </p>
-                      ),
-                    },
-                  ].map((item, i) => (
-                    <div key={i} className="rounded-xl p-3 border border-white/6"
-                      style={{ background: "rgba(0,0,0,0.3)" }}
-                    >
-                      <p className="text-[9px] uppercase font-bold tracking-widest text-white/30 mb-2">{item.label}</p>
-                      {item.content}
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Meta Global */}
-              <div className="rounded-3xl p-5 border border-white/8"
-                style={{ background: "linear-gradient(145deg, #070e20, #0c1524)" }}
-              >
-                <div className="flex items-start justify-between mb-6">
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-full flex items-center justify-center border border-emerald-500/20"
-                      style={{ background: "rgba(74,222,128,0.06)" }}
-                    >
-                      <Target size={14} className="text-emerald-400" />
-                    </div>
-                    <div>
-                      <h3 className="font-bold text-white/90 text-sm">Meta Global</h3>
-                      <p className="text-[10px] text-white/30">
-                        Objetivo: R$ {metaGlobal.toLocaleString("pt-BR")}
-                      </p>
-                    </div>
+                <dl className="grid grid-cols-2 gap-2">
+                  <div className="rounded-xl bg-white/5 p-3">
+                    <dt className="text-xs text-white/70">Operações em andamento</dt>
+                    <dd className="text-xl font-black text-[#f3d078]">{operacoesAbertas.length}</dd>
                   </div>
-                  <button
-                    onClick={() => { setMetaTemp(metaGlobal); setEditandoMeta(true); }}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-white/50 hover:text-white/80 transition-colors border border-white/8"
-                    style={{ background: "rgba(255,255,255,0.04)" }}
-                  >
-                    <Edit3 size={11} />
-                    Editar
-                  </button>
-                </div>
-                {editandoMeta && (
-                  <div className="mb-4 flex gap-2">
-                    <input
-                      type="number"
-                      value={metaTemp}
-                      onChange={(e) => setMetaTemp(Number(e.target.value))}
-                      className="flex-1 px-3 py-2 rounded-lg text-sm text-white bg-transparent border border-white/20 focus:outline-none focus:border-[#d4a017]"
-                      placeholder="Ex: 100000"
-                    />
-                    <button onClick={saveMeta}
-                      className="px-4 py-2 rounded-lg text-xs font-bold text-[#050b18]"
-                      style={{ background: "#d4a017" }}
-                    >Salvar</button>
-                    <button onClick={() => setEditandoMeta(false)}
-                      className="px-3 py-2 rounded-lg text-xs text-white/40 border border-white/10"
-                    >✕</button>
+                  <div className="min-w-0 rounded-xl bg-white/5 p-3">
+                    <dt className="text-xs text-white/70">Resultado após despesas · {rotulosPeriodo[period]}</dt>
+                    <dd className={"break-words text-xl font-black " + (lucroRealPeriodo < 0 ? "text-red-300" : "text-emerald-300")}>{formatCurrency(lucroRealPeriodo)}</dd>
                   </div>
-                )}
-                <div className="mb-6">
-                  <div className="flex items-end gap-2 mb-2">
-                    <span className="text-3xl font-black" style={{ color: "#4ade80" }}>
-                      {percentMeta.toFixed(1)}%
-                    </span>
-                    <span className="text-xs text-white/30 mb-1">concluído</span>
-                  </div>
-                  <div className="w-full h-2 rounded-full overflow-hidden border border-white/8"
-                    style={{ background: "rgba(0,0,0,0.4)" }}
-                  >
-                    <div
-                      className="h-full rounded-full transition-all duration-700"
-                      style={{
-                        width: `${percentMeta}%`,
-                        background: "linear-gradient(to right, #4ade80, #22c55e)",
-                        boxShadow: "0 0 12px rgba(74,222,128,0.4)",
-                      }}
-                    />
-                  </div>
+                </dl>
+                <div className="space-y-2 border-t border-white/10 pt-3">
+                  <h4 className="text-sm font-bold">Alertas</h4>
+                  {alertas.length ? <ul className="space-y-1.5">{alertas.map(alerta =>
+                    <li key={alerta} className="rounded-lg border border-amber-400/20 bg-amber-400/5 p-2 text-sm text-amber-200">{alerta}</li>
+                  )}</ul> : <p className="text-sm text-white/65">Nenhum alerta no momento.</p>}
                 </div>
-                <div className="grid grid-cols-3 gap-3">
-                  {[
-                    { label: "Atingido", value: `R$ ${lucroTotal.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`, color: "#4ade80" },
-                    { label: "Falta", value: `R$ ${Math.max(0, metaGlobal - lucroTotal).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`, color: "#f87171" },
-                    { label: "Previsão", value: lucroMes > 0 ? `${Math.ceil((metaGlobal - lucroTotal) / lucroMes)} mes(es)` : "N/A", color: "#f59e0b" },
-                  ].map((item, i) => (
-                    <div key={i} className="rounded-xl p-3 border border-white/6"
-                      style={{ background: "rgba(0,0,0,0.3)" }}
-                    >
-                      <p className="text-[9px] uppercase font-bold tracking-widest text-white/30 mb-1">{item.label}</p>
-                      <p className="text-xs font-bold" style={{ color: item.color }}>{item.value}</p>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              </section>
             </div>
           </>
         )}
@@ -1481,19 +1360,12 @@ export default function Faturamento() {
               >
                 R$ {lucroTotal.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
               </p>
-              <div className="mt-2 w-full h-1.5 rounded-full overflow-hidden border border-white/10"
-                style={{ background: "rgba(0,0,0,0.4)" }}
-              >
-                <div className="h-full rounded-full"
-                  style={{
-                    width: `${percentMeta}%`,
-                    background: "linear-gradient(to right, #4ade80, #22c55e)",
-                  }}
-                />
-              </div>
-              <p className="text-[10px] text-white/30 mt-1">{percentMeta.toFixed(1)}% da meta de R$ {metaGlobal.toLocaleString("pt-BR")}</p>
             </div>
 
+            {progresso && <div className="mb-4 rounded-2xl border border-white/10 p-4 text-left">
+              <h3 className="mb-2 text-sm font-bold">Meta do período</h3>
+              <ProgressoFaturamento progresso={progresso} compacto />
+            </div>}
             <p className="text-[10px] text-white/20 uppercase tracking-widest">
               {new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
             </p>

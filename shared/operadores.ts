@@ -33,3 +33,14 @@ export const salvarOperacaoInput = z.object({
   linhas: z.array(valoresLinha).max(500),
   bauConfirmado: z.literal(true).optional(),
 });
+
+export function resumirMetasOperador(metas: readonly { status: string; resultado: number }[]) {
+  return metas.reduce((resumo, meta) => {
+    if (meta.status === "finalizada") {
+      resumo.resultado += meta.resultado;
+      resumo.finalizadas++;
+    } else if (meta.status === "andamento") resumo.emAndamento++;
+    else if (meta.status === "enviada") resumo.naoIniciadas++;
+    return resumo;
+  }, { resultado: 0, finalizadas: 0, emAndamento: 0, naoIniciadas: 0 });
+}

@@ -47,7 +47,10 @@ vi.mock("@/components/Celebracao", () => ({ default: () => null }));
 vi.mock("@/components/InstallButton", () => ({ default: () => null }));
 vi.mock("@/pages/Login", () => ({ default: () => null }));
 vi.mock("@/pages/Dashboard", () => ({
-  default: () => <h2>Saldo: {fixtures.saldo}</h2>,
+  default: ({ mostrarOperadores }: { mostrarOperadores?: boolean }) => <>
+    <h2>Saldo: {fixtures.saldo}</h2>
+    {mostrarOperadores && <p>Resumo de Operadores no Dashboard</p>}
+  </>,
 }));
 vi.mock("@/pages/Faturamento", async () => {
   await fixtures.faturamento.promise;
@@ -110,6 +113,20 @@ describe("fade global de paginas", () => {
       else expect(nav.queryByRole("button", { name: label })).not.toBeInTheDocument();
     }
     expect(await screen.findByRole("heading", { name: titulo ?? "Saldo: 10" })).toBeInTheDocument();
+  });
+
+  it.each([
+    { role: "admin", principal: true, operador: false },
+    { role: "admin", principal: false, operador: false },
+    { role: "user", principal: false, operador: true },
+  ])("limita o resumo da equipe no dashboard ao admin principal ($role/$principal)", async ({ role, principal, operador }) => {
+    fixtures.role = role;
+    fixtures.isPrimaryAdmin = principal;
+    fixtures.podeUsarAreaOperador = operador;
+    render(<App />);
+    await screen.findByRole("heading", { name: "Saldo: 10" });
+    if (principal) expect(screen.getByText("Resumo de Operadores no Dashboard")).toBeInTheDocument();
+    else expect(screen.queryByText("Resumo de Operadores no Dashboard")).not.toBeInTheDocument();
   });
 
   it("espera a tela lazy e anima so o conteudo, mantendo o shell", async () => {

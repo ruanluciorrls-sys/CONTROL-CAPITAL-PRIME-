@@ -1,0 +1,107 @@
+import { useState } from "react";
+import type { FormEvent } from "react";
+import { toast } from "sonner";
+import { Target } from "lucide-react";
+import type { useMetaFaturamento } from "@/contexts/AppContext";
+import { intervaloDaMeta, metaFaturamentoInput, progressoDaMeta } from "@shared/meta-faturamento";
+import type { MetaFaturamento } from "@shared/meta-faturamento";
+
+export type ProgressoMeta = ReturnType<typeof progressoDaMeta>;
+type Acoes = ReturnType<typeof useMetaFaturamento>;
+const nomes = { hoje: "Diária", "7dias": "7 dias", mes: "Mensal", acumulada: "Acumulada" };
+const dataBR = (data: string) => data.split("-").reverse().join("/");
+const moeda = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const campo = "min-h-11 w-full min-w-0 rounded-xl border border-white/20 bg-[#070e20] px-3 text-base text-white";
+
+const descreverVigencia = (intervalo: ProgressoMeta["intervalo"]) =>
+  !intervalo ? "Histórico até hoje" : intervalo.inicio === intervalo.fim
+    ? dataBR(intervalo.inicio) : dataBR(intervalo.inicio) + " a " + dataBR(intervalo.fim);
+
+export function ProgressoFaturamento({ progresso, compacto = false }: { progresso: ProgressoMeta; compacto?: boolean }) {
+  const situacao = progresso.futura ? "Ainda não iniciada" :
+    progresso.atingida ? "Meta atingida" : progresso.vencida ? "Prazo encerrado" : "Em andamento";
+  return <div className="space-y-3">
+    <div className="flex flex-wrap items-baseline justify-between gap-2">
+      <p className="text-sm text-white/70">{descreverVigencia(progresso.intervalo)}</p>
+      <p className="text-sm font-semibold text-[#f3d078]">{situacao}{!compacto && !progresso.futura ? " · " + progresso.percentual.toFixed(1) + "%" : ""}</p>
+    </div>
+    <div role="progressbar" aria-label="Progresso da meta" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, progresso.percentual)}
+      className="h-2.5 overflow-hidden rounded-full bg-white/10">
+      <div className="h-full rounded-full bg-gradient-to-r from-[#d4a017] to-[#f3d078] motion-safe:transition-all" style={{ width: Math.min(100, progresso.percentual) + "%" }} />
+    </div>
+    {compacto ? <p className="text-sm text-white/70">{moeda.format(progresso.resultado)} de {moeda.format(progresso.alvo)} · {progresso.percentual.toFixed(1)}%</p> :
+      <dl className="grid gap-2 sm:grid-cols-3">
+        {[
+          { label: "Alvo", valor: progresso.alvo },
+          { label: "Resultado", valor: progresso.resultado },
+          { label: progresso.atingida ? "Acima da meta" : "Falta", valor: progresso.atingida ? progresso.ultrapassou : progresso.falta },
+        ].map(item => <div key={item.label} className="rounded-xl bg-white/5 p-3">
+          <dt className="text-xs text-white/70">{item.label}</dt><dd className="break-words text-lg font-black">{moeda.format(item.valor)}</dd>
+        </div>)}
+      </dl>}
+  </div>;
+}
+
+export default function FaturamentoMeta({ acoes, progresso, hoje, periodo }: {
+  acoes: Acoes; progresso: ProgressoMeta | null; hoje: string; periodo: MetaFaturamento["tipo"];
+}) {
+  const [rascunho, setRascunho] = useState<{ tipo: MetaFaturamento["tipo"]; valor: string; data: string } | null>(null);
+  const meta = acoes.consulta.data;
+  async function salvar(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!rascunho) return;
+    const entrada = metaFaturamentoInput.safeParse({
+      tipo: rascunho.tipo, valorCentavos: Math.round(Number(rascunho.valor) * 100),
+      data: rascunho.tipo === "acumulada" ? null : rascunho.tipo === "mes" ? rascunho.data.slice(0, 7) + "-01" : rascunho.data,
+    });
+    if (!entrada.success) { toast.error("Informe o valor e a data da meta."); return; }
+    try {
+      await acoes.salvar.mutateAsync(entrada.data);
+      setRascunho(null);
+      toast.success("Meta salva.");
+    } catch { toast.error("Não foi possível salvar a meta. Tente novamente."); }
+  }
+  const datas = rascunho?.data && rascunho.tipo === "7dias"
+    ? metaFaturamentoInput.safeParse({ tipo: rascunho.tipo, data: rascunho.data, valorCentavos: 1 }) : null;
+  return <section aria-label="Meta de faturamento" className="min-w-0 space-y-4 rounded-3xl border border-[#d4a017]/25 bg-gradient-to-br from-[#111b32] to-[#070e20] p-5">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h3 className="flex items-center gap-2 text-lg font-black"><Target size={19} className="text-[#f3d078]" /> Meta Global</h3>
+        <p className="text-sm text-white/65">{meta ? nomes[meta.tipo] + " · Resultado confirmado antes das despesas" : "Defina o valor e o período da sua meta."}</p>
+      </div>
+      {!rascunho && !acoes.consulta.isPending && !acoes.consulta.isError && <button type="button"
+        className="min-h-11 rounded-xl bg-[#d4a017] px-4 text-sm font-bold text-[#050b18]"
+        onClick={() => setRascunho({ tipo: meta?.tipo ?? periodo, valor: meta ? String(meta.valorCentavos / 100) : "", data: meta?.data ?? hoje })}>
+        {meta ? "Editar meta" : "Configurar meta"}
+      </button>}
+    </div>
+    {acoes.consulta.isPending && <p role="status" className="text-sm text-white/70">Carregando meta...</p>}
+    {acoes.consulta.isError && <p role="alert" className="text-sm text-red-300">Não foi possível carregar a meta. <button className="underline" onClick={() => void acoes.consulta.refetch()}>Tentar novamente</button></p>}
+    {rascunho && <form className="space-y-3" onSubmit={salvar}>
+      <fieldset className="grid min-w-0 gap-3 sm:grid-cols-2" disabled={acoes.salvar.isPending}>
+        <label className="grid gap-1 text-sm">Período da meta<select className={campo} value={rascunho.tipo} onChange={e =>
+          setRascunho({ ...rascunho, tipo: e.target.value as MetaFaturamento["tipo"] })}>
+          {Object.entries(nomes).map(([chave, nome]) => <option key={chave} value={chave}>{nome}</option>)}
+        </select></label>
+        <label className="grid gap-1 text-sm">Montante a atingir (R$)<input className={campo} type="number" step="0.01" min="0.01" max="100000000" required
+          value={rascunho.valor} onChange={e => setRascunho({ ...rascunho, valor: e.target.value })} /></label>
+        {rascunho.tipo !== "acumulada" && <label className="grid gap-1 text-sm">
+          {rascunho.tipo === "7dias" ? "Início dos 7 dias" : rascunho.tipo === "mes" ? "Mês da meta" : "Dia da meta"}
+          {rascunho.tipo === "mes" ? <input className={campo} type="month" required min="2000-01" max="2099-12" value={rascunho.data.slice(0, 7)}
+            onChange={e => setRascunho({ ...rascunho, data: e.target.value ? e.target.value + "-01" : "" })} />
+            : <input className={campo} type="date" required min="2000-01-01" max="2099-12-31" value={rascunho.data}
+              onChange={e => setRascunho({ ...rascunho, data: e.target.value })} />}
+        </label>}
+      </fieldset>
+      {datas?.success && <p className="text-sm text-white/70">Validade: {descreverVigencia(intervaloDaMeta(datas.data))}.</p>}
+      <div className="flex flex-wrap gap-2">
+        <button disabled={acoes.salvar.isPending} className="min-h-11 rounded-xl bg-[#d4a017] px-4 text-sm font-bold text-[#050b18] disabled:opacity-50">Salvar meta</button>
+        <button type="button" disabled={acoes.salvar.isPending} onClick={() => setRascunho(null)} className="min-h-11 rounded-xl border border-white/20 px-4 text-sm">Cancelar</button>
+      </div>
+    </form>}
+    {progresso && <>
+      <ProgressoFaturamento progresso={progresso} />
+      <p className="text-xs text-white/60">O filtro de Visão Geral não altera as datas desta meta.</p>
+    </>}
+  </section>;
+}

@@ -303,7 +303,10 @@ describe.skipIf(!pglitePath)("feed de rede e reembolso em Postgres local", () =>
       link: "https://example.test/conta", quantidade: null, alvo: 90000, salario: 25000 };
 
     await expect(caller(null).operadores.minhasMetas()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    await expect(caller(null).operadores.resumoEquipe()).rejects.toMatchObject({ code: "FORBIDDEN" });
     await expect(outroAdmin.operadores.equipe()).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(outroAdmin.operadores.resumoEquipe()).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(ana.operadores.resumoEquipe()).rejects.toMatchObject({ code: "FORBIDDEN" });
     await expect(ana.operadores.minhasMetas()).rejects.toMatchObject({ code: "FORBIDDEN" });
     expect((await ana.auth.me())?.podeUsarAreaOperador).toBe(false);
     await expect(gestor.operadores.enviar(entrada)).rejects.toMatchObject({ code: "FORBIDDEN" });
@@ -323,17 +326,46 @@ describe.skipIf(!pglitePath)("feed de rede e reembolso em Postgres local", () =>
     const dados = { id, revisao: inicio.revisao, linhas, receita: 2500 };
     const salvo = await ana.operadores.salvar(dados);
     expect(salvo).toMatchObject({ resultado: 7550, depositado: 8000, depositos: 1, salario: 25000, linhas: [{ numero: 1, resultado: 50.50 }] });
+    expect(await gestor.operadores.resumoEquipe()).toEqual({ resultado: 0, finalizadas: 0 });
     await expect(outro.operadores.salvar({ ...dados, revisao: salvo.revisao })).rejects.toMatchObject({ code: "CONFLICT" });
     await expect(ana.operadores.salvar(dados)).rejects.toMatchObject({ code: "CONFLICT" });
     await expect(ana.operadores.salvar({ ...dados, revisao: salvo.revisao, bauConfirmado: false } as never)).rejects.toMatchObject({ code: "BAD_REQUEST" });
     const concluida = await ana.operadores.salvar({ ...dados, revisao: salvo.revisao, bauConfirmado: true });
     expect(concluida).toMatchObject({ status: "finalizada", resultado: 7550, salario: 25000 });
+    expect(await gestor.operadores.resumoEquipe()).toEqual({ resultado: 7550, finalizadas: 1 });
     await expect(ana.operadores.salvar({ ...dados, revisao: concluida.revisao })).rejects.toMatchObject({ code: "CONFLICT" });
     expect(Object.keys(appRouter._def.procedures).filter(nome =>
       nome.startsWith("operadores.") && /pix|pagamento/i.test(nome)
     )).toEqual([]);
+    await expect(gestor.operadores.liberarEdicao({ id })).rejects.toMatchObject({ code: "CONFLICT" });
+    await expect(outro.operadores.pedirEdicao({ id, motivo: "Não sou o responsável" })).rejects.toMatchObject({ code: "CONFLICT" });
+    const pedido = await ana.operadores.pedirEdicao({ id, motivo: "  Corrigir saque  " });
+    expect(pedido).toMatchObject({ status: "finalizada", pedidoEdicaoEm: expect.any(Date), motivoEdicao: "Corrigir saque" });
+    await expect(ana.operadores.pedirEdicao({ id })).rejects.toMatchObject({ code: "CONFLICT" });
+    await expect(ana.operadores.salvar({ ...dados, revisao: pedido.revisao })).rejects.toMatchObject({ code: "CONFLICT" });
+    await expect(ana.operadores.liberarEdicao({ id })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(outroAdmin.operadores.liberarEdicao({ id })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    const liberada = await gestor.operadores.liberarEdicao({ id });
+    expect(liberada).toMatchObject({
+      status: "andamento", pedidoEdicaoEm: null, edicaoLiberadaEm: expect.any(Date), revisao: concluida.revisao + 1, linhas: concluida.linhas,
+    });
+    expect(await gestor.operadores.resumoEquipe()).toEqual({ resultado: 0, finalizadas: 0 });
+    await expect(gestor.operadores.liberarEdicao({ id })).rejects.toMatchObject({ code: "CONFLICT" });
+    await expect(ana.operadores.salvar({ ...dados, revisao: concluida.revisao })).rejects.toMatchObject({ code: "CONFLICT" });
+    expect(await ana.operadores.salvar({ ...dados, revisao: liberada.revisao, bauConfirmado: true })).toMatchObject({ status: "finalizada" });
+    const outraMeta = await gestor.operadores.enviar({ ...entrada, operadorId: 6, nome: "Operação com perda" });
+    const outroInicio = await outro.operadores.iniciar(outraMeta);
+    await outro.operadores.salvar({
+      id: outraMeta.id, revisao: outroInicio.revisao, linhas: [{ deposito: 10, saque: 0, redeposito: 0, bau: 0 }],
+      receita: 0, bauConfirmado: true,
+    });
+    expect(await gestor.operadores.resumoEquipe()).toEqual({ resultado: 6550, finalizadas: 2 });
+    expect((await ana.operadores.minhasMetas()).metas).toMatchObject([{ id, resultado: 7550 }]);
+    await ana.operadores.pedirEdicao({ id });
     await gestor.operadores.desativar({ operadorId: 5 });
     await expect(ana.operadores.minhasMetas()).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(gestor.operadores.liberarEdicao({ id })).rejects.toMatchObject({ code: "CONFLICT" });
+    expect(await gestor.operadores.resumoEquipe()).toEqual({ resultado: 6550, finalizadas: 2 });
     expect(await gestor.operadores.acompanhar({ id })).toMatchObject({ status: "finalizada", salario: 25000 });
 
     await local.client!.exec("GRANT SELECT ON operadores_vinculos, operadores_metas TO feed_leitor");
@@ -341,6 +373,24 @@ describe.skipIf(!pglitePath)("feed de rede e reembolso em Postgres local", () =>
       await tx.query("SET LOCAL ROLE feed_leitor");
       expect((await tx.query("SELECT * FROM operadores_metas")).rows).toEqual([]);
       expect((await tx.query("SELECT * FROM operadores_vinculos")).rows).toEqual([]);
+    });
+  });
+
+  it("guarda a meta de faturamento por conta, sem compartilhar nem migrar dados de operador", async () => {
+    const ana = caller(1);
+    const bruno = caller(2);
+    const meta = { tipo: "7dias" as const, data: "2026-11-26", valorCentavos: 12000 };
+    await expect(caller(null).faturamentoMeta.get()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    await expect(ana.faturamentoMeta.salvar({ ...meta, data: null })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    expect(await ana.faturamentoMeta.get()).toBeNull();
+    expect(await ana.faturamentoMeta.salvar(meta)).toEqual(meta);
+    expect(await bruno.faturamentoMeta.get()).toBeNull();
+    await bruno.faturamentoMeta.salvar({ tipo: "acumulada", data: null, valorCentavos: 100000 });
+    expect(await ana.faturamentoMeta.get()).toEqual(meta);
+    await local.client!.exec("GRANT SELECT ON metas_faturamento TO feed_leitor");
+    await local.client!.transaction(async tx => {
+      await tx.query("SET LOCAL ROLE feed_leitor");
+      expect((await tx.query("SELECT * FROM metas_faturamento")).rows).toEqual([]);
     });
   });
 });

@@ -7,6 +7,24 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 > 🤖 **Para IAs**: antes de mexer no código, leia o [`AGENTS.md`](AGENTS.md) — ele tem a arquitetura, os conceitos do domínio (meta, ciclo, cooperação, prazo), os **bugs conhecidos / dívida técnica** e o **roadmap priorizado** de melhorias futuras.
 
+## [1.34.0] - 2026-11-26
+
+### Adicionado
+- Em Metas recebidas e no acompanhamento do admin, filtros por situação com contadores e busca por casa ou plataforma. No admin também é possível filtrar por operador.
+- Resumo individual e da equipe com a soma dos resultados das metas finalizadas, incluindo prejuízos e sem descontar o salário combinado.
+- Card de resultado dos operadores no Dashboard do admin principal, separado do saldo pessoal e das receitas manuais de Faturamento.
+
+## [1.33.0] - 2026-11-26
+
+### Adicionado
+- Operadores usa o catálogo de plataformas de Minhas Operações e sugere o prazo com a mesma regra, mantendo ajuste manual.
+- Operadores podem pedir a correção de um relatório finalizado. O admin principal aprova a reabertura sem apagar os lançamentos.
+- A Meta Global aceita dia, 7 dias, mês ou histórico acumulado e salva a configuração por conta. A meta de período não soma resultados de fora da vigência.
+
+### Melhorado
+- Visão Geral de Faturamento destaca a meta, mostra operações em andamento, horário da última sincronização dos relatórios e alertas de prazo e saldo negativo a partir dos dados salvos.
+- O resultado da equipe continua separado. Faturamento mantém o lançamento manual por **+ Receita**, sem duplicar receitas automaticamente.
+
 ## [1.32.0] - 2026-11-26
 
 ### Adicionado

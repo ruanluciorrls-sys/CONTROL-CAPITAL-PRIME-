@@ -4,9 +4,10 @@ import { useApp } from "@/contexts/AppContext";
 import { trpc } from "@/lib/trpc";
 import { Calendar, Home, FileText, DollarSign, Wallet, TrendingUp, Clock, Zap, ArrowRight } from "lucide-react";
 import DashboardCalendar from "@/components/DashboardCalendar";
+import ResultadoEquipeDashboard from "@/components/ResultadoEquipeDashboard";
 import { navigateToTab } from "@/lib/navigate";
 
-export default function Dashboard() {
+export default function Dashboard({ mostrarOperadores = false }: { mostrarOperadores?: boolean }) {
   const { state } = useApp();
 
   // Relógio ao vivo
@@ -229,6 +230,8 @@ export default function Dashboard() {
             </div>
           </div>
         </div>
+
+        {mostrarOperadores && <ResultadoEquipeDashboard />}
 
         {/* Métricas */}
         <div>

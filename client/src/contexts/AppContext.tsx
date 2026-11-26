@@ -5,6 +5,8 @@ import { celebrar } from "@/lib/celebrar";
 import { criarFilaSalvamentoRelatorios, type SalvamentoRelatorios } from "@/lib/salvamentoRelatorios";
 import { isEditingActive } from "@/lib/syncLock";
 import { valorRecebidoDoReembolso } from "@shared/reembolso";
+import type { inferRouterOutputs } from "@trpc/server";
+import type { AppRouter } from "../../../server/routers";
 
 interface AppContextType {
   state: AppState;
@@ -34,12 +36,22 @@ interface AppContextType {
   updateLogo: (url: string) => void;
   calculateTotalLucros: () => number;
   isLoading: boolean;
+  relatoriosSincronizadosEm?: number;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 const STORAGE_KEY = "cpa-app-state";
 const RELATORIOS_FINALIZADOS_EM_KEY = "relatorios-finalizados-em-v1";
+
+export function useMetaFaturamento() {
+  const utils = trpc.useUtils();
+  const consulta = trpc.faturamentoMeta.get.useQuery(undefined, { staleTime: 60_000 });
+  const salvar = trpc.faturamentoMeta.salvar.useMutation({
+    onSuccess: meta => { utils.faturamentoMeta.get.setData(undefined, meta); },
+  });
+  return { consulta, salvar };
+}
 
 export function useAcoesEquipeOperadores() {
   const utils = trpc.useUtils();
@@ -49,14 +61,24 @@ export function useAcoesEquipeOperadores() {
     void utils.operadores.minhaMeta.invalidate({ id: meta.id });
     atualizarMinhasMetas();
   };
+  const confirmarPlanilha = (meta: inferRouterOutputs<AppRouter>["operadores"]["minhaMeta"]) => {
+    utils.operadores.minhaMeta.setData({ id: meta.id }, meta);
+    atualizarMinhasMetas();
+  };
   return {
     cadastrar: trpc.operadores.cadastrar.useMutation({ onSuccess: atualizarEquipe }),
     desativar: trpc.operadores.desativar.useMutation({ onSuccess: atualizarEquipe }),
     enviar: trpc.operadores.enviar.useMutation({ onSuccess: atualizarEquipe }),
     iniciar: trpc.operadores.iniciar.useMutation({ onSuccess: atualizarPlanilha }),
     salvar: trpc.operadores.salvar.useMutation({
-      onSuccess: meta => { utils.operadores.minhaMeta.setData({ id: meta.id }, meta); atualizarMinhasMetas(); },
+      onSuccess: confirmarPlanilha,
     }),
+    pedirEdicao: trpc.operadores.pedirEdicao.useMutation({ onSuccess: confirmarPlanilha }),
+    liberarEdicao: trpc.operadores.liberarEdicao.useMutation({ onSuccess: meta => {
+      utils.operadores.acompanhar.setData({ id: meta.id }, meta);
+      atualizarEquipe();
+      void utils.operadores.resumoEquipe.invalidate();
+    } }),
   };
 }
 
@@ -695,6 +717,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         updateLogo,
         calculateTotalLucros,
         isLoading,
+        relatoriosSincronizadosEm: relatoriosQuery.dataUpdatedAt,
       }}
     >
       {children}

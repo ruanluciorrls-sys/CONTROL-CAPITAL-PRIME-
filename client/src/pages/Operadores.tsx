@@ -3,20 +3,24 @@ import type { FormEvent, ReactNode } from "react";
 import type { inferRouterOutputs } from "@trpc/server";
 import { TRPCClientError } from "@trpc/client";
 import type { AppRouter } from "../../../server/routers";
-import { ClipboardCheck, Users } from "lucide-react";
+import { ArrowRight, ClipboardCheck, Users } from "lucide-react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { useAcoesEquipeOperadores } from "@/contexts/AppContext";
 import { useConfirm } from "@/hooks/useConfirm";
 import { navigateToTab } from "@/lib/navigate";
 import RelatorioSpreadsheet from "@/components/RelatorioSpreadsheet";
+import RedesDropdown from "@/components/RedesDropdown";
+import FiltrosMetasOperador, { filtrarMetasOperador, type FiltroMetasOperador } from "@/components/FiltrosMetasOperador";
 import type { RelatorioRow } from "@/lib/types";
-import { calcularLinhasOperador, centavos, metaOperadorInput } from "@shared/operadores";
+import { calcularPrazo } from "@/lib/prazo";
+import { calcularLinhasOperador, centavos, metaOperadorInput, resumirMetasOperador } from "@shared/operadores";
 
 type Saidas = inferRouterOutputs<AppRouter>["operadores"];
 type Meta = Saidas["equipe"]["metas"][number];
 type Detalhe = Saidas["minhaMeta"];
 type Acoes = ReturnType<typeof useAcoesEquipeOperadores>;
+type Resumo = ReturnType<typeof resumirMetasOperador>;
 const moeda = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const dinheiro = (cent: number) => moeda.format(cent / 100);
 const dataBR = (data: string) => data.split("-").reverse().join("/");
@@ -36,6 +40,32 @@ function Campo({ nome, children }: { nome: string; children: ReactNode }) {
 
 function erro(e: unknown) {
   toast.error(e instanceof Error ? e.message : "Não foi possível concluir. Tente novamente.");
+}
+
+function ValorResultado({ valor }: { valor: number }) {
+  return <strong className={"break-words font-black tabular-nums " +
+    (valor < 0 ? "text-red-400" : valor > 0 ? "text-green-500" : "text-current")}>{dinheiro(valor)}</strong>;
+}
+
+function ResumoResultados({ resumo, gestor }: { resumo: Resumo; gestor?: boolean }) {
+  const titulo = gestor ? "Resultado da equipe" : "Meu resultado";
+  return <section aria-label={titulo}
+    className={painel + " grid items-center gap-4 border-[#d4a017]/30 bg-gradient-to-br from-[#14213b] to-[#090e1b] text-white md:grid-cols-2"}>
+    <div>
+      <h3 className="text-sm font-black text-[#f3d078]">{titulo}</h3>
+      <p className="mt-1 text-2xl sm:text-3xl"><span className="sr-only">Total: </span><ValorResultado valor={resumo.resultado} /></p>
+      <p className="mt-1 text-xs text-white/70">Acumulado das metas finalizadas, sem descontar o salário combinado.</p>
+    </div>
+    <dl className="grid grid-cols-3 gap-2 text-center">
+      {[
+        { nome: "Finalizadas", valor: resumo.finalizadas },
+        { nome: "Em andamento", valor: resumo.emAndamento },
+        { nome: "Não iniciadas", valor: resumo.naoIniciadas },
+      ].map(item => <div key={item.nome} className="rounded-xl bg-white/5 p-2">
+        <dt className="text-xs text-white/75">{item.nome}</dt><dd className="text-lg font-black tabular-nums">{item.valor}</dd>
+      </div>)}
+    </dl>
+  </section>;
 }
 
 export default function Operadores({ gestor }: { gestor: boolean }) {
@@ -60,14 +90,29 @@ function PainelGestor() {
   const acoes = useAcoesEquipeOperadores();
   const equipe = trpc.operadores.equipe.useQuery(undefined, { refetchInterval: 12000 });
   const [selecionada, setSelecionada] = useState("");
-  const [filtro, setFiltro] = useState<"todas" | Meta["status"]>("todas");
+  const [filtro, setFiltro] = useState<FiltroMetasOperador>("todas");
+  const [busca, setBusca] = useState("");
+  const [operadorFiltro, setOperadorFiltro] = useState("");
   const relatorioRef = useRef<HTMLDivElement>(null);
+  const acompanhamentoRef = useRef<HTMLElement>(null);
   const { confirm, confirmEl } = useConfirm();
   const pessoas = equipe.data?.pessoas ?? [];
   const metas = equipe.data?.metas ?? [];
-  const visiveis = metas.filter(meta => filtro === "todas" || meta.status === filtro);
+  const pessoasPorId = new Map(pessoas.map(pessoa => [pessoa.id, pessoa]));
+  const metasPorPessoa = new Map<number, Meta[]>();
+  for (const meta of metas) {
+    const grupo = metasPorPessoa.get(meta.operadorId);
+    if (grupo) grupo.push(meta);
+    else metasPorPessoa.set(meta.operadorId, [meta]);
+  }
+  const metasDoFiltro = operadorFiltro ? metasPorPessoa.get(Number(operadorFiltro)) ?? [] : metas;
+  const visiveis = filtrarMetasOperador(metasDoFiltro, filtro, busca);
   const ativas = pessoas.filter(pessoa => pessoa.ativo);
-  const metaAtual = metas.find(meta => meta.id === selecionada);
+  const metaAtual = visiveis.find(meta => meta.id === selecionada);
+  function selecionarOperador(valor: string) {
+    setSelecionada("");
+    setOperadorFiltro(valor);
+  }
   useEffect(() => {
     if (selecionada) relatorioRef.current?.scrollIntoView?.({ block: "nearest" });
   }, [selecionada]);
@@ -83,6 +128,31 @@ function PainelGestor() {
   }
 
   return <>
+    {equipe.data && <ResumoResultados resumo={resumirMetasOperador(metas)} gestor />}
+    {pessoas.length > 0 && <section className={painel + " space-y-3"} aria-label="Resultados por operador">
+      <h3 className="font-bold">Resultados por operador</h3>
+      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+        {pessoas.map(pessoa => {
+          const resumo = resumirMetasOperador(metasPorPessoa.get(pessoa.id) ?? []);
+          const nome = pessoa.nome || pessoa.email || "Operador";
+          return <button key={pessoa.id} type="button" aria-label={"Ver metas de " + nome}
+            className="min-h-11 rounded-xl border border-border bg-background/50 p-3 text-left hover:bg-muted"
+            onClick={() => {
+              selecionarOperador(String(pessoa.id));
+              setFiltro("todas");
+              setBusca("");
+              acompanhamentoRef.current?.scrollIntoView?.({ block: "start" });
+            }}>
+            <span className="flex items-center justify-between gap-2">
+              <b className="min-w-0 break-words text-sm">{nome}</b><ArrowRight size={15} className="shrink-0 text-[#d4a017]" />
+            </span>
+            <span className="block pt-1 text-lg"><ValorResultado valor={resumo.resultado} /></span>
+            <span className="text-xs text-muted-foreground">{resumo.finalizadas === 1 ? "1 meta finalizada" : resumo.finalizadas + " metas finalizadas"}
+              {!pessoa.ativo && " · Desativado"}</span>
+          </button>;
+        })}
+      </div>
+    </section>}
     <div className="grid items-start gap-4 lg:grid-cols-2">
       <section className={painel + " space-y-3"}>
         <h3 className="font-bold">Cadastrar operador</h3>
@@ -107,36 +177,40 @@ function PainelGestor() {
       </section>
       <EnviarMeta pessoas={ativas} acao={acoes.enviar} />
     </div>
-    <section className={painel + " space-y-3"}>
+    <section className={painel + " space-y-3"} ref={acompanhamentoRef}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div><h3 className="font-bold">Acompanhamento</h3><p className="text-xs text-muted-foreground">Atualiza a cada 12 segundos com a tela aberta.</p></div>
-        <select aria-label="Filtrar metas" className={campo + " sm:w-auto"} value={filtro} onChange={e => setFiltro(e.target.value as typeof filtro)}>
-          <option value="todas">Todas as metas</option><option value="enviada">Não iniciadas</option>
-          <option value="andamento">Em andamento</option><option value="finalizada">Finalizadas</option>
+        <select aria-label="Filtrar por operador" className={campo + " sm:w-auto"} value={operadorFiltro} onChange={e => selecionarOperador(e.target.value)}>
+          <option value="">Todos os operadores</option>
+          {pessoas.map(pessoa => <option key={pessoa.id} value={pessoa.id}>{pessoa.nome || pessoa.email}</option>)}
         </select>
       </div>
       {equipe.isPending && <p role="status">Carregando equipe...</p>}
       {equipe.isError && <p role="alert">Não foi possível atualizar a equipe. <button className={botao} onClick={() => void equipe.refetch()}>Tentar novamente</button></p>}
-      {equipe.isSuccess && !visiveis.length && <p className="text-sm text-muted-foreground">Nenhuma meta neste filtro.</p>}
+      {equipe.data && <FiltrosMetasOperador metas={metasDoFiltro} filtro={filtro} onFiltro={setFiltro} busca={busca} onBusca={setBusca} gestor visiveis={visiveis.length} />}
+      {equipe.data && !visiveis.length && <p className="text-sm text-muted-foreground">Nenhuma meta neste filtro.</p>}
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {visiveis.map(meta => <Cartao key={meta.id} meta={meta} pessoa={pessoas.find(p => p.id === meta.operadorId)?.nome}
+        {visiveis.map(meta => <Cartao key={meta.id} meta={meta} pessoa={pessoasPorId.get(meta.operadorId)?.nome}
           acao={<button className={botao} aria-expanded={meta.id === selecionada}
             onClick={() => setSelecionada(meta.id === selecionada ? "" : meta.id)}>Acompanhar relatório</button>} />)}
       </div>
     </section>
-    {metaAtual && <div ref={relatorioRef}><AcompanharMeta key={metaAtual.id} id={metaAtual.id} /></div>}
+    {metaAtual && <div ref={relatorioRef}><AcompanharMeta key={metaAtual.id} id={metaAtual.id} liberarEdicao={acoes.liberarEdicao} /></div>}
     {confirmEl}
   </>;
 }
 
 function EnviarMeta({ pessoas, acao }: { pessoas: Saidas["equipe"]["pessoas"]; acao: Acoes["enviar"] }) {
   const [tipo, setTipo] = useState<"cpa" | "recarga">("cpa");
+  const [rede, setRede] = useState<{ nome: string; dia: string; diasPrazo: number } | null>(null);
+  const [prazo, setPrazo] = useState("");
+  const catalogo = trpc.plataformas.list.useQuery();
   async function enviar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const form = e.currentTarget;
     const dados = new FormData(form);
     const entrada = metaOperadorInput.safeParse({
-      operadorId: Number(dados.get("operador")), nome: dados.get("nome"), plataforma: dados.get("plataforma"),
+      operadorId: Number(dados.get("operador")), nome: dados.get("nome"), plataforma: rede?.nome,
       link: dados.get("link"), prazo: dados.get("prazo"), quantidade: tipo === "cpa" ? Number(dados.get("quantidade")) : null,
       alvo: centavos(Number(dados.get("alvo"))), salario: centavos(Number(dados.get("salario"))),
     });
@@ -145,6 +219,8 @@ function EnviarMeta({ pessoas, acao }: { pessoas: Saidas["equipe"]["pessoas"]; a
       await acao.mutateAsync(entrada.data);
       form.reset();
       setTipo("cpa");
+      setRede(null);
+      setPrazo("");
       toast.success("Meta enviada à conta do operador.");
     } catch (e) { erro(e); }
   }
@@ -157,14 +233,22 @@ function EnviarMeta({ pessoas, acao }: { pessoas: Saidas["equipe"]["pessoas"]; a
       <Campo nome="Tipo"><select className={campo} value={tipo} onChange={e => setTipo(e.target.value as typeof tipo)}>
         <option value="cpa">CPA</option><option value="recarga">Recarga</option></select></Campo>
       <Campo nome="Nome da casa"><input className={campo} name="nome" maxLength={150} required /></Campo>
-      <Campo nome="Plataforma"><input className={campo} name="plataforma" maxLength={100} required /></Campo>
-      <Campo nome="Prazo"><input className={campo} name="prazo" type="date" required /></Campo>
+      <div className="grid min-w-0 gap-1.5 text-sm font-semibold">
+        <span>Plataforma</span>
+        {catalogo.isPending ? <p role="status">Carregando plataformas...</p>
+          : catalogo.isError ? <button type="button" className={botao} onClick={() => void catalogo.refetch()}>Tentar carregar plataformas</button>
+          : <RedesDropdown plataformas={catalogo.data ?? []} value={rede} onSelect={(dia, diasPrazo, nome) => {
+            setRede({ dia, diasPrazo, nome });
+            setPrazo(calcularPrazo(dia, diasPrazo));
+          }} />}
+      </div>
+      <Campo nome="Prazo"><input className={campo} name="prazo" type="date" value={prazo} onChange={e => setPrazo(e.target.value)} required /></Campo>
       <Campo nome="Salário combinado (R$)"><input className={campo} name="salario" type="number" min="0" max="1000000" step="0.01" required /></Campo>
       {tipo === "cpa" && <Campo nome="Quantidade de depósitos"><input className={campo} name="quantidade" type="number" min="1" max="100000" required /></Campo>}
       <Campo nome="Montante a atingir (R$)"><input className={campo} name="alvo" type="number" min="0.01" max="1000000" step="0.01" required /></Campo>
       <div className="sm:col-span-2"><Campo nome="Link da conta-filha (opcional)"><input className={campo} name="link" type="url" maxLength={1000} placeholder="https://..." /></Campo></div>
     </fieldset>
-    <button disabled={!pessoas.length || acao.isPending} className={destaque}>{acao.isPending ? "Enviando..." : "Enviar meta"}</button>
+    <button disabled={!pessoas.length || !rede || acao.isPending} className={destaque}>{acao.isPending ? "Enviando..." : "Enviar meta"}</button>
   </form>;
 }
 
@@ -183,6 +267,8 @@ function Cartao({ meta, pessoa, acao }: { meta: Meta; pessoa?: string | null; ac
     <p className="text-sm">Resultado: <b className={meta.resultado >= 0 ? "text-green-500" : "text-red-400"}>{dinheiro(meta.resultado)}</b></p>
     <p className="text-sm">Salário combinado: <b>{dinheiro(meta.salario)}</b></p>
     <p className="text-xs text-muted-foreground">Última atividade: {quando(meta.atualizadaEm)}</p>
+    {meta.pedidoEdicaoEm && <p className="text-sm font-bold text-amber-500">Edição solicitada</p>}
+    {meta.status === "andamento" && meta.edicaoLiberadaEm && <p className="text-sm font-bold text-emerald-400">Edição liberada</p>}
     {acao}
   </article>;
 }
@@ -200,8 +286,9 @@ function ResumoLinhas({ meta }: { meta: Detalhe }) {
   </div>;
 }
 
-function AcompanharMeta({ id }: { id: string }) {
+function AcompanharMeta({ id, liberarEdicao }: { id: string; liberarEdicao: Acoes["liberarEdicao"] }) {
   const detalhe = trpc.operadores.acompanhar.useQuery({ id }, { refetchInterval: 12000 });
+  const { confirm, confirmEl } = useConfirm();
   const meta = detalhe.data;
   if (!meta) return <p role={detalhe.isError ? "alert" : "status"}>{detalhe.isError ? "Não foi possível abrir o relatório." : "Carregando relatório..."}</p>;
 
@@ -209,6 +296,16 @@ function AcompanharMeta({ id }: { id: string }) {
     <h3 className="text-lg font-bold break-words">{meta.nome}</h3>
     <p className="text-sm">Receita da operação: {dinheiro(meta.receita)} · Resultado salvo: {dinheiro(meta.resultado)}</p>
     <ResumoLinhas meta={meta} />
+    {meta.pedidoEdicaoEm && <div className="space-y-2 rounded-xl border border-[#d4a017]/35 p-3">
+      <p className="font-semibold">Pedido de edição em {quando(meta.pedidoEdicaoEm)}</p>
+      {meta.motivoEdicao && <p className="break-words text-sm text-muted-foreground">{meta.motivoEdicao}</p>}
+      <button className={destaque} disabled={liberarEdicao.isPending} onClick={async () => {
+        if (!await confirm({ mensagem: "O relatório volta para Em andamento. Os valores são mantidos e o operador poderá corrigi-los e finalizar novamente.", confirmar: "Liberar edição" })) return;
+        try { await liberarEdicao.mutateAsync({ id }); toast.success("Edição liberada para o operador."); }
+        catch (e) { erro(e); }
+      }}>Liberar edição</button>
+    </div>}
+    {confirmEl}
   </section>;
 }
 
@@ -217,6 +314,8 @@ function PainelOperador() {
   const minhas = trpc.operadores.minhasMetas.useQuery(undefined, { refetchInterval: 12000, retry: false });
   const [selecionada, setSelecionada] = useState("");
   const [alteracoesLocais, setAlteracoesLocais] = useState(false);
+  const [filtro, setFiltro] = useState<FiltroMetasOperador>("todas");
+  const [busca, setBusca] = useState("");
   const { confirm, confirmEl } = useConfirm();
   if (minhas.isPending) return <p role="status">Carregando suas metas...</p>;
   if (minhas.isError && (!minhas.data || minhas.error.data?.code === "FORBIDDEN")) {
@@ -224,6 +323,7 @@ function PainelOperador() {
   }
   const data = minhas.data;
   if (!data) return null;
+  const visiveis = filtrarMetasOperador(data.metas, filtro, busca);
 
   return <>
     {minhas.isError && <p role="status" className="text-sm text-amber-500">Sem atualização das metas no momento. O rascunho continua aberto.</p>}
@@ -231,23 +331,34 @@ function PainelOperador() {
       <button className={botao} onClick={async () => {
         if (!alteracoesLocais || await confirm({ mensagem: "Alterações ainda não salvas nesta planilha serão descartadas.", confirmar: "Voltar para as metas" })) setSelecionada("");
       }}>Voltar para as metas</button>
-      <MinhaMeta key={selecionada} id={selecionada} salvar={acoes.salvar} onAlteracao={setAlteracoesLocais} />
-    </div> : <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-      {!data.metas.length && <p className="text-sm text-muted-foreground">Você ainda não recebeu nenhuma meta.</p>}
-      {data.metas.map(meta => <Cartao key={meta.id} meta={meta} acao={
-        <button className={destaque} disabled={acoes.iniciar.isPending} onClick={async () => {
-          try { if (meta.status === "enviada") await acoes.iniciar.mutateAsync({ id: meta.id }); setSelecionada(meta.id); }
-          catch (e) { erro(e); }
-        }}>{meta.status === "enviada" ? "Iniciar operação" : meta.status === "finalizada" ? "Ver relatório finalizado" : "Abrir planilha"}</button>
-      } />)}
-    </section>}
+      <MinhaMeta key={selecionada} id={selecionada} salvar={acoes.salvar} pedirEdicao={acoes.pedirEdicao} onAlteracao={setAlteracoesLocais} />
+    </div> : <>
+      <ResumoResultados resumo={resumirMetasOperador(data.metas)} />
+      <section className="space-y-3" aria-label="Lista de metas recebidas">
+        <FiltrosMetasOperador metas={data.metas} filtro={filtro} onFiltro={setFiltro} busca={busca} onBusca={setBusca} visiveis={visiveis.length} />
+        {!visiveis.length && <p className="text-sm text-muted-foreground">{data.metas.length ? "Nenhuma meta neste filtro." : "Você ainda não recebeu nenhuma meta."}</p>}
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {visiveis.map(meta => <Cartao key={meta.id} meta={meta} acao={
+            <button className={destaque} disabled={acoes.iniciar.isPending} onClick={async () => {
+              try { if (meta.status === "enviada") await acoes.iniciar.mutateAsync({ id: meta.id }); setSelecionada(meta.id); }
+              catch (e) { erro(e); }
+            }}>{meta.status === "enviada" ? "Iniciar operação" : meta.status === "finalizada" ? "Ver relatório finalizado" : "Abrir planilha"}</button>
+          } />)}
+        </div>
+      </section>
+    </>}
     {confirmEl}
   </>;
 }
 
-function MinhaMeta({ id, salvar, onAlteracao }: { id: string; salvar: Acoes["salvar"]; onAlteracao: (v: boolean) => void }) {
+function MinhaMeta({ id, salvar, pedirEdicao, onAlteracao }: {
+  id: string; salvar: Acoes["salvar"]; pedirEdicao: Acoes["pedirEdicao"]; onAlteracao: (v: boolean) => void;
+}) {
   const [reset, setReset] = useState(0);
-  const detalhe = trpc.operadores.minhaMeta.useQuery({ id }, { refetchOnWindowFocus: false, refetchOnReconnect: false, retry: false });
+  const detalhe = trpc.operadores.minhaMeta.useQuery({ id }, {
+    refetchOnWindowFocus: false, refetchOnReconnect: false, retry: false,
+    refetchInterval: query => query.state.data?.pedidoEdicaoEm ? 12000 : false,
+  });
   const meta = detalhe.data;
   if (detalhe.isError && (!meta || detalhe.error.data?.code === "FORBIDDEN")) return <p role="alert">{detalhe.error.message}</p>;
   if (!meta) return <p role="status">Carregando planilha...</p>;
@@ -260,6 +371,17 @@ function MinhaMeta({ id, salvar, onAlteracao }: { id: string; salvar: Acoes["sal
     <h3 className="text-lg font-bold break-words">{meta.nome} · {statusTexto[meta.status]}</h3>
     <p>Resultado: {dinheiro(meta.resultado)} · Salário combinado: {dinheiro(meta.salario)}</p>
     <ResumoLinhas meta={meta} />
+    {meta.status === "finalizada" && (meta.pedidoEdicaoEm
+      ? <p role="status" className="text-sm text-amber-500">Edição solicitada. A planilha fica bloqueada até a aprovação.</p>
+      : <form className="space-y-2" onSubmit={async e => {
+        e.preventDefault();
+        const motivo = String(new FormData(e.currentTarget).get("motivo") || "").trim() || undefined;
+        try { await pedirEdicao.mutateAsync({ id, motivo }); toast.success("Pedido de edição enviado ao administrador."); }
+        catch (e) { erro(e); }
+      }}>
+        <Campo nome="Motivo da edição (opcional)"><input className={campo} name="motivo" maxLength={300} placeholder="Ex.: corrigir o saque do último ciclo" /></Campo>
+        <button className={botao} disabled={pedirEdicao.isPending}>Solicitar edição</button>
+      </form>)}
   </section>;
 }
 

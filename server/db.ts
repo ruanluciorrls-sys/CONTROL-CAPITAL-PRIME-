@@ -9,6 +9,8 @@ import { ordemRelatorios, plataformasPessoais } from "../drizzle/schema";
 import { redeAvisos, redeJogos } from "../drizzle/schema";
 import { TRPCError } from "@trpc/server";
 import { operadoresVinculos as ov, operadoresMetas as om } from "../drizzle/schema";
+import { metasFaturamento } from "../drizzle/schema";
+import type { MetaFaturamento } from "@shared/meta-faturamento";
 import { calcularLinhasOperador, centavos, metaOperadorInput, salvarOperacaoInput } from "@shared/operadores";
 import type { z } from "zod";
 import { nanoid } from "nanoid";
@@ -210,6 +212,10 @@ export async function ensureOperadoresSchema() {
       FOREIGN KEY (gestor_id, operador_id) REFERENCES operadores_vinculos(gestor_id, operador_id)
     )`);
     await tx.execute(sql`CREATE INDEX IF NOT EXISTS operadores_metas_vinculo ON operadores_metas (gestor_id, operador_id)`);
+    await tx.execute(sql`ALTER TABLE operadores_metas
+      ADD COLUMN IF NOT EXISTS pedido_edicao_em timestamp,
+      ADD COLUMN IF NOT EXISTS motivo_edicao text,
+      ADD COLUMN IF NOT EXISTS edicao_liberada_em timestamp`);
     await tx.execute(sql`ALTER TABLE operadores_vinculos ENABLE ROW LEVEL SECURITY`);
     await tx.execute(sql`ALTER TABLE operadores_metas ENABLE ROW LEVEL SECURITY`);
   }).catch(error => { operadoresReady = undefined; throw error; });
@@ -228,8 +234,9 @@ const resumoOperador = {
   status: om.status, receita: om.receita, resultado: om.resultado, revisao: om.revisao,
   depositado: om.depositado, depositos: om.depositos,
   atualizadaEm: om.atualizadaEm,
+  pedidoEdicaoEm: om.pedidoEdicaoEm, edicaoLiberadaEm: om.edicaoLiberadaEm,
 };
-const detalheOperador = { ...resumoOperador, linhas: om.linhas };
+const detalheOperador = { ...resumoOperador, linhas: om.linhas, motivoEdicao: om.motivoEdicao };
 
 async function comOperadorAtivo<T>(gestorId: number, operadorId: number, executar: (tx: TransacaoDb) => Promise<T>) {
   const db = await ensureOperadoresSchema();
@@ -274,6 +281,15 @@ export async function listarEquipeOperadores(gestorId: number) {
     db.select(resumoOperador).from(om).where(eq(om.gestorId, gestorId)).orderBy(desc(om.atualizadaEm)),
   ]);
   return { pessoas, metas };
+}
+
+export async function resumirEquipeOperadores(gestorId: number) {
+  const db = await ensureOperadoresSchema();
+  const [resumo] = await db.select({
+    resultado: sql<number>`coalesce(sum(${om.resultado}), 0)`.mapWith(Number),
+    finalizadas: sql<number>`count(*)`.mapWith(Number),
+  }).from(om).where(and(eq(om.gestorId, gestorId), eq(om.status, "finalizada")));
+  return resumo;
 }
 
 export async function enviarMetaOperador(gestorId: number, input: z.infer<typeof metaOperadorInput>) {
@@ -325,6 +341,58 @@ export async function salvarMetaOperador(gestorId: number, operadorId: number, i
     if (!meta) throw operacaoMudou();
     return meta;
   });
+}
+
+export async function pedirEdicaoOperador(gestorId: number, operadorId: number, id: string, motivo: string | undefined) {
+  return comOperadorAtivo(gestorId, operadorId, async tx => {
+    const agora = new Date();
+    const [meta] = await tx.update(om).set({ pedidoEdicaoEm: agora, motivoEdicao: motivo || null, atualizadaEm: agora })
+      .where(and(eq(om.id, id), eq(om.gestorId, gestorId), eq(om.operadorId, operadorId),
+        eq(om.status, "finalizada"), isNull(om.pedidoEdicaoEm))).returning(detalheOperador);
+    if (!meta) throw new TRPCError({ code: "CONFLICT", message: "Só é possível pedir a edição de um relatório finalizado sem pedido pendente." });
+    return meta;
+  });
+}
+
+export async function liberarEdicaoOperador(gestorId: number, id: string) {
+  const db = await ensureOperadoresSchema();
+  const agora = new Date();
+  const [meta] = await db.update(om).set({
+    status: "andamento", pedidoEdicaoEm: null, edicaoLiberadaEm: agora,
+    atualizadaEm: agora, revisao: sql`${om.revisao} + 1`,
+  }).where(and(eq(om.id, id), eq(om.gestorId, gestorId), eq(om.status, "finalizada"),
+    sql`${om.pedidoEdicaoEm} IS NOT NULL`,
+    sql`EXISTS (SELECT 1 FROM ${ov} WHERE ${ov.gestorId} = ${om.gestorId} AND ${ov.operadorId} = ${om.operadorId} AND ${ov.ativo})`,
+  )).returning(detalheOperador);
+  if (!meta) throw new TRPCError({ code: "CONFLICT", message: "Não há pedido pendente de um operador ativo para este relatório." });
+  return meta;
+}
+
+let metasFaturamentoReady: Promise<void> | undefined;
+async function ensureMetasFaturamentoSchema() {
+  const db = await getDb();
+  if (!db) throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "Banco indisponível." });
+  metasFaturamentoReady ??= db.transaction(async tx => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('capital-prime:meta-faturamento'))`);
+    await tx.execute(sql`CREATE TABLE IF NOT EXISTS metas_faturamento (
+      user_id integer PRIMARY KEY REFERENCES users(id), meta jsonb NOT NULL
+    )`);
+    await tx.execute(sql`ALTER TABLE metas_faturamento ENABLE ROW LEVEL SECURITY`);
+  }).catch(error => { metasFaturamentoReady = undefined; throw error; });
+  await metasFaturamentoReady;
+  return db;
+}
+
+export async function obterMetaFaturamento(userId: number) {
+  const db = await ensureMetasFaturamentoSchema();
+  const [salva] = await db.select({ meta: metasFaturamento.meta }).from(metasFaturamento).where(eq(metasFaturamento.userId, userId));
+  return salva?.meta ?? null;
+}
+
+export async function salvarMetaFaturamento(userId: number, meta: MetaFaturamento) {
+  const db = await ensureMetasFaturamentoSchema();
+  await db.insert(metasFaturamento).values({ userId, meta }).onConflictDoUpdate({ target: metasFaturamento.userId, set: { meta } });
+  return meta;
 }
 
 export async function createUserWithPassword(data: {

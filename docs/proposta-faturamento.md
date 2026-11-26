@@ -1,6 +1,6 @@
 # Faturamento: proposta para a próxima atualização
 
-Não incluída na versão de Operadores. Fazer uma prévia antes de publicar.
+O núcleo da proposta entrou na versão 1.33.0, ainda sem publicação. Fazer uma prévia antes de publicar. A meta antiga deste navegador não foi apagada nem atribuída automaticamente a uma conta; a meta nova é configurada por conta.
 
 ## Prioridade 1: meta por período
 

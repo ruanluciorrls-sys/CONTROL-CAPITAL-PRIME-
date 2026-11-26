@@ -20,10 +20,12 @@ import fs from "fs";
 import path from "path";
 import { TRPCError } from "@trpc/server";
 import { identificadorMeta, metaOperadorInput, salvarOperacaoInput } from "@shared/operadores";
+import { metaFaturamentoInput } from "@shared/meta-faturamento";
+import { obterMetaFaturamento, salvarMetaFaturamento } from "./db";
 import {
   cadastrarOperador, consultarMetaOperador, desativarOperador,
   enviarMetaOperador, iniciarMetaOperador, listarEquipeOperadores, listarMinhasMetasOperador,
-  operadorTemAcesso, salvarMetaOperador,
+  operadorTemAcesso, salvarMetaOperador, pedirEdicaoOperador, liberarEdicaoOperador, resumirEquipeOperadores,
 } from "./db";
 
 const plataformaInput = z.object({
@@ -131,8 +133,15 @@ export const appRouter = router({
       }),
   }),
 
+  faturamentoMeta: router({
+    get: protectedProcedure.query(({ ctx }) => obterMetaFaturamento(ctx.user.id)),
+    salvar: protectedProcedure.input(metaFaturamentoInput)
+      .mutation(({ ctx, input }) => salvarMetaFaturamento(ctx.user.id, input)),
+  }),
+
   operadores: router({
     equipe: primaryAdminProcedure.query(({ ctx }) => listarEquipeOperadores(ctx.user.id)),
+    resumoEquipe: primaryAdminProcedure.query(({ ctx }) => resumirEquipeOperadores(ctx.user.id)),
     cadastrar: primaryAdminProcedure.input(z.object({ email: z.string().trim().email().max(320) }))
       .mutation(({ ctx, input }) => cadastrarOperador(ctx.user.id, input.email)),
     desativar: primaryAdminProcedure.input(z.object({ operadorId: z.number().int().positive() }))
@@ -141,6 +150,8 @@ export const appRouter = router({
       .mutation(({ ctx, input }) => enviarMetaOperador(ctx.user.id, input)),
     acompanhar: primaryAdminProcedure.input(z.object({ id: identificadorMeta }))
       .query(({ ctx, input }) => consultarMetaOperador(ctx.user.id, input.id)),
+    liberarEdicao: primaryAdminProcedure.input(z.object({ id: identificadorMeta }))
+      .mutation(({ ctx, input }) => liberarEdicaoOperador(ctx.user.id, input.id)),
     minhasMetas: operadorProcedure.query(({ ctx }) => listarMinhasMetasOperador(ctx.gestorId, ctx.user.id)),
     minhaMeta: operadorProcedure.input(z.object({ id: identificadorMeta }))
       .query(({ ctx, input }) => consultarMetaOperador(ctx.gestorId, input.id, ctx.user.id)),
@@ -148,6 +159,8 @@ export const appRouter = router({
       .mutation(({ ctx, input }) => iniciarMetaOperador(ctx.gestorId, ctx.user.id, input.id)),
     salvar: operadorProcedure.input(salvarOperacaoInput)
       .mutation(({ ctx, input }) => salvarMetaOperador(ctx.gestorId, ctx.user.id, input)),
+    pedirEdicao: operadorProcedure.input(z.object({ id: identificadorMeta, motivo: z.string().trim().max(300).optional() }))
+      .mutation(({ ctx, input }) => pedirEdicaoOperador(ctx.gestorId, ctx.user.id, input.id, input.motivo)),
   }),
 
   // Admin router — apenas admins podem usar

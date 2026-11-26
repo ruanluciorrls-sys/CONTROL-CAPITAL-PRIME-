@@ -2,6 +2,7 @@ import { integer, pgEnum, pgTable, serial, text, timestamp, varchar, decimal, js
 import { relations } from "drizzle-orm";
 import { index, primaryKey, foreignKey, bigint } from "drizzle-orm/pg-core";
 import type { LinhaOperador } from "../shared/operadores";
+import type { MetaFaturamento } from "../shared/meta-faturamento";
 
 // Enums PostgreSQL
 export const roleEnum = pgEnum("role", ["user", "admin"]);
@@ -34,6 +35,11 @@ export const users = pgTable("users", {
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
 
+export const metasFaturamento = pgTable("metas_faturamento", {
+  userId: integer("user_id").primaryKey().references(() => users.id),
+  meta: jsonb("meta").$type<MetaFaturamento>().notNull(),
+});
+
 export const operadoresVinculos = pgTable("operadores_vinculos", {
   gestorId: integer("gestor_id").notNull().references(() => users.id),
   operadorId: integer("operador_id").notNull().references(() => users.id),
@@ -58,6 +64,9 @@ export const operadoresMetas = pgTable("operadores_metas", {
   status: text("status").$type<"enviada" | "andamento" | "finalizada">().notNull().default("enviada"),
   linhas: jsonb("linhas").$type<LinhaOperador[]>().notNull().default([]),
   revisao: integer("revisao").notNull().default(0),
+  pedidoEdicaoEm: timestamp("pedido_edicao_em"),
+  motivoEdicao: text("motivo_edicao"),
+  edicaoLiberadaEm: timestamp("edicao_liberada_em"),
   atualizadaEm: timestamp("atualizada_em").notNull().defaultNow(),
 }, t => [
   foreignKey({ columns: [t.gestorId, t.operadorId], foreignColumns: [operadoresVinculos.gestorId, operadoresVinculos.operadorId] }),

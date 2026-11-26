@@ -2,7 +2,7 @@
 
 > **Leia este arquivo inteiro antes de mexer no código.** Ele existe para que qualquer IA (Claude, GPT, Gemini, etc.) consiga continuar o trabalho sem quebrar nada e sem precisar redescobrir tudo. Mantenha-o atualizado quando fizer mudanças estruturais.
 
-Última atualização: **2026-11-26** · Versão do app: **1.32.0** (ver [`CHANGELOG.md`](CHANGELOG.md)).
+Última atualização: **2026-11-26** · Versão do app: **1.34.0** (ver [`CHANGELOG.md`](CHANGELOG.md)).
 
 ---
 
@@ -71,6 +71,9 @@ todo.md          → histórico de tarefas (legado, quase tudo concluído)
 6. O feed por plataforma só expõe publicações conscientes dos operadores: avisos, jogos, observação, nome público e data. Não consulta relatórios de outras contas no cliente nem republica histórico privado.
 7. O piloto de Operadores usa tabelas próprias (`operadores_vinculos`, `operadores_metas`) com RLS e filtro no servidor por gestor e operador. Não autorize outros administradores só pela UI. As gravações usam revisão para proteger contra sobrescrita entre abas. Salário não compõe o resultado da planilha.
 8. O salário combinado do operador é informativo. A área não cadastra chaves Pix nem solicita ou registra pagamentos.
+9. Relatório finalizado de Operadores é somente leitura. Um pedido não altera status ou valores; só o gestor principal pode aprovar e reabrir, avançando a revisão. Os resultados da equipe não são lançados automaticamente no Faturamento.
+10. A Meta Global de Faturamento é privada por conta (`metas_faturamento`) e tem vigência própria em dias de Brasília. O filtro de Visão Geral não muda a vigência da meta.
+11. O resumo de Operadores soma resultados positivos e negativos somente de metas finalizadas. Filtros não alteram os totais. O Dashboard do admin principal consulta o agregado sem baixar as planilhas e o exibe separado do lucro pessoal.
 
 ## 4. Convenções (siga para manter consistência)
 
