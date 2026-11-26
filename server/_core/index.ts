@@ -8,7 +8,7 @@ import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
 import { iniciarAgendadorPush, executarTickAgendador } from "../push";
-import { ensurePushTable, ensureReceitasTable, ensureRelatorioPrazo, ensureChavesPixTables } from "../db";
+import { ensurePushTable, ensureReceitasTable, ensureRelatorioPrazo, ensureChavesPixTables, ensureOperadoresSchema } from "../db";
 
 function isPortAvailable(port: number): Promise<boolean> {
   return new Promise(resolve => {
@@ -71,6 +71,10 @@ async function startServer() {
   server.listen(port, () => {
     console.log(`Server running on http://localhost:${port}/`);
   });
+
+  if (process.env.DATABASE_URL) {
+    void ensureOperadoresSchema().catch(() => console.error("[Operadores] Não foi possível preparar as tabelas."));
+  }
 
   // Push: cria a tabela automaticamente e inicia o agendador de avisos de prazo
   try {

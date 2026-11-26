@@ -27,6 +27,9 @@ class SDKServer {
   }
 
   private getSessionSecret() {
+    if (ENV.isProduction && ENV.cookieSecret.length < 32) {
+      throw new Error("Configure JWT_SECRET antes de habilitar sessões em produção.");
+    }
     const secret = ENV.cookieSecret || "capital-prime-control-secret-2026";
     return new TextEncoder().encode(secret);
   }

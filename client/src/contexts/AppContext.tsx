@@ -41,6 +41,31 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 const STORAGE_KEY = "cpa-app-state";
 const RELATORIOS_FINALIZADOS_EM_KEY = "relatorios-finalizados-em-v1";
 
+export function useAcoesEquipeOperadores() {
+  const utils = trpc.useUtils();
+  const atualizarEquipe = () => { void utils.operadores.equipe.invalidate(); };
+  const atualizarMinhasMetas = () => { void utils.operadores.minhasMetas.invalidate(); };
+  const atualizarPlanilha = (meta: { id: string }) => {
+    void utils.operadores.minhaMeta.invalidate({ id: meta.id });
+    atualizarMinhasMetas();
+  };
+  return {
+    cadastrar: trpc.operadores.cadastrar.useMutation({ onSuccess: atualizarEquipe }),
+    desativar: trpc.operadores.desativar.useMutation({ onSuccess: atualizarEquipe }),
+    enviar: trpc.operadores.enviar.useMutation({ onSuccess: atualizarEquipe }),
+    verPix: trpc.operadores.verPix.useMutation({ gcTime: 0 }),
+    pagar: trpc.operadores.registrarPagamento.useMutation({ onSuccess: atualizarEquipe }),
+    iniciar: trpc.operadores.iniciar.useMutation({ onSuccess: atualizarPlanilha }),
+    salvar: trpc.operadores.salvar.useMutation({
+      onSuccess: meta => { utils.operadores.minhaMeta.setData({ id: meta.id }, meta); atualizarMinhasMetas(); },
+    }),
+    salvarPix: trpc.operadores.salvarPix.useMutation({ gcTime: 0, onSuccess: atualizarMinhasMetas }),
+    solicitar: trpc.operadores.solicitarPagamento.useMutation({
+      onSuccess: meta => { utils.operadores.minhaMeta.setData({ id: meta.id }, meta); atualizarMinhasMetas(); },
+    }),
+  };
+}
+
 const initialState: AppState = {
   casas: [],
   relatorios: [],

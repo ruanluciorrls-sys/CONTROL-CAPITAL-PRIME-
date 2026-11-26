@@ -53,14 +53,14 @@ function driverLocal(executor: ExecutorSql) {
 import { concluirReembolsoRelatorio, updateRelatorio } from "./db";
 import { appRouter } from "./routers";
 
-function caller(id: number | null, name = "Ana") {
+function caller(id: number | null, name = "Ana", role: "user" | "admin" = "user") {
   const now = new Date();
   return appRouter.createCaller({
     req: {} as TrpcContext["req"],
-    res: {} as TrpcContext["res"],
+    res: { setHeader: vi.fn() } as unknown as TrpcContext["res"],
     user: id === null ? null : {
       id, name, email: "privado@example.test", openId: null, loginMethod: null,
-      passwordHash: null, role: "user", subscriptionStatus: "active",
+      passwordHash: null, role, subscriptionStatus: "active",
       subscriptionExpiresAt: null, isActive: 1, createdAt: now, updatedAt: now, lastSignedIn: now,
     },
   });
@@ -281,6 +281,80 @@ describe.skipIf(!pglitePath)("feed de rede e reembolso em Postgres local", () =>
       }]);
       await expect(concluirReembolsoRelatorio("reembolso-casa-alheia", 1, 100)).rejects.toThrow(/meta vinculada/);
       expect(await lerEstado()).toEqual(antes);
+    });
+  });
+
+  it("isola o piloto, calcula ciclos no servidor e registra pagamento sem duplicar", async () => {
+    await local.client!.exec(`
+      ALTER TABLE users ADD COLUMN email text, ADD COLUMN "openId" text,
+        ADD COLUMN role text DEFAULT 'user', ADD COLUMN "isActive" integer DEFAULT 1,
+        ADD COLUMN "subscriptionStatus" text DEFAULT 'active';
+      INSERT INTO users (id, name, email, role) VALUES
+        (3, 'Gestor do piloto', 'gestor@example.test', 'admin'),
+        (4, 'Outro administrador', 'admin2@example.test', 'admin'),
+        (5, 'Ana operadora', 'ana.operadora@example.test', 'user'),
+        (6, 'Outro operador', 'outro.operador@example.test', 'user');
+    `);
+    const gestor = caller(3, "Gestor", "admin");
+    const outroAdmin = caller(4, "Outro", "admin");
+    const ana = caller(5);
+    const outro = caller(6);
+    const entrada = { operadorId: 5, nome: "Meta piloto", plataforma: "Rede", prazo: "2026-12-01",
+      link: "https://example.test/conta", quantidade: null, alvo: 90000, salario: 25000 };
+    vi.stubEnv("OPERADORES_PIX_KEY", "b".repeat(64));
+
+    await expect(caller(null).operadores.minhasMetas()).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    await expect(outroAdmin.operadores.equipe()).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(ana.operadores.minhasMetas()).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect((await ana.auth.me())?.podeUsarAreaOperador).toBe(false);
+    await expect(gestor.operadores.enviar(entrada)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(gestor.operadores.cadastrar({ email: "admin2@example.test" })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    await gestor.operadores.cadastrar({ email: "ANA.OPERADORA@example.test" });
+    await gestor.operadores.cadastrar({ email: "outro.operador@example.test" });
+    expect((await ana.auth.me())?.podeUsarAreaOperador).toBe(true);
+
+    const { id } = await gestor.operadores.enviar(entrada);
+    expect((await ana.operadores.minhasMetas()).metas).toMatchObject([{ id, status: "enviada", prazo: entrada.prazo }]);
+    expect((await outro.operadores.minhasMetas()).metas).toEqual([]);
+    await expect(outro.operadores.minhaMeta({ id })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(outro.operadores.iniciar({ id })).rejects.toMatchObject({ code: "CONFLICT" });
+    await expect(ana.operadores.verPix({ id })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    const inicio = await ana.operadores.iniciar({ id });
+    await expect(ana.operadores.iniciar({ id })).rejects.toMatchObject({ code: "CONFLICT" });
+    const linhas = [{ deposito: 80, redeposito: 20, saque: 140, bau: 10.50, numero: 99, resultado: 123456 }];
+    const dados = { id, revisao: inicio.revisao, linhas, receita: 2500 };
+    const salvo = await ana.operadores.salvar(dados);
+    expect(salvo).toMatchObject({ resultado: 7550, depositado: 8000, depositos: 1, salario: 25000, linhas: [{ numero: 1, resultado: 50.50 }] });
+    await expect(outro.operadores.salvar({ ...dados, revisao: salvo.revisao })).rejects.toMatchObject({ code: "CONFLICT" });
+    await expect(ana.operadores.salvar(dados)).rejects.toMatchObject({ code: "CONFLICT" });
+    await expect(ana.operadores.salvar({ ...dados, revisao: salvo.revisao, bauConfirmado: false } as never)).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    await expect(ana.operadores.solicitarPagamento({ id })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    const pixOriginal = "chave.original@example.test";
+    await ana.operadores.salvarPix({ pix: pixOriginal });
+    await expect(ana.operadores.solicitarPagamento({ id })).rejects.toMatchObject({ code: "CONFLICT" });
+    await ana.operadores.salvar({ ...dados, revisao: salvo.revisao, bauConfirmado: true });
+    await ana.operadores.solicitarPagamento({ id });
+    await ana.operadores.salvarPix({ pix: "chave.nova@example.test" });
+    await expect(ana.operadores.solicitarPagamento({ id })).rejects.toMatchObject({ code: "CONFLICT" });
+    await expect(outroAdmin.operadores.verPix({ id })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(await gestor.operadores.verPix({ id })).toEqual({ pix: pixOriginal });
+    expect(JSON.stringify(await gestor.operadores.equipe())).not.toContain(pixOriginal);
+    expect(JSON.stringify(await gestor.operadores.acompanhar({ id }))).not.toContain(pixOriginal);
+    const snapshots = await local.client!.query("SELECT pix, pix_solicitado FROM operadores_vinculos JOIN operadores_metas USING (gestor_id, operador_id)");
+    expect(JSON.stringify(snapshots.rows)).not.toMatch(/chave\.(nova|original)@/);
+    await gestor.operadores.desativar({ operadorId: 5 });
+    await expect(ana.operadores.minhasMetas()).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(ana.operadores.salvarPix({ pix: pixOriginal })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(await gestor.operadores.verPix({ id })).toEqual({ pix: pixOriginal });
+    expect(await gestor.operadores.registrarPagamento({ id })).toMatchObject({ salario: 25000, pagaEm: expect.any(Date) });
+    await expect(gestor.operadores.registrarPagamento({ id })).rejects.toMatchObject({ code: "CONFLICT" });
+    await expect(gestor.operadores.verPix({ id })).rejects.toMatchObject({ code: "NOT_FOUND" });
+
+    await local.client!.exec("GRANT SELECT ON operadores_vinculos, operadores_metas TO feed_leitor");
+    await local.client!.transaction(async tx => {
+      await tx.query("SET LOCAL ROLE feed_leitor");
+      expect((await tx.query("SELECT * FROM operadores_metas")).rows).toEqual([]);
+      expect((await tx.query("SELECT * FROM operadores_vinculos")).rows).toEqual([]);
     });
   });
 });

@@ -2,7 +2,7 @@
 
 > **Leia este arquivo inteiro antes de mexer no código.** Ele existe para que qualquer IA (Claude, GPT, Gemini, etc.) consiga continuar o trabalho sem quebrar nada e sem precisar redescobrir tudo. Mantenha-o atualizado quando fizer mudanças estruturais.
 
-Última atualização: **2026-11-20** · Versão do app: **1.31.3** (ver [`CHANGELOG.md`](CHANGELOG.md)).
+Última atualização: **2026-11-26** · Versão do app: **1.32.0** (ver [`CHANGELOG.md`](CHANGELOG.md)).
 
 ---
 
@@ -21,6 +21,7 @@ Painel full-stack que um operador CPA usa para controlar a operação:
 - **Relatórios (Operação CPA)**: planilha onde se lançam os **ciclos** de cada meta.
 - **Faturamento, Gastos/Despesas, Contas a sacar, Chaves PIX, Slots, Calendário de plataformas**.
 - **Painel Admin** (só admin): cria usuários, controla assinatura (active/inactive/trial), reseta senha.
+- **Operadores (piloto)**: exclusivamente o admin principal pode vincular contas comuns existentes e distribuir metas CPA/recarga. O operador usa a área Metas recebidas sem misturar com as operações pessoais.
 - **PWA com Web Push**: instalável no celular, recebe notificações com o app fechado.
 
 ### Conceitos do domínio (decore isto)
@@ -68,6 +69,8 @@ todo.md          → histórico de tarefas (legado, quase tudo concluído)
 4. Dados financeiros são **privados por usuário** (`ctx.user.id`). O calendário combina as plataformas compartilhadas do administrador principal com as plataformas privadas de cada usuário. Slots e aparência são compartilhados.
 5. A ordem dos cartões de relatórios ativos é uma preferência privada da conta (tabela `ordemRelatorios`), não parte da aparência compartilhada.
 6. O feed por plataforma só expõe publicações conscientes dos operadores: avisos, jogos, observação, nome público e data. Não consulta relatórios de outras contas no cliente nem republica histórico privado.
+7. O piloto de Operadores usa tabelas próprias (`operadores_vinculos`, `operadores_metas`) com RLS e filtro no servidor por gestor e operador. Não autorize outros administradores só pela UI. As gravações usam revisão para proteger contra sobrescrita entre abas. Salário não compõe o resultado da planilha.
+8. Solicitar pagamento congela a chave Pix criptografada para aquela meta. Apenas o gestor revela a chave de um pedido pendente; marcar como pago só registra a conferência e remove a cópia do pedido, sem integração bancária.
 
 ## 4. Convenções (siga para manter consistência)
 
@@ -93,6 +96,8 @@ npm run check    # type-check (tsc) — ⚠ atualmente falha, ver Bugs conhecido
 npm test         # vitest — ⚠ alguns testes falham por env/setup
 ```
 Variáveis de ambiente (Fly secrets / `.env`): `DATABASE_URL`/Supabase, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`. Há fallback embutido para as chaves VAPID.
+
+Produção precisa de `JWT_SECRET` aleatório com pelo menos 32 caracteres para iniciar sessões. Trocar esse segredo exige novo login de todos. O Pix de Operadores exige `OPERADORES_PIX_KEY` (32 bytes aleatórios em hexadecimal); não o exponha ao cliente nem o troque sem planejar migração das chaves criptografadas.
 
 **Deploy (AUTOMÁTICO no `git push origin main`)**: não precisa deploy manual.
 - **Frontend (Vercel)**: build automático a cada push.

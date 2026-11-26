@@ -26,6 +26,7 @@ interface RelatorioSpreadsheetProps {
   prazo: string;
   login?: string;
   cooperacao: number;
+  rotuloCooperacao?: string;
   onCooperacaoChange: (valor: number) => void;
   linkContaFilha?: string;
   media?: number;
@@ -57,6 +58,7 @@ export default function RelatorioSpreadsheet({
   casaNome, agente, prazo, login, cooperacao, onCooperacaoChange,
   linkContaFilha, media = 0, meta = 0, metaRecarga, jogosUltimaVez = "", rede = "", rows, onAddRow, onDeleteRow, onUpdateRow, onRestoreRows, onRascunhoPendente,
   salvamento, ocultarValores = false,
+  rotuloCooperacao,
 }: RelatorioSpreadsheetProps) {
   const [newRow, setNewRow] = useState<RelatorioRow>({ numero: rows.length + 1, deposito: 0, redeposito: 0, saque: 0, bau: 0, resultado: 0 });
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -176,7 +178,7 @@ export default function RelatorioSpreadsheet({
 
   const recarga = metaRecarga != null;
   const progressoDaRecarga = metaRecarga != null && !ocultarValores ? progressoRecarga(rows, metaRecarga) : null;
-  const rotuloRecebimento = recarga ? "Salário recebido" : "Cooperação";
+  const rotuloRecebimento = rotuloCooperacao ?? (recarga ? "Salário recebido" : "Cooperação");
   const montante = montanteDaOperacao(meta, media, metaRecarga);
   const progressoPct = montante > 0 ? Math.min((totals.deposito / montante) * 100, 100) : 0;
   const resultadoFinal = totals.resultado + cooperacao;
@@ -593,7 +595,7 @@ export default function RelatorioSpreadsheet({
               <div className="absolute inset-x-0 top-0 h-px" style={{ background: `linear-gradient(to right, transparent, ${resultadoFinalPositivo ? "rgba(212,160,23,0.7)" : "rgba(248,113,113,0.6)"}, transparent)` }} />
               <div className="absolute -right-8 -top-8 h-20 w-20 rounded-full blur-2xl pointer-events-none" style={{ background: resultadoFinalPositivo ? "rgba(212,160,23,0.12)" : "rgba(248,113,113,0.1)" }} />
             </>}
-            <p className="relative text-[9px] font-black uppercase tracking-widest text-white/40 mb-2">{recarga ? "RESULTADO + SALÁRIO" : "RESULTADO + COOP."}</p>
+            <p className="relative text-[9px] font-black uppercase tracking-widest text-white/40 mb-2">{rotuloCooperacao ? "Resultado + receita" : recarga ? "RESULTADO + SALÁRIO" : "RESULTADO + COOP."}</p>
             <p className="planilha-total operacoes-valor-neon destaque relative text-2xl font-black" style={ocultarValores ? undefined : { color: resultadoFinalPositivo ? "#d4a017" : "#f87171" }}>
               {exibirValor(resultadoFinal)}
             </p>

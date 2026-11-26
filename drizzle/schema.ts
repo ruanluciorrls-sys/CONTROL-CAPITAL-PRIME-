@@ -1,6 +1,7 @@
 import { integer, pgEnum, pgTable, serial, text, timestamp, varchar, decimal, jsonb, date, boolean } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
-import { index } from "drizzle-orm/pg-core";
+import { index, primaryKey, foreignKey, bigint } from "drizzle-orm/pg-core";
+import type { LinhaOperador } from "../shared/operadores";
 
 // Enums PostgreSQL
 export const roleEnum = pgEnum("role", ["user", "admin"]);
@@ -32,6 +33,40 @@ export const users = pgTable("users", {
 
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
+
+export const operadoresVinculos = pgTable("operadores_vinculos", {
+  gestorId: integer("gestor_id").notNull().references(() => users.id),
+  operadorId: integer("operador_id").notNull().references(() => users.id),
+  ativo: boolean("ativo").notNull().default(true),
+  pix: text("pix"),
+}, t => [primaryKey({ columns: [t.gestorId, t.operadorId] })]);
+
+export const operadoresMetas = pgTable("operadores_metas", {
+  id: varchar("id", { length: 64 }).primaryKey(),
+  gestorId: integer("gestor_id").notNull(),
+  operadorId: integer("operador_id").notNull(),
+  nome: text("nome").notNull(),
+  plataforma: text("plataforma").notNull(),
+  link: text("link"),
+  prazo: date("prazo").notNull(),
+  quantidade: integer("quantidade"),
+  alvo: integer("alvo").notNull(),
+  salario: integer("salario").notNull(),
+  receita: integer("receita").notNull().default(0),
+  resultado: bigint("resultado", { mode: "number" }).notNull().default(0),
+  depositado: bigint("depositado", { mode: "number" }).notNull().default(0),
+  depositos: integer("depositos").notNull().default(0),
+  status: text("status").$type<"enviada" | "andamento" | "finalizada">().notNull().default("enviada"),
+  linhas: jsonb("linhas").$type<LinhaOperador[]>().notNull().default([]),
+  revisao: integer("revisao").notNull().default(0),
+  atualizadaEm: timestamp("atualizada_em").notNull().defaultNow(),
+  solicitadaEm: timestamp("solicitada_em"),
+  pagaEm: timestamp("paga_em"),
+  pixSolicitado: text("pix_solicitado"),
+}, t => [
+  foreignKey({ columns: [t.gestorId, t.operadorId], foreignColumns: [operadoresVinculos.gestorId, operadoresVinculos.operadorId] }),
+  index("operadores_metas_vinculo").on(t.gestorId, t.operadorId),
+]);
 
 // Tabela de casas
 export const casas = pgTable("casas", {

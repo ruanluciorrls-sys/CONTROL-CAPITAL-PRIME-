@@ -7,6 +7,15 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 > 🤖 **Para IAs**: antes de mexer no código, leia o [`AGENTS.md`](AGENTS.md) — ele tem a arquitetura, os conceitos do domínio (meta, ciclo, cooperação, prazo), os **bugs conhecidos / dívida técnica** e o **roadmap priorizado** de melhorias futuras.
 
+## [1.32.0] - 2026-11-26
+
+### Adicionado
+- Piloto de Operadores exclusivo do administrador principal: vínculo por e-mail, envio de metas CPA ou Recarga, planilha com salvamento automático e acompanhamento das metas, dos prazos e do resultado.
+- Área Metas recebidas para contas vinculadas, com cadastro criptografado de chave Pix e solicitação de pagamento após finalizar. O administrador registra pagamentos feitos fora do painel.
+
+### Segurança
+- Produção exige um segredo de sessão configurado. Dados do piloto ficam separados das operações pessoais e protegidos por vínculo no servidor.
+
 ## [1.31.3] - 2026-11-20
 
 ### Corrigido

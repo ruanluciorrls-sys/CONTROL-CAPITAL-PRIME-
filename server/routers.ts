@@ -19,6 +19,12 @@ import { sdk } from "./_core/sdk";
 import fs from "fs";
 import path from "path";
 import { TRPCError } from "@trpc/server";
+import { identificadorMeta, metaOperadorInput, pixOperadorInput, salvarOperacaoInput } from "@shared/operadores";
+import {
+  cadastrarOperador, consultarMetaOperador, consultarPixSolicitadoOperador, desativarOperador,
+  enviarMetaOperador, iniciarMetaOperador, listarEquipeOperadores, listarMinhasMetasOperador,
+  operadorTemAcesso, registrarPagamentoOperador, salvarMetaOperador, salvarPixOperador, solicitarPagamentoOperador,
+} from "./db";
 
 const plataformaInput = z.object({
   nome: z.string().trim().min(1).max(150).transform(nome => nome.toUpperCase()),
@@ -46,6 +52,26 @@ const primaryAdminProcedure = adminProcedure.use(async ({ ctx, next }) => {
   return next();
 });
 
+const contaOperadorLiberada = (user: { role: string; isActive: number; subscriptionStatus: string }) =>
+  user.role === "user" && user.isActive === 1 && user.subscriptionStatus !== "inactive";
+
+const operadorProcedure = protectedProcedure.use(async ({ ctx, next }) => {
+  const gestorId = contaOperadorLiberada(ctx.user) ? await getPrimaryAdminId() : undefined;
+  if (!gestorId) throw new TRPCError({ code: "FORBIDDEN", message: "Área exclusiva da equipe." });
+  return next({ ctx: { ...ctx, gestorId } });
+});
+
+async function podeUsarAreaOperador(user: { id: number; role: string; isActive: number; subscriptionStatus: string }) {
+  if (!contaOperadorLiberada(user)) return false;
+  try {
+    const gestor = await getPrimaryAdminId();
+    return gestor ? await operadorTemAcesso(gestor, user.id) : false;
+  } catch {
+    // Um problema no piloto nao deve impedir o acesso ao painel pessoal.
+    return false;
+  }
+}
+
 function publicUser<T extends { passwordHash: unknown }>(user: T) {
   const { passwordHash, ...profile } = user;
   return profile;
@@ -67,6 +93,7 @@ export const appRouter = router({
     me: publicProcedure.query(async ({ ctx }) => ctx.user && ({
       ...publicUser(ctx.user),
       isPrimaryAdmin: await isPrimaryAdmin(ctx.user),
+      podeUsarAreaOperador: await podeUsarAreaOperador(ctx.user),
     })),
     login: publicProcedure
       .input(z.object({
@@ -102,6 +129,36 @@ export const appRouter = router({
         await updateUserPassword(ctx.user.id, input.newPassword);
         return { success: true };
       }),
+  }),
+
+  operadores: router({
+    equipe: primaryAdminProcedure.query(({ ctx }) => listarEquipeOperadores(ctx.user.id)),
+    cadastrar: primaryAdminProcedure.input(z.object({ email: z.string().trim().email().max(320) }))
+      .mutation(({ ctx, input }) => cadastrarOperador(ctx.user.id, input.email)),
+    desativar: primaryAdminProcedure.input(z.object({ operadorId: z.number().int().positive() }))
+      .mutation(({ ctx, input }) => desativarOperador(ctx.user.id, input.operadorId)),
+    enviar: primaryAdminProcedure.input(metaOperadorInput)
+      .mutation(({ ctx, input }) => enviarMetaOperador(ctx.user.id, input)),
+    acompanhar: primaryAdminProcedure.input(z.object({ id: identificadorMeta }))
+      .query(({ ctx, input }) => consultarMetaOperador(ctx.user.id, input.id)),
+    verPix: primaryAdminProcedure.input(z.object({ id: identificadorMeta }))
+      .mutation(({ ctx, input }) => {
+        ctx.res.setHeader("Cache-Control", "private, no-store");
+        return consultarPixSolicitadoOperador(ctx.user.id, input.id);
+      }),
+    registrarPagamento: primaryAdminProcedure.input(z.object({ id: identificadorMeta }))
+      .mutation(({ ctx, input }) => registrarPagamentoOperador(ctx.user.id, input.id)),
+    minhasMetas: operadorProcedure.query(({ ctx }) => listarMinhasMetasOperador(ctx.gestorId, ctx.user.id)),
+    minhaMeta: operadorProcedure.input(z.object({ id: identificadorMeta }))
+      .query(({ ctx, input }) => consultarMetaOperador(ctx.gestorId, input.id, ctx.user.id)),
+    iniciar: operadorProcedure.input(z.object({ id: identificadorMeta }))
+      .mutation(({ ctx, input }) => iniciarMetaOperador(ctx.gestorId, ctx.user.id, input.id)),
+    salvar: operadorProcedure.input(salvarOperacaoInput)
+      .mutation(({ ctx, input }) => salvarMetaOperador(ctx.gestorId, ctx.user.id, input)),
+    salvarPix: operadorProcedure.input(z.object({ pix: pixOperadorInput }))
+      .mutation(({ ctx, input }) => salvarPixOperador(ctx.gestorId, ctx.user.id, input.pix)),
+    solicitarPagamento: operadorProcedure.input(z.object({ id: identificadorMeta }))
+      .mutation(({ ctx, input }) => solicitarPagamentoOperador(ctx.gestorId, ctx.user.id, input.id)),
   }),
 
   // Admin router — apenas admins podem usar

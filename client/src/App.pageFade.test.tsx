@@ -13,6 +13,7 @@ const fixtures = vi.hoisted(() => {
   return {
     saldo: 10,
     isPrimaryAdmin: false,
+    podeUsarAreaOperador: false,
     role: "user",
     faturamento: deferred(),
     chavesPix: deferred(),
@@ -32,7 +33,7 @@ vi.mock("@/contexts/ThemeContext", () => ({
 }));
 vi.mock("@/_core/hooks/useAuth", () => ({
   useAuth: () => ({
-    user: { name: "Teste", role: fixtures.role, isPrimaryAdmin: fixtures.isPrimaryAdmin },
+    user: { name: "Teste", role: fixtures.role, isPrimaryAdmin: fixtures.isPrimaryAdmin, podeUsarAreaOperador: fixtures.podeUsarAreaOperador },
     loading: false,
     isAuthenticated: true,
     logout: vi.fn(),
@@ -62,6 +63,9 @@ vi.mock("@/pages/Contas", () => ({
 vi.mock("@/pages/AdminPanel", () => ({
   default: () => <h2>Tela de admin</h2>,
 }));
+vi.mock("@/pages/Operadores", () => ({
+  default: ({ gestor }: { gestor: boolean }) => <h2>{gestor ? "Piloto de gestão" : "Piloto do operador"}</h2>,
+}));
 
 describe("fade global de paginas", () => {
   const animate = vi.fn(() => ({ cancel: vi.fn() }));
@@ -70,6 +74,7 @@ describe("fade global de paginas", () => {
   beforeEach(() => {
     fixtures.saldo = 10;
     fixtures.isPrimaryAdmin = false;
+    fixtures.podeUsarAreaOperador = false;
     fixtures.role = "user";
     localStorage.removeItem("lastActiveTab");
     motion = Object.assign(new EventTarget(), { matches: false });
@@ -86,6 +91,25 @@ describe("fade global de paginas", () => {
     vi.unstubAllGlobals();
     vi.useRealTimers();
     animate.mockClear();
+  });
+
+  it.each([
+    { role: "admin", principal: true, operador: false, menu: "Operadores", titulo: "Piloto de gestão" },
+    { role: "admin", principal: false, operador: false, menu: null, titulo: null },
+    { role: "user", principal: false, operador: true, menu: "Metas recebidas", titulo: "Piloto do operador" },
+    { role: "user", principal: false, operador: false, menu: null, titulo: null },
+  ])("mostra o piloto somente para perfis autorizados ($role/$principal/$operador)", async ({ role, principal, operador, menu, titulo }) => {
+    fixtures.role = role;
+    fixtures.isPrimaryAdmin = principal;
+    fixtures.podeUsarAreaOperador = operador;
+    localStorage.setItem("lastActiveTab", "operadores");
+    render(<App />);
+    const nav = within(screen.getByRole("navigation"));
+    for (const label of ["Operadores", "Metas recebidas"]) {
+      if (label === menu) fireEvent.click(nav.getByRole("button", { name: label }));
+      else expect(nav.queryByRole("button", { name: label })).not.toBeInTheDocument();
+    }
+    expect(await screen.findByRole("heading", { name: titulo ?? "Saldo: 10" })).toBeInTheDocument();
   });
 
   it("espera a tela lazy e anima so o conteudo, mantendo o shell", async () => {

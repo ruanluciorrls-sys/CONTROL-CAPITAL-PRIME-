@@ -17,7 +17,8 @@ const Calendario = lazy(() => import("@/pages/Calendario"));
 const EditarDados = lazy(() => import("@/pages/EditarDados"));
 const Slots = lazy(() => import("@/pages/Slots"));
 const AdminPanel = lazy(() => import("@/pages/AdminPanel"));
-import { Ellipsis, Home, LayoutDashboard, Moon, Sun, LogOut, Zap, Shield, Crown, Wallet, Key, DollarSign, RefreshCw, CalendarDays, Flame, X } from "lucide-react";
+const Operadores = lazy(() => import("@/pages/Operadores"));
+import { Ellipsis, Home, LayoutDashboard, Moon, Sun, LogOut, Zap, Shield, Crown, Wallet, Key, DollarSign, RefreshCw, CalendarDays, Flame, X, Users, ClipboardList } from "lucide-react";
 import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { toast } from "sonner";
 import { useAuth } from "@/_core/hooks/useAuth";
@@ -41,6 +42,8 @@ const publicTabs = [
 ];
 
 const adminTab = { id: "admin", label: "Painel Admin", icon: <Shield size={20} /> };
+const operadoresTab = { id: "operadores", label: "Operadores", icon: <Users size={20} /> };
+const metasRecebidasTab = { id: "metas-recebidas", label: "Metas recebidas", icon: <ClipboardList size={20} /> };
 
 function AppContent() {
   const { state } = useApp();
@@ -91,7 +94,14 @@ function AppContent() {
 
   // Tabs visíveis para este usuário
   const canUseAdmin = user?.isPrimaryAdmin ?? user?.role === "admin";
-  const tabs = canUseAdmin ? [...publicTabs, adminTab] : publicTabs;
+  const podeGerirOperadores = user?.isPrimaryAdmin === true;
+  const podeUsarAreaOperador = user?.podeUsarAreaOperador === true;
+  const tabs = [
+    ...publicTabs,
+    ...(podeGerirOperadores ? [operadoresTab] : []),
+    ...(podeUsarAreaOperador ? [metasRecebidasTab] : []),
+    ...(canUseAdmin ? [adminTab] : []),
+  ];
 
   useEffect(() => {
     localStorage.setItem("lastActiveTab", activeTab);
@@ -117,6 +127,8 @@ function AppContent() {
       case "calendario": return <Calendario />;
       case "editar-dados": return <EditarDados />;
       case "slots": return <Slots />;
+      case "operadores": return podeGerirOperadores ? <Operadores gestor /> : <Dashboard />;
+      case "metas-recebidas": return podeUsarAreaOperador ? <Operadores gestor={false} /> : <Dashboard />;
       case "admin": return canUseAdmin ? <AdminPanel /> : <Dashboard />;
       default: return <Dashboard />;
     }
