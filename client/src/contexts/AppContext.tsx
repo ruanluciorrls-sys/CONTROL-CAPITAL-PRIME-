@@ -50,7 +50,28 @@ export function useMetaFaturamento() {
   const salvar = trpc.faturamentoMeta.salvar.useMutation({
     onSuccess: meta => { utils.faturamentoMeta.get.setData(undefined, meta); },
   });
-  return { consulta, salvar };
+  const registrarAviso = trpc.faturamentoMeta.registrarAviso.useMutation({ retry: 1 });
+  return { consulta, salvar, registrarAviso };
+}
+
+export function useAcoesReceitasManuais() {
+  const utils = trpc.useUtils();
+  const atualizarLista = () => { void utils.receitas.list.invalidate(); };
+  return {
+    criar: trpc.receitas.create.useMutation({ onSuccess: receita => {
+      utils.receitas.list.setData(undefined, anteriores => anteriores
+        ? [receita, ...anteriores.filter(r => r.id !== receita.id)] : anteriores);
+      atualizarLista();
+    } }),
+    editar: trpc.receitas.update.useMutation({ onSuccess: ({ receita }) => {
+      if (receita) utils.receitas.list.setData(undefined, anteriores => anteriores?.map(r => r.id === receita.id ? receita : r));
+      atualizarLista();
+    } }),
+    excluir: trpc.receitas.delete.useMutation({ onSuccess: (_, { id }) => {
+      utils.receitas.list.setData(undefined, anteriores => anteriores?.filter(r => r.id !== id));
+      atualizarLista();
+    } }),
+  };
 }
 
 export function useAcoesEquipeOperadores() {

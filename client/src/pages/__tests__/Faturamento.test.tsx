@@ -5,7 +5,9 @@ import { diaEmBrasilia, somarDias, type MetaFaturamento } from "@shared/meta-fat
 
 const graficos = vi.hoisted(() => ({ importar: vi.fn() }));
 const dados = vi.hoisted(() => ({
-  meta: null as MetaFaturamento | null, extrato: false, salvar: vi.fn(),
+  meta: null as MetaFaturamento | null, extrato: false, salvar: vi.fn(), avisar: vi.fn(),
+  criarReceita: vi.fn(), editarReceita: vi.fn(), excluirReceita: vi.fn(),
+  receitas: [] as { id: string; data: string; valor: string; descricao: string; jogos: string; casaNome: string; casaId: string | null }[],
 }));
 
 vi.mock("recharts", () => {
@@ -25,8 +27,14 @@ vi.mock("recharts", () => {
   };
 });
 vi.mock("@/contexts/AppContext", () => ({
-  useMetaFaturamento: () => ({ consulta: { data: dados.meta }, salvar: { mutateAsync: dados.salvar } }),
+  useMetaFaturamento: () => ({
+    consulta: { data: dados.meta }, salvar: { mutateAsync: dados.salvar }, registrarAviso: { mutateAsync: dados.avisar },
+  }),
+  useAcoesReceitasManuais: () => ({
+    criar: { mutateAsync: dados.criarReceita }, editar: { mutateAsync: dados.editarReceita }, excluir: { mutateAsync: dados.excluirReceita },
+  }),
   useApp: () => ({
+    relatoriosSincronizadosEm: 1000,
     state: {
       casas: [{ id: "casa", nome: "Exemplo", status: "finalizada" }],
       relatorios: [{
@@ -47,10 +55,10 @@ vi.mock("@/lib/trpc", () => ({
     useUtils: () => ({}),
     gastosProxy: { list: { useQuery: () => ({ data: [] }) } },
     receitas: {
-      list: { useQuery: () => ({ data: dados.extrato ? [
+      list: { useQuery: () => ({ isSuccess: true, data: [...dados.receitas, ...(dados.extrato ? [
         { id: "receita", data: diaEmBrasilia(), valor: "10", descricao: "Receita manual" },
         { id: "futura", data: somarDias(diaEmBrasilia(), 1), valor: "200", descricao: "Futura" },
-      ] : [] }) },
+      ] : [])] }) },
       create: { useMutation: () => ({}) },
       update: { useMutation: () => ({}) },
       delete: { useMutation: () => ({}) },
@@ -61,8 +69,79 @@ vi.mock("@/lib/trpc", () => ({
 beforeEach(() => {
   dados.meta = null;
   dados.extrato = false;
-  dados.salvar.mockReset();
+  dados.receitas = [];
+  vi.resetAllMocks();
   dados.salvar.mockResolvedValue(null);
+  dados.avisar.mockResolvedValue({ exibir: true });
+  dados.criarReceita.mockResolvedValue(undefined);
+  dados.editarReceita.mockResolvedValue(undefined);
+});
+
+it("preenche Hoje e salva nome manual ou casa da conta junto com os jogos", async () => {
+  render(<Faturamento />);
+  fireEvent.click(screen.getByRole("button", { name: /\+ Receita/ }));
+  const form = within(screen.getByRole("dialog", { name: "Adicionar receita" }));
+  const data = form.getByLabelText("Data");
+  fireEvent.change(data, { target: { value: "2026-01-10" } });
+  fireEvent.click(form.getByRole("button", { name: "Hoje" }));
+  expect(data).toHaveValue(diaEmBrasilia());
+  fireEvent.change(form.getByLabelText("Valor (R$)"), { target: { value: "25,50" } });
+  fireEvent.change(form.getByLabelText("Casa"), { target: { value: "casa:casa" } });
+  fireEvent.change(form.getByLabelText("Descrição"), { target: { value: "Bônus de terça" } });
+  fireEvent.change(form.getByLabelText("Jogos"), { target: { value: "Jogo A\nJogo B" } });
+  fireEvent.click(form.getByRole("button", { name: "Adicionar receita" }));
+  await waitFor(() => expect(dados.criarReceita).toHaveBeenCalledWith({
+    valor: "25.50", data: diaEmBrasilia(), casa: { tipo: "existente", id: "casa" }, descricao: "Bônus de terça", jogos: "Jogo A\nJogo B",
+  }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  fireEvent.click(screen.getByRole("button", { name: /\+ Receita/ }));
+  const manual = within(screen.getByRole("dialog", { name: "Adicionar receita" }));
+  fireEvent.change(manual.getByLabelText("Valor (R$)"), { target: { value: "40" } });
+  fireEvent.change(manual.getByLabelText("Casa"), { target: { value: "manual" } });
+  fireEvent.change(manual.getByLabelText("Nome da casa"), { target: { value: "Manga nova" } });
+  fireEvent.click(manual.getByRole("button", { name: "Adicionar receita" }));
+  await waitFor(() => expect(dados.criarReceita).toHaveBeenLastCalledWith(expect.objectContaining({ casa: { tipo: "manual", nome: "Manga nova" } })));
+});
+
+it("consulta e edita o lançamento encontrado pelos jogos no Histórico", async () => {
+  dados.receitas = [
+    { id: "r1", data: diaEmBrasilia(), casaNome: "Manga", casaId: "antiga", valor: "125.00", descricao: "Bônus", jogos: "Jóia rara" },
+    { id: "r2", data: diaEmBrasilia(), casaNome: "Outra receita", casaId: null, valor: "25.00", descricao: "Extra", jogos: "Jogo B" },
+  ];
+  render(<Faturamento />);
+  fireEvent.click(screen.getByRole("button", { name: "Histórico" }));
+  const historico = within(screen.getByRole("region", { name: "Receitas manuais" }));
+  fireEvent.change(historico.getByRole("searchbox", { name: "Buscar receitas" }), { target: { value: "joia" } });
+  expect(historico.queryByRole("button", { name: "Consultar receita: Outra receita" })).not.toBeInTheDocument();
+  fireEvent.click(historico.getByRole("button", { name: "Consultar receita: Manga" }));
+  const detalhes = within(screen.getByRole("dialog", { name: "Detalhes da receita" }));
+  expect(detalhes.getByText("Jóia rara")).toBeInTheDocument();
+  expect(detalhes.getByText("Manga")).toBeInTheDocument();
+  fireEvent.click(detalhes.getByRole("button", { name: "Editar receita" }));
+  const form = within(screen.getByRole("dialog", { name: "Editar receita" }));
+  expect(form.getByLabelText("Jogos")).toHaveValue("Jóia rara");
+  fireEvent.change(form.getByLabelText("Descrição"), { target: { value: "Bônus atualizado" } });
+  fireEvent.click(form.getByRole("button", { name: "Salvar alterações" }));
+  await waitFor(() => expect(dados.editarReceita).toHaveBeenCalledWith(expect.objectContaining({
+    id: "r1", descricao: "Bônus atualizado", jogos: "Jóia rara", casa: undefined,
+  })));
+});
+
+it("celebra a Meta Global só uma vez após o servidor confirmar o aviso", async () => {
+  const evento = vi.fn();
+  window.addEventListener("cpa-celebrar", evento);
+  try {
+    dados.meta = { tipo: "hoje", data: diaEmBrasilia(), valorCentavos: 10000 };
+    const tela = render(<Faturamento />);
+    expect(dados.avisar).not.toHaveBeenCalled();
+    dados.extrato = true;
+    dados.meta = { ...dados.meta, valorCentavos: 4000 };
+    tela.rerender(<Faturamento />);
+    await waitFor(() => expect(evento).toHaveBeenCalledTimes(1));
+    expect(evento.mock.calls[0][0].detail).toEqual({ tipo: "meta", mensagem: "Meta Global atingida!", valor: 45 });
+    tela.rerender(<Faturamento />);
+    expect(dados.avisar).toHaveBeenCalledTimes(1);
+  } finally { window.removeEventListener("cpa-celebrar", evento); }
 });
 
 it("só carrega a biblioteca de gráficos na aba Evolução e passa os mesmos valores", async () => {

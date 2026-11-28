@@ -9,7 +9,8 @@ import { z } from "zod";
 import { getCasasByUserId, createCasa, updateCasa, deleteCasa, getRelatoriosByUserId, getRelatorioById, createRelatorio, updateRelatorio, deleteRelatorio, getContasByUserId, createConta, updateConta, deleteConta, getUserSettings, getPrimaryAdminId, updateUserSettings, getGastosProxyByUserId, createGastoProxy, updateGastoProxy, deleteGastoProxy, getTotalGastosProxy, verifyUserPassword, createUserWithPassword, listAllUsers, updateUserSubscription, toggleUserActive, updateUserPassword, getUserById, getSlots, createSlot, updateSlot, deleteSlot, hideSlotByName, getPixTags, createPixTag, deletePixTag, getChavesPix, createChavesPix, deleteChavesPix, setTagChaves, getPlataformas, createPlataforma, updatePlataforma, deletePlataforma } from "./db";
 import { getJogosDaRede, getRedeNotas, publicarAvisoDaRede } from "./db";
 import { savePushSubscription, deletePushSubscription, acumularCicloDia, getPushSoCelular, setPushSoCelular, logPush, getPushLog, getPlataformasPessoais, importarPlataformasCompartilhadas } from "./db";
-import { getReceitasByUserId, createReceita, updateReceita, deleteReceita } from "./db";
+import { getReceitasByUserId, createReceita, updateReceita, deleteReceita, resolverCasaDaReceita } from "./db";
+import { receitaManualInput } from "@shared/receitas-manuais";
 import { getIdsRelatoriosReordenaveis, getOrdemRelatorios, salvarOrdemRelatorios } from "./db";
 import { getPushPublicKey, sendPushToUser, fmtBRL, nomeDaMeta, enviarResumoDiaTeste, enviarLancamentosTeste, enviarPlataformasTeste } from "./push";
 import { supabaseUploadJSON } from "./storage";
@@ -21,7 +22,7 @@ import path from "path";
 import { TRPCError } from "@trpc/server";
 import { identificadorMeta, metaOperadorInput, salvarOperacaoInput } from "@shared/operadores";
 import { metaFaturamentoInput } from "@shared/meta-faturamento";
-import { obterMetaFaturamento, salvarMetaFaturamento } from "./db";
+import { obterMetaFaturamento, salvarMetaFaturamento, registrarAvisoMetaFaturamento } from "./db";
 import {
   cadastrarOperador, consultarMetaOperador, desativarOperador,
   enviarMetaOperador, iniciarMetaOperador, listarEquipeOperadores, listarMinhasMetasOperador,
@@ -137,6 +138,8 @@ export const appRouter = router({
     get: protectedProcedure.query(({ ctx }) => obterMetaFaturamento(ctx.user.id)),
     salvar: protectedProcedure.input(metaFaturamentoInput)
       .mutation(({ ctx, input }) => salvarMetaFaturamento(ctx.user.id, input)),
+    registrarAviso: protectedProcedure.input(metaFaturamentoInput)
+      .mutation(({ ctx, input }) => registrarAvisoMetaFaturamento(ctx.user.id, input)),
   }),
 
   operadores: router({
@@ -624,38 +627,27 @@ export const appRouter = router({
   // Receitas manuais (bônus / ganhos avulsos)
   receitas: router({
     list: protectedProcedure.query(({ ctx }) => getReceitasByUserId(ctx.user.id)),
-    create: protectedProcedure
-      .input(z.object({
-        valor: z.string(),
-        descricao: z.string().optional(),
-        data: z.string(),
-      }))
+    create: protectedProcedure.input(receitaManualInput)
       .mutation(async ({ ctx, input }) => {
-        const receita = await createReceita({
+        const { casa, ...dados } = input;
+        return createReceita({
+          ...dados,
+          ...await resolverCasaDaReceita(ctx.user.id, casa),
           id: nanoid(),
           userId: ctx.user.id,
-          valor: input.valor,
-          descricao: input.descricao,
-          data: input.data as any,
         });
-        return receita || { success: false };
       }),
     update: protectedProcedure
-      .input(z.object({
-        id: z.string(),
-        valor: z.string().optional(),
-        descricao: z.string().optional(),
-        data: z.string().optional(),
-      }))
-      .mutation(async ({ input }) => {
-        const { id, ...data } = input;
-        await updateReceita(id, data as any);
-        return { success: true };
+      .input(receitaManualInput.partial().extend({ id: z.string().min(1).max(64) }))
+      .mutation(async ({ ctx, input }) => {
+        const { id, casa, ...dados } = input;
+        const receita = await updateReceita(id, ctx.user.id, { ...dados, ...await resolverCasaDaReceita(ctx.user.id, casa) });
+        return { success: true, receita };
       }),
     delete: protectedProcedure
-      .input(z.object({ id: z.string() }))
-      .mutation(async ({ input }) => {
-        await deleteReceita(input.id);
+      .input(z.object({ id: z.string().min(1).max(64) }))
+      .mutation(async ({ ctx, input }) => {
+        await deleteReceita(input.id, ctx.user.id);
         return { success: true };
       }),
   }),

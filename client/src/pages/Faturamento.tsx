@@ -1,7 +1,10 @@
-import React, { lazy, Suspense, useState, useEffect } from "react";
+import React, { lazy, Suspense, useState, useEffect, useRef } from "react";
 import { valorRecebidoDoReembolso } from "@shared/reembolso";
 import { trpc } from "@/lib/trpc";
 import { celebrar } from "@/lib/celebrar";
+import { toast } from "sonner";
+import { useConfirm } from "@/hooks/useConfirm";
+import { normalizarBuscaRelatorio } from "@/lib/visaoRelatorios";
 import {
   Play,
   Filter,
@@ -20,9 +23,10 @@ import {
   Award,
   Percent,
 } from "lucide-react";
-import { useApp, useMetaFaturamento } from "@/contexts/AppContext";
+import { useApp, useMetaFaturamento, useAcoesReceitasManuais } from "@/contexts/AppContext";
 import { dataFinanceira, diaEmBrasilia, progressoDaMeta, somarDias } from "@shared/meta-faturamento";
 import FaturamentoMeta, { ProgressoFaturamento } from "./FaturamentoMeta";
+import { FormularioReceita, DetalhesReceita, dataDaReceita, type DadosReceitaManual, type ReceitaManual } from "./FaturamentoReceitas";
 const GraficoResultado = lazy(() => import("./FaturamentoGraficos").then(mod => ({ default: mod.GraficoResultado })));
 const GraficoComparativo = lazy(() => import("./FaturamentoGraficos").then(mod => ({ default: mod.GraficoComparativo })));
 const GraficoLucroHistorico = lazy(() => import("./FaturamentoGraficos").then(mod => ({ default: mod.GraficoLucroHistorico })));
@@ -74,27 +78,21 @@ function parseLocalDate(value?: string | Date | null): Date | null {
 }
 
 export default function Faturamento() {
-  const { state, relatoriosSincronizadosEm } = useApp();
+  const { state, isLoading, relatoriosSincronizadosEm } = useApp();
   const acoesMeta = useMetaFaturamento();
   const { data: gastosProxyList = [] } = trpc.gastosProxy.list.useQuery();
-  const { data: receitasList = [] } = trpc.receitas.list.useQuery();
-  const utilsFat = trpc.useUtils();
-  const criarReceita = trpc.receitas.create.useMutation({ onSuccess: () => utilsFat.receitas.list.invalidate() });
-  const atualizarReceita = trpc.receitas.update.useMutation({ onSuccess: () => utilsFat.receitas.list.invalidate() });
-  const deletarReceita = trpc.receitas.delete.useMutation({ onSuccess: () => utilsFat.receitas.list.invalidate() });
-  const [showAddReceita, setShowAddReceita] = useState(false);
-  const [editandoReceitaId, setEditandoReceitaId] = useState<string | null>(null);
-  const [novaReceita, setNovaReceita] = useState(() => ({ valor: "", descricao: "", data: diaEmBrasilia() }));
-
-  const abrirNovaReceita = () => {
-    setEditandoReceitaId(null);
-    setNovaReceita({ valor: "", descricao: "", data: diaEmBrasilia() });
-    setShowAddReceita(true);
-  };
-  const abrirEditarReceita = (r: any) => {
-    setEditandoReceitaId(r.id);
-    setNovaReceita({ valor: String(r.valor), descricao: r.descricao || "", data: String(r.data).slice(0, 10) });
-    setShowAddReceita(true);
+  const consultaReceitas = trpc.receitas.list.useQuery();
+  const receitasList = consultaReceitas.data ?? [];
+  const acoesReceita = useAcoesReceitasManuais();
+  const [editorReceita, setEditorReceita] = useState<{ receita: ReceitaManual | null } | null>(null);
+  const [consultandoReceita, setConsultandoReceita] = useState<ReceitaManual | null>(null);
+  const [buscaReceita, setBuscaReceita] = useState("");
+  const { confirm, confirmEl } = useConfirm();
+  const avisoTentado = useRef<string | null>(null);
+  const abrirNovaReceita = () => setEditorReceita({ receita: null });
+  const abrirEditarReceita = (receita: ReceitaManual) => {
+    setConsultandoReceita(null);
+    setEditorReceita({ receita });
   };
   const [activeTab, setActiveTab] = useState("visao-geral");
   const [period, setPeriod] = useState<keyof typeof rotulosPeriodo>("mes");
@@ -181,19 +179,22 @@ export default function Faturamento() {
   const lucroMes = calcLucro(relMes) + sumReceitas(inicioMes);
   const lucroTotal = calcLucro(relAteHoje) + receitasTotal;
 
-  const handleAddReceita = () => {
-    const valor = parseFloat(novaReceita.valor);
-    if (isNaN(valor) || valor <= 0) return;
-    if (editandoReceitaId) {
-      atualizarReceita.mutate({ id: editandoReceitaId, valor: valor.toString(), descricao: novaReceita.descricao || undefined, data: novaReceita.data });
+  async function salvarReceita(dados: DadosReceitaManual) {
+    if (editorReceita?.receita) {
+      await acoesReceita.editar.mutateAsync({ ...dados, id: editorReceita.receita.id });
+      toast.success("Receita atualizada.");
     } else {
-      criarReceita.mutate({ valor: valor.toString(), descricao: novaReceita.descricao || undefined, data: novaReceita.data });
-      celebrar({ valor, mensagem: "Receita adicionada! 💰" }); // 🎉 comemora nova receita
+      await acoesReceita.criar.mutateAsync(dados);
+      celebrar({ valor: Number(dados.valor), mensagem: "Receita adicionada!" });
     }
-    setNovaReceita({ valor: "", descricao: "", data: diaEmBrasilia() });
-    setEditandoReceitaId(null);
-    setShowAddReceita(false);
-  };
+    setEditorReceita(null);
+  }
+
+  async function excluirReceita(receita: ReceitaManual) {
+    if (!await confirm({ titulo: "Excluir receita", mensagem: "O lançamento será removido do seu Histórico e do Faturamento.", confirmar: "Excluir", perigo: true })) return;
+    try { await acoesReceita.excluir.mutateAsync({ id: receita.id }); toast.success("Receita excluída."); }
+    catch { toast.error("Não foi possível excluir a receita."); }
+  }
 
   const lucroExibido =
     period === "hoje" ? lucroHoje :
@@ -210,6 +211,17 @@ export default function Faturamento() {
     ...relatoriosFinalizados.map(r => ({ data: diaDoRelatorio(r), valor: resultadoRelatorio(r) })),
     ...lancamentosManuais,
   ], diaHoje) : null;
+  const { mutateAsync: registrarAviso } = acoesMeta.registrarAviso;
+  const resultadoDaMeta = progresso?.atingida ? progresso.resultado : null;
+  useEffect(() => {
+    if (!meta || resultadoDaMeta === null || isLoading || !consultaReceitas.isSuccess || !relatoriosSincronizadosEm) return;
+    const chave = JSON.stringify([meta.tipo, meta.data, meta.valorCentavos]);
+    if (avisoTentado.current === chave) return;
+    avisoTentado.current = chave;
+    void registrarAviso(meta).then(({ exibir }) => {
+      if (exibir) celebrar({ tipo: "meta", mensagem: "Meta Global atingida!", valor: resultadoDaMeta });
+    }).catch(() => { if (avisoTentado.current === chave) avisoTentado.current = null; });
+  }, [consultaReceitas.isSuccess, isLoading, meta, registrarAviso, relatoriosSincronizadosEm, resultadoDaMeta]);
 
   // Comparação: mês atual vs mês anterior (tendência)
   const fimMesAnterior = somarDias(inicioMes, -1);
@@ -455,7 +467,7 @@ export default function Faturamento() {
     .sort((a, b) => (b.data?.getTime() || 0) - (a.data?.getTime() || 0));
 
   // Receitas dentro do período filtrado
-  const receitasNoPeriodo = (receitasList as any[]).filter((r) => {
+  const receitasNoPeriodo = receitasList.filter((r) => {
     const d = parseLocalDate(r.data);
     if (!d) return false;
     if (financeStart && d < financeStart) return false;
@@ -463,6 +475,9 @@ export default function Faturamento() {
     return true;
   });
   const totalReceitasPeriodo = receitasNoPeriodo.reduce((s, r) => s + (Number(r.valor) || 0), 0);
+  const buscaReceitasNormalizada = normalizarBuscaRelatorio(buscaReceita.trim());
+  const receitasVisiveis = buscaReceitasNormalizada ? receitasNoPeriodo.filter(r =>
+    normalizarBuscaRelatorio([r.casaNome, r.descricao, r.jogos].filter(Boolean).join(" ")).includes(buscaReceitasNormalizada)) : receitasNoPeriodo;
 
   const totalLucroCasas = casasResumo.reduce((s, c) => s + c.lucroReal, 0);
   const totalDepositoCasas = casasResumo.reduce((s, c) => s + c.deposito, 0);
@@ -1003,31 +1018,38 @@ export default function Faturamento() {
 
             {/* Lista de receitas manuais do período */}
             {receitasNoPeriodo.length > 0 && (
-              <div className="rounded-2xl border border-[#d4a017]/15 p-4" style={{ background: "rgba(212,160,23,0.04)" }}>
-                <div className="mb-2 flex items-center justify-between gap-2 border-b border-[#d4a017]/15 pb-2">
-                  <p className="text-[10px] font-black uppercase tracking-widest text-[#d4a017]/70">
+              <section aria-label="Receitas manuais" className="rounded-2xl border border-[#d4a017]/15 p-4" style={{ background: "rgba(212,160,23,0.04)" }}>
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#d4a017]/15 pb-2">
+                  <h3 className="text-sm font-bold text-[#f3d078]">
                     Receitas manuais {financeMonthSel ? `· ${getMesLabel(financeMonthSel)}` : "· período"}
-                  </p>
-                  <span className="font-mono text-xs font-black text-emerald-300">total +{formatCurrency(totalReceitasPeriodo)}</span>
+                  </h3>
+                  <span className="font-mono text-xs font-black text-emerald-300">Total do período: +{formatCurrency(totalReceitasPeriodo)}</span>
                 </div>
-                <div className="space-y-1.5">
-                  {receitasNoPeriodo.map((r: any) => (
-                    <div key={r.id} className="flex items-center justify-between gap-3 text-sm">
-                      <span className="text-white/60 truncate">{r.descricao || "Receita"}</span>
-                      <div className="flex items-center gap-3 shrink-0">
-                        <span className="text-[10px] text-white/30">{parseLocalDate(r.data)?.toLocaleDateString("pt-BR")}</span>
+                <input type="search" aria-label="Buscar receitas" placeholder="Buscar por casa, descrição ou jogo"
+                  value={buscaReceita} onChange={e => setBuscaReceita(e.target.value)}
+                  className="mb-3 min-h-11 w-full max-w-lg rounded-xl border border-white/15 bg-[#070e20] px-3 text-base text-white" />
+                {receitasVisiveis.length === 0 && <p className="text-sm text-white/70">Nenhuma receita corresponde à busca.</p>}
+                <div className="space-y-2">
+                  {receitasVisiveis.map(r => (
+                    <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white/5 p-2 text-sm">
+                      <button type="button" onClick={() => setConsultandoReceita(r)}
+                        className="min-h-11 min-w-0 flex-1 rounded-lg px-2 text-left hover:bg-white/5" aria-label={`Consultar receita: ${r.casaNome || r.descricao || "Receita"}`}>
+                        <span className="block truncate font-bold text-white/90">{r.casaNome || r.descricao || "Receita"}</span>
+                        <span className="block truncate text-xs text-white/65">{dataDaReceita(r.data)}{r.casaNome && r.descricao && " · " + r.descricao}</span>
+                      </button>
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <span className="font-mono font-black text-emerald-300">+{formatCurrency(Number(r.valor) || 0)}</span>
-                        <button onClick={() => abrirEditarReceita(r)} className="text-white/30 hover:text-[#d4a017]" title="Editar">
+                        <button type="button" onClick={() => abrirEditarReceita(r)} className="grid size-11 place-items-center rounded-lg text-white/60 hover:bg-white/5 hover:text-[#f3d078]" aria-label="Editar receita">
                           <Edit3 size={14} />
                         </button>
-                        <button onClick={() => deletarReceita.mutate({ id: r.id })} className="text-red-400/50 hover:text-red-400" title="Excluir">
+                        <button type="button" onClick={() => void excluirReceita(r)} className="grid size-11 place-items-center rounded-lg text-red-300 hover:bg-red-400/10" aria-label="Excluir receita">
                           <X size={14} />
                         </button>
                       </div>
                     </div>
                   ))}
                 </div>
-              </div>
+              </section>
             )}
 
             {/* Tabela por casa finalizada */}
@@ -1215,64 +1237,15 @@ export default function Faturamento() {
         )}
       </div>
 
+      {editorReceita && <FormularioReceita key={editorReceita.receita?.id ?? "nova"} receita={editorReceita.receita}
+        casas={state.casas.filter(casa => casa.status !== "lixeira")}
+        salvando={acoesReceita.criar.isPending || acoesReceita.editar.isPending}
+        onFechar={() => setEditorReceita(null)} onSalvar={salvarReceita} />}
+      {consultandoReceita && <DetalhesReceita receita={consultandoReceita}
+        onFechar={() => setConsultandoReceita(null)} onEditar={() => abrirEditarReceita(consultandoReceita)} />}
+      {confirmEl}
+
       {/* ===== MODAL DE APRESENTAÇÃO ===== */}
-      {/* Modal: Adicionar Receita Manual (bônus) */}
-      {showAddReceita && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          style={{ background: "rgba(0,0,0,0.8)", backdropFilter: "blur(8px)" }}
-          onClick={() => setShowAddReceita(false)}
-        >
-          <div className="w-full max-w-md rounded-2xl p-6 space-y-4"
-            style={{ background: "linear-gradient(145deg, #070e20, #0f1e45)", border: "1px solid rgba(212,160,23,0.25)" }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-lg flex items-center justify-center text-[#050b18]" style={{ background: "linear-gradient(135deg, #d4a017, #f59e0b)" }}>
-                  <DollarSign size={16} />
-                </div>
-                <h3 className="text-base font-black text-white">{editandoReceitaId ? "Editar Receita" : "Adicionar Receita"}</h3>
-              </div>
-              <button onClick={() => { setShowAddReceita(false); setEditandoReceitaId(null); }} className="text-white/30 hover:text-white/70"><X size={18} /></button>
-            </div>
-
-            <div className="space-y-3">
-              <div>
-                <label className="text-[10px] font-bold uppercase tracking-wider text-white/40 block mb-1">Valor (R$) *</label>
-                <input type="number" inputMode="decimal" placeholder="Ex: 200" value={novaReceita.valor}
-                  onChange={(e) => setNovaReceita({ ...novaReceita, valor: e.target.value })}
-                  className="w-full px-3 py-2.5 border border-white/15 rounded-lg text-sm bg-transparent text-white focus:outline-none focus:ring-1 focus:ring-[#d4a017]"
-                />
-              </div>
-              <div>
-                <label className="text-[10px] font-bold uppercase tracking-wider text-white/40 block mb-1">Descrição</label>
-                <input type="text" placeholder="Ex: Bônus conta X" value={novaReceita.descricao}
-                  onChange={(e) => setNovaReceita({ ...novaReceita, descricao: e.target.value })}
-                  className="w-full px-3 py-2.5 border border-white/15 rounded-lg text-sm bg-transparent text-white focus:outline-none focus:ring-1 focus:ring-[#d4a017]"
-                />
-              </div>
-              <div>
-                <label className="text-[10px] font-bold uppercase tracking-wider text-white/40 block mb-1">Data</label>
-                <input type="date" value={novaReceita.data}
-                  onChange={(e) => setNovaReceita({ ...novaReceita, data: e.target.value })}
-                  className="w-full px-3 py-2.5 border border-white/15 rounded-lg text-sm bg-[#0a1428] text-white focus:outline-none focus:ring-1 focus:ring-[#d4a017]"
-                />
-              </div>
-            </div>
-
-            <div className="flex gap-2 pt-1">
-              <button onClick={() => setShowAddReceita(false)} className="flex-1 py-2.5 rounded-xl font-medium text-sm text-white/40 border border-white/12 hover:bg-white/5 transition-colors">Cancelar</button>
-              <button onClick={handleAddReceita} disabled={criarReceita.isPending || atualizarReceita.isPending}
-                className="flex-1 py-2.5 rounded-xl font-bold text-sm text-[#050b18] transition-all hover:scale-[1.01] disabled:opacity-50"
-                style={{ background: "linear-gradient(135deg, #d4a017, #f59e0b)" }}
-              >
-                {(criarReceita.isPending || atualizarReceita.isPending) ? "Salvando..." : editandoReceitaId ? "Salvar" : "Adicionar"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
       {showApresentacao && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4"
           style={{ background: "rgba(0,0,0,0.85)", backdropFilter: "blur(12px)" }}

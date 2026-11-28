@@ -38,6 +38,7 @@ export type InsertUser = typeof users.$inferInsert;
 export const metasFaturamento = pgTable("metas_faturamento", {
   userId: integer("user_id").primaryKey().references(() => users.id),
   meta: jsonb("meta").$type<MetaFaturamento>().notNull(),
+  avisoExibido: boolean("aviso_exibido").notNull().default(false),
 });
 
 export const operadoresVinculos = pgTable("operadores_vinculos", {
@@ -231,6 +232,9 @@ export const receitas = pgTable("receitas", {
   userId: integer("userId").notNull(),
   valor: decimal("valor", { precision: 10, scale: 2 }).notNull(),
   descricao: text("descricao"),
+  casaId: varchar("casa_id", { length: 64 }),
+  casaNome: text("casa_nome"),
+  jogos: text("jogos"),
   data: date("data").notNull(),
   criadoEm: timestamp("criadoEm").defaultNow().notNull(),
 });

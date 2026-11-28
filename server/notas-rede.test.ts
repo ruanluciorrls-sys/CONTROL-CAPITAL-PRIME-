@@ -393,4 +393,52 @@ describe.skipIf(!pglitePath)("feed de rede e reembolso em Postgres local", () =>
       expect((await tx.query("SELECT * FROM metas_faturamento")).rows).toEqual([]);
     });
   });
+
+  it("registra a primeira comemoração por conta e valida a configuração atual", async () => {
+    const ana = caller(1);
+    const bruno = caller(2);
+    const meta = { tipo: "hoje" as const, data: "2026-11-27", valorCentavos: 10000 };
+    await ana.faturamentoMeta.salvar(meta);
+    await bruno.faturamentoMeta.salvar(meta);
+    expect(await ana.faturamentoMeta.registrarAviso({ ...meta, valorCentavos: 500 })).toEqual({ exibir: false });
+    expect(await ana.faturamentoMeta.registrarAviso(meta)).toEqual({ exibir: true });
+    await ana.faturamentoMeta.salvar(meta);
+    expect(await ana.faturamentoMeta.registrarAviso(meta)).toEqual({ exibir: false });
+    expect(await bruno.faturamentoMeta.registrarAviso(meta)).toEqual({ exibir: true });
+    const nova = { ...meta, valorCentavos: 20000 };
+    await ana.faturamentoMeta.salvar(nova);
+    expect(await ana.faturamentoMeta.registrarAviso(meta)).toEqual({ exibir: false });
+    expect(await ana.faturamentoMeta.registrarAviso(nova)).toEqual({ exibir: true });
+  });
+
+  it("mantém receitas antigas e guarda casa e jogos apenas para o dono do lançamento", async () => {
+    await local.client!.exec(`
+      CREATE TABLE receitas (
+        id varchar(64) PRIMARY KEY, "userId" integer NOT NULL, valor numeric(10,2) NOT NULL,
+        descricao text, data date NOT NULL, "criadoEm" timestamp DEFAULT now() NOT NULL
+      );
+      INSERT INTO receitas (id,"userId",valor,descricao,data) VALUES ('legado-receita',1,65,'Antiga','2025-01-01');
+    `);
+    const ana = caller(1), bruno = caller(2);
+    expect((await ana.receitas.list()).find(r => r.id === "legado-receita")).toMatchObject({
+      valor: "65.00", descricao: "Antiga", jogos: null, casaId: null, casaNome: null,
+    });
+    const dados = { valor: "120.50", data: "2026-11-27", descricao: "Bônus", jogos: "Jogo A\nJogo B" };
+    const vinculada = await ana.receitas.create({ ...dados, casa: { tipo: "existente", id: "a" } });
+    expect(vinculada).toMatchObject({ casaId: "a", casaNome: "META PRIVADA", jogos: dados.jogos, descricao: dados.descricao, data: dados.data });
+    const manual = await ana.receitas.create({ ...dados, casa: { tipo: "manual", nome: "  Manga nova  " } });
+    expect(manual).toMatchObject({ casaId: null, casaNome: "Manga nova" });
+    await expect(ana.receitas.create({ ...dados, casa: { tipo: "existente", id: "b" } })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(bruno.receitas.update({ id: vinculada.id, jogos: "alteração indevida" })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(bruno.receitas.delete({ id: vinculada.id })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(await bruno.receitas.list()).toEqual([]);
+    await local.client!.exec("UPDATE casas SET nome = 'Casa renomeada' WHERE id = 'a'");
+    const editada = await ana.receitas.update({ id: vinculada.id, descricao: "Bônus atualizado" });
+    expect(editada.receita).toMatchObject({ casaId: "a", casaNome: "META PRIVADA", jogos: dados.jogos, descricao: "Bônus atualizado" });
+    await local.client!.exec("GRANT SELECT ON receitas TO feed_leitor");
+    await local.client!.transaction(async tx => {
+      await tx.query("SET LOCAL ROLE feed_leitor");
+      expect((await tx.query("SELECT * FROM receitas")).rows).toEqual([]);
+    });
+  });
 });

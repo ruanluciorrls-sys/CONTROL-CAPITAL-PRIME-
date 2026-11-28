@@ -1,5 +1,5 @@
 // Dispara a animação de comemoração (confete + mensagem) de qualquer lugar do app.
-export type CelebrarDetail = { valor?: number; mensagem?: string };
+export type CelebrarDetail = { valor?: number; mensagem?: string; tipo?: "meta" };
 
 export function celebrar(detail: CelebrarDetail = {}) {
   try {

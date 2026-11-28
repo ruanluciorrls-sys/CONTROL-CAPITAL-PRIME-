@@ -7,6 +7,15 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 > 🤖 **Para IAs**: antes de mexer no código, leia o [`AGENTS.md`](AGENTS.md) — ele tem a arquitetura, os conceitos do domínio (meta, ciclo, cooperação, prazo), os **bugs conhecidos / dívida técnica** e o **roadmap priorizado** de melhorias futuras.
 
+## [1.35.0] - 2026-11-27
+
+### Adicionado
+- Receita manual com botão Hoje, casa da conta ou nome digitado, descrição e jogos. O Histórico permite buscar e consultar o lançamento completo.
+- Quando a Meta Global é atingida, o painel mostra uma comemoração visual uma vez para a configuração atual.
+
+### Segurança
+- Edição, exclusão e vínculo de casas de receitas são validados dentro da conta autenticada. Os lançamentos anteriores são preservados.
+
 ## [1.34.0] - 2026-11-26
 
 ### Adicionado

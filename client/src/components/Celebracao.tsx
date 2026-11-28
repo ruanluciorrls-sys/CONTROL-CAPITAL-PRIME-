@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { CelebrarDetail } from "@/lib/celebrar";
 
 const MENSAGENS = [
   "Parabéns pelo lucro! 🎉",
@@ -16,18 +17,22 @@ const CORES = ["#4ade80", "#22c55e", "#d4a017", "#f6b51b", "#a7f3c8", "#86efac",
 const fmt = (v: number) => `R$ ${v.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`;
 
 type Peça = { id: number; left: number; delay: number; dur: number; cor: string; size: number; rot: number };
-type Estado = { valor?: number; mensagem: string; pieces: Peça[] } | null;
+type Estado = CelebrarDetail & { mensagem: string; pieces: Peça[]; movimentoReduzido: boolean } | null;
 
 /** Overlay global de comemoração — escuta o evento "cpa-celebrar". */
 export default function Celebracao() {
   const [ativo, setAtivo] = useState<Estado>(null);
   const timerRef = useRef<number | undefined>(undefined);
+  const metaEmExibicao = useRef(false);
 
   useEffect(() => {
     const handler = (e: Event) => {
-      const detail = (e as CustomEvent).detail || {};
+      const detail = (e as CustomEvent<CelebrarDetail>).detail || {};
+      if (metaEmExibicao.current && detail.tipo !== "meta") return;
+      metaEmExibicao.current = detail.tipo === "meta";
       const mensagem = detail.mensagem || MENSAGENS[Math.floor(Math.random() * MENSAGENS.length)];
-      const pieces: Peça[] = Array.from({ length: 70 }).map((_, i) => ({
+      const movimentoReduzido = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches === true;
+      const pieces: Peça[] = Array.from({ length: movimentoReduzido ? 0 : 70 }).map((_, i) => ({
         id: i,
         left: Math.random() * 100,
         delay: Math.random() * 0.5,
@@ -36,9 +41,9 @@ export default function Celebracao() {
         size: 6 + Math.random() * 9,
         rot: Math.random() * 360,
       }));
-      setAtivo({ valor: detail.valor, mensagem, pieces });
+      setAtivo({ valor: detail.valor, tipo: detail.tipo, mensagem, pieces, movimentoReduzido });
       window.clearTimeout(timerRef.current);
-      timerRef.current = window.setTimeout(() => setAtivo(null), 3800);
+      timerRef.current = window.setTimeout(() => { metaEmExibicao.current = false; setAtivo(null); }, 3800);
     };
     window.addEventListener("cpa-celebrar", handler);
     return () => { window.removeEventListener("cpa-celebrar", handler); window.clearTimeout(timerRef.current); };
@@ -69,24 +74,24 @@ export default function Celebracao() {
       ))}
 
       {/* Card de parabéns */}
-      <div className="absolute inset-0 flex items-center justify-center p-4">
+      <div className="absolute inset-0 flex items-center justify-center p-4" role="status">
         <div className="relative rounded-3xl px-8 py-6 text-center border"
           style={{
             background: "linear-gradient(145deg, rgba(6,26,18,0.96), rgba(7,33,56,0.94))",
             borderColor: "rgba(74,222,128,0.45)",
             boxShadow: "0 25px 70px rgba(74,222,128,0.28)",
-            animation: "cpaPop 3.8s ease-out forwards",
+            animation: ativo.movimentoReduzido ? undefined : "cpaPop 3.8s ease-out forwards",
           }}
         >
           <div className="absolute -inset-8 rounded-full pointer-events-none"
-            style={{ background: "radial-gradient(circle, rgba(74,222,128,0.25), transparent 70%)", animation: "cpaGlow 1.4s ease-in-out infinite" }} />
+            style={{ background: "radial-gradient(circle, rgba(74,222,128,0.25), transparent 70%)", animation: ativo.movimentoReduzido ? undefined : "cpaGlow 1.4s ease-in-out infinite" }} />
           <div className="relative">
             <div className="text-5xl mb-2">🎉</div>
             <p className="text-xl font-black" style={{ color: "#4ade80", textShadow: "0 0 24px rgba(74,222,128,0.5)" }}>
               {ativo.mensagem}
             </p>
             {typeof ativo.valor === "number" && ativo.valor > 0 && (
-              <p className="mt-1 font-mono text-2xl font-black text-emerald-300">+{fmt(ativo.valor)}</p>
+              <p className="mt-1 font-mono text-2xl font-black text-emerald-300">{ativo.tipo !== "meta" && "+"}{fmt(ativo.valor)}</p>
             )}
           </div>
         </div>

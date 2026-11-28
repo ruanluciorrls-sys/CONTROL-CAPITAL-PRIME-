@@ -1,4 +1,4 @@
-import { eq, desc, sql, inArray, and, asc, isNull, or } from "drizzle-orm";
+import { eq, desc, sql, inArray, and, asc, isNull, or, getTableColumns } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { InsertUser, users, casas, relatorios, contas, userSettings, gastosProxy, Casa, Relatorio, InsertCasa, InsertRelatorio, Conta, InsertConta, UserSettings, GastoProxy, InsertGastoProxy, slots, Slot, InsertSlot, plataformas, PlataformaDb, InsertPlataforma, pushConfig, PushConfig, pushSubscriptions, PushSubscriptionRow, InsertPushSubscription, receitas, Receita, InsertReceita, pixTags, chavesPix, PixTag, ChavePix, InsertPixTag, InsertChavePix, redeNotas } from "../drizzle/schema";
@@ -11,6 +11,7 @@ import { TRPCError } from "@trpc/server";
 import { operadoresVinculos as ov, operadoresMetas as om } from "../drizzle/schema";
 import { metasFaturamento } from "../drizzle/schema";
 import type { MetaFaturamento } from "@shared/meta-faturamento";
+import type { casaDaReceitaInput } from "@shared/receitas-manuais";
 import { calcularLinhasOperador, centavos, metaOperadorInput, salvarOperacaoInput } from "@shared/operadores";
 import type { z } from "zod";
 import { nanoid } from "nanoid";
@@ -377,6 +378,7 @@ async function ensureMetasFaturamentoSchema() {
     await tx.execute(sql`CREATE TABLE IF NOT EXISTS metas_faturamento (
       user_id integer PRIMARY KEY REFERENCES users(id), meta jsonb NOT NULL
     )`);
+    await tx.execute(sql`ALTER TABLE metas_faturamento ADD COLUMN IF NOT EXISTS aviso_exibido boolean NOT NULL DEFAULT false`);
     await tx.execute(sql`ALTER TABLE metas_faturamento ENABLE ROW LEVEL SECURITY`);
   }).catch(error => { metasFaturamentoReady = undefined; throw error; });
   await metasFaturamentoReady;
@@ -391,8 +393,19 @@ export async function obterMetaFaturamento(userId: number) {
 
 export async function salvarMetaFaturamento(userId: number, meta: MetaFaturamento) {
   const db = await ensureMetasFaturamentoSchema();
-  await db.insert(metasFaturamento).values({ userId, meta }).onConflictDoUpdate({ target: metasFaturamento.userId, set: { meta } });
+  await db.insert(metasFaturamento).values({ userId, meta }).onConflictDoUpdate({
+    target: metasFaturamento.userId,
+    set: { meta, avisoExibido: sql`CASE WHEN ${metasFaturamento.meta} = excluded.meta THEN ${metasFaturamento.avisoExibido} ELSE false END` },
+  });
   return meta;
+}
+
+export async function registrarAvisoMetaFaturamento(userId: number, meta: MetaFaturamento) {
+  const db = await ensureMetasFaturamentoSchema();
+  const [marcada] = await db.update(metasFaturamento).set({ avisoExibido: true })
+    .where(and(eq(metasFaturamento.userId, userId), eq(metasFaturamento.meta, meta), eq(metasFaturamento.avisoExibido, false)))
+    .returning({ userId: metasFaturamento.userId });
+  return { exibir: Boolean(marcada) };
 }
 
 export async function createUserWithPassword(data: {
@@ -771,12 +784,13 @@ export async function getTotalGastosProxy(userId: number): Promise<number> {
 }
 
 // ── Receitas manuais (bônus / ganhos avulsos) ──
-/** Cria a tabela de receitas automaticamente (sem migration manual). */
-export async function ensureReceitasTable(): Promise<void> {
+let receitasReady: Promise<void> | undefined;
+async function ensureReceitasSchema() {
   const db = await getDb();
-  if (!db) return;
-  try {
-    await db.execute(sql`CREATE TABLE IF NOT EXISTS receitas (
+  if (!db) throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "Banco indisponível." });
+  receitasReady ??= db.transaction(async tx => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('capital-prime:receitas'))`);
+    await tx.execute(sql`CREATE TABLE IF NOT EXISTS receitas (
       id varchar(64) PRIMARY KEY,
       "userId" integer NOT NULL,
       valor numeric(10,2) NOT NULL,
@@ -784,36 +798,57 @@ export async function ensureReceitasTable(): Promise<void> {
       data date NOT NULL,
       "criadoEm" timestamp DEFAULT now() NOT NULL
     )`);
-    console.log("[Receitas] Tabela pronta.");
-  } catch (e) {
-    console.error("[Receitas] Falha ao criar tabela:", e);
-  }
+    await tx.execute(sql`ALTER TABLE receitas
+      ADD COLUMN IF NOT EXISTS casa_id varchar(64), ADD COLUMN IF NOT EXISTS casa_nome text, ADD COLUMN IF NOT EXISTS jogos text`);
+    await tx.execute(sql`ALTER TABLE receitas ENABLE ROW LEVEL SECURITY`);
+  }).catch(error => { receitasReady = undefined; throw error; });
+  await receitasReady;
+  return db;
 }
+
+export async function ensureReceitasTable(): Promise<void> {
+  try { await ensureReceitasSchema(); }
+  catch (e) { console.error("[Receitas] Falha ao preparar tabela:", e); }
+}
+
+const camposReceita = { ...getTableColumns(receitas), data: sql<string>`${receitas.data}::text` };
 
 export async function getReceitasByUserId(userId: number): Promise<Receita[]> {
-  const db = await getDb();
-  if (!db) return [];
-  try { return db.select().from(receitas).where(eq(receitas.userId, userId)).orderBy(desc(receitas.data)); }
-  catch { return []; }
+  const db = await ensureReceitasSchema();
+  return db.select(camposReceita).from(receitas).where(eq(receitas.userId, userId)).orderBy(desc(receitas.data), desc(receitas.criadoEm));
 }
 
-export async function createReceita(receita: InsertReceita): Promise<Receita | null> {
-  const db = await getDb();
-  if (!db) return null;
-  await db.insert(receitas).values(receita);
-  return db.select().from(receitas).where(eq(receitas.id, receita.id)).limit(1).then(r => r[0] || null);
+export async function resolverCasaDaReceita(userId: number, casa: z.infer<typeof casaDaReceitaInput> | undefined) {
+  if (casa === undefined) return {};
+  if (!casa) return { casaId: null, casaNome: null };
+  if (casa.tipo === "manual") return { casaId: null, casaNome: casa.nome };
+  const nome = await getNomeCasa(userId, casa.id);
+  if (!nome) throw new TRPCError({ code: "NOT_FOUND", message: "Casa não encontrada na sua conta." });
+  return { casaId: casa.id, casaNome: nome };
 }
 
-export async function updateReceita(id: string, data: Partial<InsertReceita>): Promise<void> {
-  const db = await getDb();
-  if (!db) return;
-  await db.update(receitas).set(data as any).where(eq(receitas.id, id));
+export async function createReceita(receita: InsertReceita): Promise<Receita> {
+  const db = await ensureReceitasSchema();
+  const [criada] = await db.insert(receitas).values(receita).returning(camposReceita);
+  if (!criada) throw new Error("Receita não gravada.");
+  return criada;
 }
 
-export async function deleteReceita(id: string): Promise<void> {
-  const db = await getDb();
-  if (!db) return;
-  await db.delete(receitas).where(eq(receitas.id, id));
+const receitaDoUsuario = (id: string, userId: number) => and(eq(receitas.id, id), eq(receitas.userId, userId));
+
+export async function updateReceita(id: string, userId: number, data: Partial<Omit<InsertReceita, "id" | "userId">>): Promise<Receita> {
+  const db = await ensureReceitasSchema();
+  const [salva] = Object.keys(data).length
+    ? await db.update(receitas).set(data).where(receitaDoUsuario(id, userId)).returning(camposReceita)
+    : await db.select(camposReceita).from(receitas).where(receitaDoUsuario(id, userId));
+  if (!salva) throw new TRPCError({ code: "NOT_FOUND", message: "Receita não encontrada." });
+  return salva;
+}
+
+export async function deleteReceita(id: string, userId: number): Promise<void> {
+  const db = await ensureReceitasSchema();
+  const [apagada] = await db.delete(receitas).where(receitaDoUsuario(id, userId)).returning({ id: receitas.id });
+  if (!apagada) throw new TRPCError({ code: "NOT_FOUND", message: "Receita não encontrada." });
 }
 
 // Queries para slots
