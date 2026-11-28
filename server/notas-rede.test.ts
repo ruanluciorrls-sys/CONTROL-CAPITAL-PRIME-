@@ -441,4 +441,18 @@ describe.skipIf(!pglitePath)("feed de rede e reembolso em Postgres local", () =>
       expect((await tx.query("SELECT * FROM receitas")).rows).toEqual([]);
     });
   });
+
+  it("classifica a receita sem alterar o valor e permite apenas plataformas do catálogo da conta", async () => {
+    const gestor = caller(3, "Gestor", "admin"), ana = caller(1), bruno = caller(2);
+    await gestor.plataformas.create({ id: "plataforma-compartilhada", nome: "Game", diasPrazo: 3, dia: "TERÇA-FEIRA" });
+    await ana.plataformas.create({ id: "plataforma-privada", nome: "Teste privada", diasPrazo: 3, dia: "TERÇA-FEIRA" });
+    const dados = { valor: "120.50", data: "2026-11-27" };
+    const dep = await bruno.receitas.create({ ...dados, tipoReceita: "dep", casa: { tipo: "plataforma", id: "plataforma-compartilhada" } });
+    expect(dep).toMatchObject({ casaId: null, casaNome: "GAME", plataformaId: "plataforma-compartilhada", tipoReceita: "dep", valor: "120.50" });
+    await expect(bruno.receitas.create({ ...dados, casa: { tipo: "plataforma", id: "plataforma-privada" } })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    const montante = await ana.receitas.create({ ...dados, tipoReceita: "montante", casa: { tipo: "plataforma", id: "plataforma-privada" } });
+    expect(montante).toMatchObject({ casaNome: "TESTE PRIVADA", tipoReceita: "montante" });
+    const manual = await ana.receitas.update({ id: montante.id, casa: { tipo: "manual", nome: "Outra casa" }, tipoReceita: null });
+    expect(manual.receita).toMatchObject({ casaNome: "Outra casa", plataformaId: null, tipoReceita: null, valor: "120.50" });
+  });
 });

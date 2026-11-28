@@ -3,6 +3,7 @@ import { relations } from "drizzle-orm";
 import { index, primaryKey, foreignKey, bigint } from "drizzle-orm/pg-core";
 import type { LinhaOperador } from "../shared/operadores";
 import type { MetaFaturamento } from "../shared/meta-faturamento";
+import type { TipoReceitaManual } from "../shared/receitas-manuais";
 
 // Enums PostgreSQL
 export const roleEnum = pgEnum("role", ["user", "admin"]);
@@ -232,7 +233,9 @@ export const receitas = pgTable("receitas", {
   userId: integer("userId").notNull(),
   valor: decimal("valor", { precision: 10, scale: 2 }).notNull(),
   descricao: text("descricao"),
+  tipoReceita: text("tipo_receita").$type<TipoReceitaManual>(),
   casaId: varchar("casa_id", { length: 64 }),
+  plataformaId: text("plataforma_id"),
   casaNome: text("casa_nome"),
   jogos: text("jogos"),
   data: date("data").notNull(),

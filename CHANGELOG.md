@@ -7,6 +7,13 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 > 🤖 **Para IAs**: antes de mexer no código, leia o [`AGENTS.md`](AGENTS.md) — ele tem a arquitetura, os conceitos do domínio (meta, ciclo, cooperação, prazo), os **bugs conhecidos / dívida técnica** e o **roadmap priorizado** de melhorias futuras.
 
+## [1.36.0] - 2026-11-27
+
+### Adicionado
+- Receitas manuais usam o catálogo da aba Plataformas para escolher a casa, sem repetir registros do calendário. A entrada manual e os vínculos históricos continuam disponíveis.
+- O tipo opcional Montante ou DEP aparece no Histórico sem alterar os cálculos.
+- Jogos anotados em receitas salvas reaparecem como atalhos no cadastro, exclusivos da própria conta.
+
 ## [1.35.0] - 2026-11-27
 
 ### Adicionado

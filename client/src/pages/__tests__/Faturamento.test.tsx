@@ -7,7 +7,7 @@ const graficos = vi.hoisted(() => ({ importar: vi.fn() }));
 const dados = vi.hoisted(() => ({
   meta: null as MetaFaturamento | null, extrato: false, salvar: vi.fn(), avisar: vi.fn(),
   criarReceita: vi.fn(), editarReceita: vi.fn(), excluirReceita: vi.fn(),
-  receitas: [] as { id: string; data: string; valor: string; descricao: string; jogos: string; casaNome: string; casaId: string | null }[],
+  receitas: [] as { id: string; data: string; valor: string; descricao: string; jogos: string; casaNome: string; casaId: string | null; tipoReceita?: "montante" | "dep" }[],
 }));
 
 vi.mock("recharts", () => {
@@ -54,6 +54,9 @@ vi.mock("@/lib/trpc", () => ({
   trpc: {
     useUtils: () => ({}),
     gastosProxy: { list: { useQuery: () => ({ data: [] }) } },
+    plataformas: { list: { useQuery: () => ({ data: [
+      { id: "game", nome: "GAME" }, { id: "game-sab", nome: "GAME" }, { id: "manga", nome: "MANGA" },
+    ] }) } },
     receitas: {
       list: { useQuery: () => ({ isSuccess: true, data: [...dados.receitas, ...(dados.extrato ? [
         { id: "receita", data: diaEmBrasilia(), valor: "10", descricao: "Receita manual" },
@@ -77,7 +80,7 @@ beforeEach(() => {
   dados.editarReceita.mockResolvedValue(undefined);
 });
 
-it("preenche Hoje e salva nome manual ou casa da conta junto com os jogos", async () => {
+it("preenche Hoje e salva plataforma ou nome manual com o tipo e os jogos", async () => {
   render(<Faturamento />);
   fireEvent.click(screen.getByRole("button", { name: /\+ Receita/ }));
   const form = within(screen.getByRole("dialog", { name: "Adicionar receita" }));
@@ -86,12 +89,15 @@ it("preenche Hoje e salva nome manual ou casa da conta junto com os jogos", asyn
   fireEvent.click(form.getByRole("button", { name: "Hoje" }));
   expect(data).toHaveValue(diaEmBrasilia());
   fireEvent.change(form.getByLabelText("Valor (R$)"), { target: { value: "25,50" } });
-  fireEvent.change(form.getByLabelText("Casa"), { target: { value: "casa:casa" } });
+  expect(form.getAllByRole("option", { name: "GAME", exact: true })).toHaveLength(1);
+  expect(form.queryByRole("option", { name: "Exemplo", exact: true })).not.toBeInTheDocument();
+  fireEvent.change(form.getByLabelText("Casa"), { target: { value: "plataforma:game" } });
+  fireEvent.change(form.getByLabelText("Tipo de receita"), { target: { value: "dep" } });
   fireEvent.change(form.getByLabelText("Descrição"), { target: { value: "Bônus de terça" } });
   fireEvent.change(form.getByLabelText("Jogos"), { target: { value: "Jogo A\nJogo B" } });
   fireEvent.click(form.getByRole("button", { name: "Adicionar receita" }));
   await waitFor(() => expect(dados.criarReceita).toHaveBeenCalledWith({
-    valor: "25.50", data: diaEmBrasilia(), casa: { tipo: "existente", id: "casa" }, descricao: "Bônus de terça", jogos: "Jogo A\nJogo B",
+    valor: "25.50", data: diaEmBrasilia(), casa: { tipo: "plataforma", id: "game" }, tipoReceita: "dep", descricao: "Bônus de terça", jogos: "Jogo A\nJogo B",
   }));
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   fireEvent.click(screen.getByRole("button", { name: /\+ Receita/ }));
@@ -105,7 +111,7 @@ it("preenche Hoje e salva nome manual ou casa da conta junto com os jogos", asyn
 
 it("consulta e edita o lançamento encontrado pelos jogos no Histórico", async () => {
   dados.receitas = [
-    { id: "r1", data: diaEmBrasilia(), casaNome: "Manga", casaId: "antiga", valor: "125.00", descricao: "Bônus", jogos: "Jóia rara" },
+    { id: "r1", data: diaEmBrasilia(), casaNome: "Manga", casaId: "antiga", valor: "125.00", descricao: "Bônus", jogos: "Jóia rara", tipoReceita: "montante" },
     { id: "r2", data: diaEmBrasilia(), casaNome: "Outra receita", casaId: null, valor: "25.00", descricao: "Extra", jogos: "Jogo B" },
   ];
   render(<Faturamento />);
@@ -116,6 +122,7 @@ it("consulta e edita o lançamento encontrado pelos jogos no Histórico", async 
   fireEvent.click(historico.getByRole("button", { name: "Consultar receita: Manga" }));
   const detalhes = within(screen.getByRole("dialog", { name: "Detalhes da receita" }));
   expect(detalhes.getByText("Jóia rara")).toBeInTheDocument();
+  expect(detalhes.getByText("Montante")).toBeInTheDocument();
   expect(detalhes.getByText("Manga")).toBeInTheDocument();
   fireEvent.click(detalhes.getByRole("button", { name: "Editar receita" }));
   const form = within(screen.getByRole("dialog", { name: "Editar receita" }));
@@ -123,8 +130,32 @@ it("consulta e edita o lançamento encontrado pelos jogos no Histórico", async 
   fireEvent.change(form.getByLabelText("Descrição"), { target: { value: "Bônus atualizado" } });
   fireEvent.click(form.getByRole("button", { name: "Salvar alterações" }));
   await waitFor(() => expect(dados.editarReceita).toHaveBeenCalledWith(expect.objectContaining({
-    id: "r1", descricao: "Bônus atualizado", jogos: "Jóia rara", casa: undefined,
+    id: "r1", descricao: "Bônus atualizado", jogos: "Jóia rara", casa: undefined, tipoReceita: "montante",
   })));
+});
+
+it("oferece jogos usados em receitas salvas e inclui ou remove do lançamento com um clique", async () => {
+  dados.criarReceita.mockImplementationOnce(async entrada => {
+    dados.receitas = [{ id: "r-salva", casaNome: "", casaId: null, descricao: "", ...entrada }];
+  });
+  render(<Faturamento />);
+  fireEvent.click(screen.getByRole("button", { name: /\+ Receita/ }));
+  const primeiro = within(screen.getByRole("dialog", { name: "Adicionar receita" }));
+  fireEvent.change(primeiro.getByLabelText("Valor (R$)"), { target: { value: "10" } });
+  fireEvent.change(primeiro.getByLabelText("Jogos"), { target: { value: "Minas\nJóia, minas" } });
+  fireEvent.click(primeiro.getByRole("button", { name: "Adicionar receita" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  fireEvent.click(screen.getByRole("button", { name: /\+ Receita/ }));
+  const form = within(screen.getByRole("dialog", { name: "Adicionar receita" }));
+  const salvos = within(form.getByRole("group", { name: "Jogos salvos" }));
+  expect(salvos.getAllByRole("button", { name: /^minas$/i })).toHaveLength(1);
+  const minas = salvos.getByRole("button", { name: "Minas" });
+  fireEvent.click(minas);
+  expect(form.getByLabelText("Jogos")).toHaveValue("Minas");
+  expect(minas).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(salvos.getByRole("button", { name: "Jóia" }));
+  fireEvent.click(minas);
+  expect(form.getByLabelText("Jogos")).toHaveValue("Jóia");
 });
 
 it("celebra a Meta Global só uma vez após o servidor confirmar o aviso", async () => {

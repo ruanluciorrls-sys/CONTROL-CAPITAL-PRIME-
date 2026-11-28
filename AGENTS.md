@@ -2,7 +2,7 @@
 
 > **Leia este arquivo inteiro antes de mexer no código.** Ele existe para que qualquer IA (Claude, GPT, Gemini, etc.) consiga continuar o trabalho sem quebrar nada e sem precisar redescobrir tudo. Mantenha-o atualizado quando fizer mudanças estruturais.
 
-Última atualização: **2026-11-27** · Versão do app: **1.35.0** (ver [`CHANGELOG.md`](CHANGELOG.md)).
+Última atualização: **2026-11-27** · Versão do app: **1.36.0** (ver [`CHANGELOG.md`](CHANGELOG.md)).
 
 ---
 
@@ -75,6 +75,7 @@ todo.md          → histórico de tarefas (legado, quase tudo concluído)
 10. A Meta Global de Faturamento é privada por conta (`metas_faturamento`) e tem vigência própria em dias de Brasília. O filtro de Visão Geral não muda a vigência da meta.
 11. O resumo de Operadores soma resultados positivos e negativos somente de metas finalizadas. Filtros não alteram os totais. O Dashboard do admin principal consulta o agregado sem baixar as planilhas e o exibe separado do lucro pessoal.
 12. Receitas manuais mantêm uma cópia do nome da casa para o Histórico; uma casa vinculada precisa ser da mesma conta. Descrição e jogos da receita são privados e não vão para o feed de plataformas. A comemoração da Meta Global tem um registro único para a configuração atual da conta.
+13. O formulário de receita oferece o catálogo da aba Plataformas, preservando os vínculos antigos com casas e a entrada manual. Montante e DEP classificam a receita sem mudar seu valor. Os atalhos de jogos são derivados das receitas salvas da própria conta.
 
 ## 4. Convenções (siga para manter consistência)
 

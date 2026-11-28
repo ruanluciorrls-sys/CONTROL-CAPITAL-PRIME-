@@ -1,12 +1,13 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { z } from "zod";
 import type { AppRouter } from "../../../server/routers";
-import type { CasaData } from "@/lib/types";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { normalizarBuscaRelatorio } from "@/lib/visaoRelatorios";
+import { trpc } from "@/lib/trpc";
 import { dataFinanceira, diaEmBrasilia } from "@shared/meta-faturamento";
-import { receitaManualInput } from "@shared/receitas-manuais";
+import { receitaManualInput, tiposReceitaManual } from "@shared/receitas-manuais";
 
 export type ReceitaManual = inferRouterOutputs<AppRouter>["receitas"]["list"][number];
 export type DadosReceitaManual = z.infer<typeof receitaManualInput>;
@@ -20,33 +21,73 @@ export function dataDaReceita(data: ReceitaManual["data"]) {
   return dataFinanceira(data)?.split("-").reverse().join("/") ?? "Data não informada";
 }
 
-export function FormularioReceita({ receita, casas, salvando, onFechar, onSalvar }: {
+const separarJogos = (texto: string) => texto.split(/[\n,;]+/).map(jogo => jogo.trim()).filter(Boolean);
+
+export function FormularioReceita({ receita, receitasSalvas, salvando, onFechar, onSalvar }: {
   receita: ReceitaManual | null;
-  casas: Pick<CasaData, "id" | "nome">[];
+  receitasSalvas: ReceitaManual[];
   salvando: boolean;
   onFechar: () => void;
   onSalvar: (dados: DadosReceitaManual) => Promise<void>;
 }) {
-  const casaInicial = receita?.casaId ? "casa:" + receita.casaId : receita?.casaNome ? "manual" : "";
+  const catalogo = trpc.plataformas.list.useQuery(undefined, { staleTime: 60_000 });
+  const plataformas = useMemo(() => {
+    const nomes = new Set<string>();
+    const ids = new Set<string>();
+    return (catalogo.data ?? []).filter(plataforma => {
+      const nome = normalizarBuscaRelatorio(plataforma.nome.trim());
+      if (nomes.has(nome) || ids.has(plataforma.id)) return false;
+      nomes.add(nome);
+      ids.add(plataforma.id);
+      return true;
+    }).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  }, [catalogo.data]);
+  const origemVinculada = Boolean(receita?.plataformaId || receita?.casaId);
+  const casaInicial = receita?.plataformaId ? "plataforma:" + receita.plataformaId :
+    receita?.casaId ? "legado" : receita?.casaNome ? "manual" : "";
   const [selecao, setSelecao] = useState(casaInicial);
-  const [manual, setManual] = useState(receita?.casaId ? "" : receita?.casaNome ?? "");
+  const [manual, setManual] = useState(origemVinculada ? "" : receita?.casaNome ?? "");
   const [data, setData] = useState(() => dataFinanceira(receita?.data) ?? diaEmBrasilia());
+  const [jogos, setJogos] = useState(receita?.jogos ?? "");
+  const [mostrarMaisJogos, setMostrarMaisJogos] = useState(false);
   const [falha, setFalha] = useState("");
   const enviando = useRef(false);
-  const casaAnteriorAusente = receita?.casaId && !casas.some(casa => casa.id === receita.casaId);
+  const casaAnteriorAusente = origemVinculada && !plataformas.some(plataforma => "plataforma:" + plataforma.id === casaInicial);
+  const jogosSalvos = useMemo(() => {
+    const unicos = new Map<string, string>();
+    const maisRecentes = [...receitasSalvas].sort((a, b) => Number(new Date(b.criadoEm)) - Number(new Date(a.criadoEm)));
+    for (const receitaSalva of maisRecentes) {
+      for (const jogo of separarJogos(receitaSalva.jogos ?? "")) {
+        const chave = normalizarBuscaRelatorio(jogo);
+        if (chave && !unicos.has(chave)) unicos.set(chave, jogo);
+      }
+    }
+    return [...unicos];
+  }, [receitasSalvas]);
+  const selecionados = new Set(separarJogos(jogos).map(normalizarBuscaRelatorio));
+
+  function alternarJogo(chave: string, nome: string) {
+    if (selecionados.has(chave)) {
+      setJogos(separarJogos(jogos).filter(jogo => normalizarBuscaRelatorio(jogo) !== chave).join("\n"));
+    } else {
+      const texto = jogos.trimEnd();
+      setJogos(texto ? texto + "\n" + nome : nome);
+    }
+  }
 
   async function enviar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (salvando || enviando.current) return;
     setFalha("");
     const form = new FormData(e.currentTarget);
-    const casa = receita?.casaId && selecao === casaInicial ? undefined
+    const casa = origemVinculada && selecao === casaInicial ? undefined
       : selecao === "manual" ? { tipo: "manual", nome: manual }
-        : selecao.startsWith("casa:") ? { tipo: "existente", id: selecao.slice(5) } : null;
+        : selecao.startsWith("plataforma:") ? { tipo: "plataforma", id: selecao.slice("plataforma:".length) } : null;
     const dados = receitaManualInput.safeParse({
       valor: String(form.get("valor") ?? "").trim().replace(",", "."),
       descricao: String(form.get("descricao") ?? "").trim() || null,
-      jogos: String(form.get("jogos") ?? "").trim() || null,
+      tipoReceita: form.get("tipoReceita") || null,
+      jogos: jogos.trim() || null,
       data, casa,
     });
     if (!dados.success) { setFalha("Confira o valor, a data e o nome da casa."); return; }
@@ -75,20 +116,41 @@ export function FormularioReceita({ receita, casas, salvando, onFechar, onSalvar
               <option value="">Sem casa vinculada</option>
               <option value="manual">Digitar nome da casa</option>
               {casaAnteriorAusente && <option value={casaInicial}>{receita?.casaNome || "Casa original"} (histórico)</option>}
-              {casas.length > 0 && <optgroup label="Minhas casas">
-                {casas.map(casa => <option key={casa.id} value={"casa:" + casa.id}>{casa.nome}</option>)}
+              {plataformas.length > 0 && <optgroup label="Catálogo de plataformas">
+                {plataformas.map(plataforma => <option key={plataforma.id} value={"plataforma:" + plataforma.id}>{plataforma.nome}</option>)}
               </optgroup>}
             </select>
           </label>
+          {catalogo.isPending && <p role="status" className="text-xs text-white/70 sm:col-span-2">Carregando plataformas...</p>}
+          {catalogo.isError && <p className="text-xs text-amber-200 sm:col-span-2">Catálogo indisponível. Você pode digitar a casa ou <button type="button" className="underline" onClick={() => void catalogo.refetch()}>tentar novamente</button>.</p>}
           {selecao === "manual" && <label className="grid gap-1 text-sm font-semibold sm:col-span-2">Nome da casa
             <input required value={manual} onChange={e => setManual(e.target.value)} maxLength={150} placeholder="Ex.: Manga" className={campo} />
           </label>}
+          <label className="grid gap-1 text-sm font-semibold sm:col-span-2">Tipo de receita
+            <select name="tipoReceita" defaultValue={receita?.tipoReceita ?? ""} className={campo}>
+              <option value="">Sem tipo</option>
+              {Object.entries(tiposReceitaManual).map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}
+            </select>
+          </label>
           <label className="grid gap-1 text-sm font-semibold sm:col-span-2">Descrição
             <textarea name="descricao" rows={2} maxLength={1500} defaultValue={receita?.descricao ?? ""} placeholder="Ex.: bônus ou receita de uma operação" className={campo} />
           </label>
           <label className="grid gap-1 text-sm font-semibold sm:col-span-2">Jogos
-            <textarea name="jogos" rows={2} maxLength={1500} defaultValue={receita?.jogos ?? ""} placeholder="Anote os jogos que fez, um por linha ou separados por vírgula" className={campo} />
+            <textarea name="jogos" rows={2} maxLength={1500} value={jogos} onChange={e => setJogos(e.target.value)} placeholder="Anote os jogos que fez, um por linha ou separados por vírgula" className={campo} />
           </label>
+          {jogosSalvos.length > 0 && <div role="group" aria-label="Jogos salvos" className="min-w-0 space-y-2 sm:col-span-2">
+            <p className="text-xs font-semibold text-[#f3d078]">Jogos salvos · toque para adicionar</p>
+            <div className="flex max-h-40 flex-wrap gap-2 overflow-y-auto">
+              {(mostrarMaisJogos ? jogosSalvos : jogosSalvos.slice(0, 8)).map(([chave, nome]) => (
+                <button type="button" key={chave} aria-pressed={selecionados.has(chave)}
+                  disabled={!selecionados.has(chave) && jogos.trimEnd().length + (jogos.trimEnd() ? 1 : 0) + nome.length > 1500}
+                  onClick={() => alternarJogo(chave, nome)} className={"min-h-11 max-w-full break-words rounded-lg border px-3 py-1 text-left text-sm " +
+                    (selecionados.has(chave) ? "border-[#d4a017] bg-[#d4a017]/15 text-[#f3d078]" : "border-white/20 text-white/85 hover:bg-white/10")}>{nome}</button>
+              ))}
+            </div>
+            {jogosSalvos.length > 8 && <button type="button" aria-expanded={mostrarMaisJogos} onClick={() => setMostrarMaisJogos(v => !v)}
+              className="min-h-11 text-sm text-[#f3d078] underline">{mostrarMaisJogos ? "Mostrar menos jogos" : "Ver todos os jogos salvos"}</button>}
+          </div>}
         </fieldset>
         {falha && <p className="text-sm text-red-300" role="alert">{falha}</p>}
         <div className="flex flex-wrap justify-end gap-2">
@@ -111,6 +173,7 @@ export function DetalhesReceita({ receita, onFechar, onEditar }: { receita: Rece
       <dl className="space-y-3">
         {[
           ["Casa", receita.casaNome || "Sem casa vinculada"],
+          ["Tipo de receita", receita.tipoReceita ? tiposReceitaManual[receita.tipoReceita] : "Sem tipo"],
           ["Descrição", receita.descricao || "Sem descrição"],
           ["Jogos", receita.jogos || "Nenhum jogo anotado"],
         ].map(([titulo, valor]) => <div key={titulo} className="min-w-0 rounded-xl bg-white/5 p-3">

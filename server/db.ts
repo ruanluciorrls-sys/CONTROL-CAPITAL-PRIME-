@@ -799,7 +799,8 @@ async function ensureReceitasSchema() {
       "criadoEm" timestamp DEFAULT now() NOT NULL
     )`);
     await tx.execute(sql`ALTER TABLE receitas
-      ADD COLUMN IF NOT EXISTS casa_id varchar(64), ADD COLUMN IF NOT EXISTS casa_nome text, ADD COLUMN IF NOT EXISTS jogos text`);
+      ADD COLUMN IF NOT EXISTS casa_id varchar(64), ADD COLUMN IF NOT EXISTS casa_nome text, ADD COLUMN IF NOT EXISTS jogos text,
+      ADD COLUMN IF NOT EXISTS plataforma_id text, ADD COLUMN IF NOT EXISTS tipo_receita text`);
     await tx.execute(sql`ALTER TABLE receitas ENABLE ROW LEVEL SECURITY`);
   }).catch(error => { receitasReady = undefined; throw error; });
   await receitasReady;
@@ -820,11 +821,19 @@ export async function getReceitasByUserId(userId: number): Promise<Receita[]> {
 
 export async function resolverCasaDaReceita(userId: number, casa: z.infer<typeof casaDaReceitaInput> | undefined) {
   if (casa === undefined) return {};
-  if (!casa) return { casaId: null, casaNome: null };
-  if (casa.tipo === "manual") return { casaId: null, casaNome: casa.nome };
+  if (!casa) return { casaId: null, casaNome: null, plataformaId: null };
+  if (casa.tipo === "manual") return { casaId: null, casaNome: casa.nome, plataformaId: null };
+  if (casa.tipo === "plataforma") {
+    const db = await ensurePlataformasTable();
+    const [compartilhada] = await db.select({ nome: plataformas.nome }).from(plataformas).where(eq(plataformas.id, casa.id));
+    const plataforma = compartilhada ?? (await db.select({ nome: plataformasPessoais.nome }).from(plataformasPessoais)
+      .where(and(eq(plataformasPessoais.id, casa.id), eq(plataformasPessoais.userId, userId))))[0];
+    if (!plataforma) throw new TRPCError({ code: "NOT_FOUND", message: "Plataforma não encontrada no seu catálogo." });
+    return { casaId: null, casaNome: plataforma.nome, plataformaId: casa.id };
+  }
   const nome = await getNomeCasa(userId, casa.id);
   if (!nome) throw new TRPCError({ code: "NOT_FOUND", message: "Casa não encontrada na sua conta." });
-  return { casaId: casa.id, casaNome: nome };
+  return { casaId: casa.id, casaNome: nome, plataformaId: null };
 }
 
 export async function createReceita(receita: InsertReceita): Promise<Receita> {

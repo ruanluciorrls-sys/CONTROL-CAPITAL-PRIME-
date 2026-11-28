@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { useApp, useMetaFaturamento, useAcoesReceitasManuais } from "@/contexts/AppContext";
 import { dataFinanceira, diaEmBrasilia, progressoDaMeta, somarDias } from "@shared/meta-faturamento";
+import { tiposReceitaManual } from "@shared/receitas-manuais";
 import FaturamentoMeta, { ProgressoFaturamento } from "./FaturamentoMeta";
 import { FormularioReceita, DetalhesReceita, dataDaReceita, type DadosReceitaManual, type ReceitaManual } from "./FaturamentoReceitas";
 const GraficoResultado = lazy(() => import("./FaturamentoGraficos").then(mod => ({ default: mod.GraficoResultado })));
@@ -477,7 +478,7 @@ export default function Faturamento() {
   const totalReceitasPeriodo = receitasNoPeriodo.reduce((s, r) => s + (Number(r.valor) || 0), 0);
   const buscaReceitasNormalizada = normalizarBuscaRelatorio(buscaReceita.trim());
   const receitasVisiveis = buscaReceitasNormalizada ? receitasNoPeriodo.filter(r =>
-    normalizarBuscaRelatorio([r.casaNome, r.descricao, r.jogos].filter(Boolean).join(" ")).includes(buscaReceitasNormalizada)) : receitasNoPeriodo;
+    normalizarBuscaRelatorio([r.casaNome, r.tipoReceita && tiposReceitaManual[r.tipoReceita], r.descricao, r.jogos].filter(Boolean).join(" ")).includes(buscaReceitasNormalizada)) : receitasNoPeriodo;
 
   const totalLucroCasas = casasResumo.reduce((s, c) => s + c.lucroReal, 0);
   const totalDepositoCasas = casasResumo.reduce((s, c) => s + c.deposito, 0);
@@ -1025,7 +1026,7 @@ export default function Faturamento() {
                   </h3>
                   <span className="font-mono text-xs font-black text-emerald-300">Total do período: +{formatCurrency(totalReceitasPeriodo)}</span>
                 </div>
-                <input type="search" aria-label="Buscar receitas" placeholder="Buscar por casa, descrição ou jogo"
+                <input type="search" aria-label="Buscar receitas" placeholder="Buscar por casa, tipo, descrição ou jogo"
                   value={buscaReceita} onChange={e => setBuscaReceita(e.target.value)}
                   className="mb-3 min-h-11 w-full max-w-lg rounded-xl border border-white/15 bg-[#070e20] px-3 text-base text-white" />
                 {receitasVisiveis.length === 0 && <p className="text-sm text-white/70">Nenhuma receita corresponde à busca.</p>}
@@ -1034,7 +1035,10 @@ export default function Faturamento() {
                     <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white/5 p-2 text-sm">
                       <button type="button" onClick={() => setConsultandoReceita(r)}
                         className="min-h-11 min-w-0 flex-1 rounded-lg px-2 text-left hover:bg-white/5" aria-label={`Consultar receita: ${r.casaNome || r.descricao || "Receita"}`}>
-                        <span className="block truncate font-bold text-white/90">{r.casaNome || r.descricao || "Receita"}</span>
+                        <span className="flex min-w-0 flex-wrap items-baseline gap-2">
+                          <span className="truncate font-bold text-white/90">{r.casaNome || r.descricao || "Receita"}</span>
+                          {r.tipoReceita && <span className="rounded bg-[#d4a017]/15 px-1.5 text-xs font-semibold text-[#f3d078]">{tiposReceitaManual[r.tipoReceita]}</span>}
+                        </span>
                         <span className="block truncate text-xs text-white/65">{dataDaReceita(r.data)}{r.casaNome && r.descricao && " · " + r.descricao}</span>
                       </button>
                       <div className="flex flex-wrap items-center gap-1.5">
@@ -1238,7 +1242,7 @@ export default function Faturamento() {
       </div>
 
       {editorReceita && <FormularioReceita key={editorReceita.receita?.id ?? "nova"} receita={editorReceita.receita}
-        casas={state.casas.filter(casa => casa.status !== "lixeira")}
+        receitasSalvas={receitasList}
         salvando={acoesReceita.criar.isPending || acoesReceita.editar.isPending}
         onFechar={() => setEditorReceita(null)} onSalvar={salvarReceita} />}
       {consultandoReceita && <DetalhesReceita receita={consultandoReceita}
