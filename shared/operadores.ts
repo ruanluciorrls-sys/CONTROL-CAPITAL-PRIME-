@@ -34,13 +34,45 @@ export const salvarOperacaoInput = z.object({
   bauConfirmado: z.literal(true).optional(),
 });
 
-export function resumirMetasOperador(metas: readonly { status: string; resultado: number }[]) {
+export const alterarLixeiraOperadorInput = salvarOperacaoInput.pick({ id: true, revisao: true }).extend({
+  naLixeira: z.boolean(),
+});
+
+const percentualAcordo = z.number().int().min(1).max(10_000);
+export const acordoOperadorInput = z.discriminatedUnion("base", [
+  z.object({ base: z.literal("lucro"), percentual: percentualAcordo }),
+  z.object({ base: z.literal("sobra"), percentual: percentualAcordo, sobra: centavosOperador }),
+]);
+export type AcordoOperador = z.infer<typeof acordoOperadorInput>;
+export type EventoGestaoOperador = {
+  acao: "Movida para a lixeira" | "Restaurada" | "Acompanhamento editado";
+  autor: string;
+  em: string;
+  campos: string[];
+};
+
+export const editarAcompanhamentoOperadorInput = alterarLixeiraOperadorInput.pick({ id: true, revisao: true }).extend({
+  meta: metaOperadorInput.pick({ nome: true, prazo: true, link: true }).optional(),
+  acordo: acordoOperadorInput.nullable(),
+});
+
+export function calcularParticipacaoOperador(resultado: number, acordo?: AcordoOperador | null) {
+  if (!acordo) return null;
+  const base = acordo.base === "sobra" ? acordo.sobra : Math.max(0, resultado);
+  return Math.round(base * acordo.percentual / 10_000);
+}
+
+export function resumirMetasOperador(metas: readonly {
+  status: string; resultado: number; lixeiraEm?: Date | null; acordo?: AcordoOperador | null;
+}[]) {
   return metas.reduce((resumo, meta) => {
+    if (meta.lixeiraEm) return resumo;
     if (meta.status === "finalizada") {
       resumo.resultado += meta.resultado;
+      resumo.participacao += calcularParticipacaoOperador(meta.resultado, meta.acordo) ?? 0;
       resumo.finalizadas++;
     } else if (meta.status === "andamento") resumo.emAndamento++;
     else if (meta.status === "enviada") resumo.naoIniciadas++;
     return resumo;
-  }, { resultado: 0, finalizadas: 0, emAndamento: 0, naoIniciadas: 0 });
+  }, { resultado: 0, participacao: 0, finalizadas: 0, emAndamento: 0, naoIniciadas: 0 });
 }

@@ -1,23 +1,34 @@
-import { Search, SlidersHorizontal } from "lucide-react";
+import { Clock3, Search, SlidersHorizontal, Trash2 } from "lucide-react";
 import { useId } from "react";
 import { normalizarBuscaRelatorio } from "@/lib/visaoRelatorios";
 
 type Status = "enviada" | "andamento" | "finalizada";
-type MetaFiltravel = { status: Status; nome: string; plataforma: string; pedidoEdicaoEm?: Date | null };
-export type FiltroMetasOperador = "todas" | Status | "pedidos";
+type MetaFiltravel = { status: Status; nome: string; plataforma: string; prazo: string; pedidoEdicaoEm?: Date | null; lixeiraEm?: Date | null };
+export type FiltroMetasOperador = "todas" | Status | "pedidos" | "lixeira" | "vence";
+export const diaBrasil = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo" }).format();
+export const diasAtePrazo = (prazo: string, hoje: string) => (Date.parse(prazo) - Date.parse(hoje)) / 86400000;
+const venceEmBreve = (meta: MetaFiltravel, hoje: string) => {
+  const dias = diasAtePrazo(meta.prazo, hoje);
+  return meta.status !== "finalizada" && dias >= 0 && dias <= 2;
+};
 
 const situacoes: { id: FiltroMetasOperador; rotulo: string }[] = [
   { id: "todas", rotulo: "Todas" },
   { id: "enviada", rotulo: "Não iniciadas" },
   { id: "andamento", rotulo: "Em andamento" },
   { id: "finalizada", rotulo: "Finalizadas" },
+  { id: "vence", rotulo: "Vence em breve" },
   { id: "pedidos", rotulo: "Pedidos de edição" },
+  { id: "lixeira", rotulo: "Lixeira" },
 ];
 
 export function filtrarMetasOperador<T extends MetaFiltravel>(metas: readonly T[], filtro: FiltroMetasOperador, busca: string): T[] {
   const texto = normalizarBuscaRelatorio(busca.trim());
+  const hoje = diaBrasil();
   return metas.filter(meta =>
-    (filtro === "todas" || (filtro === "pedidos" ? Boolean(meta.pedidoEdicaoEm) : meta.status === filtro))
+    (meta.lixeiraEm ? filtro === "lixeira" :
+      filtro === "todas" ||
+      (filtro === "vence" ? venceEmBreve(meta, hoje) : filtro === "pedidos" ? Boolean(meta.pedidoEdicaoEm) : meta.status === filtro))
     && (!texto || normalizarBuscaRelatorio(meta.nome + " " + meta.plataforma).includes(texto)));
 }
 
@@ -26,9 +37,13 @@ export default function FiltrosMetasOperador({ metas, filtro, onFiltro, busca, o
   busca: string; onBusca: (valor: string) => void; gestor?: boolean; visiveis: number;
 }) {
   const id = useId();
-  const contagens = { todas: metas.length, enviada: 0, andamento: 0, finalizada: 0, pedidos: 0 };
+  const hoje = diaBrasil();
+  const contagens = { todas: 0, enviada: 0, andamento: 0, finalizada: 0, pedidos: 0, lixeira: 0, vence: 0 };
   for (const meta of metas) {
+    if (meta.lixeiraEm) { contagens.lixeira++; continue; }
+    contagens.todas++;
     contagens[meta.status]++;
+    if (venceEmBreve(meta, hoje)) contagens.vence++;
     if (meta.pedidoEdicaoEm) contagens.pedidos++;
   }
 
@@ -38,10 +53,12 @@ export default function FiltrosMetasOperador({ metas, filtro, onFiltro, busca, o
       <span className="text-xs text-muted-foreground" aria-live="polite">{visiveis === 1 ? "1 meta exibida" : visiveis + " metas exibidas"}</span>
     </div>
     <div role="group" aria-label="Situação das metas" className="flex flex-wrap gap-2">
-      {situacoes.filter(opcao => gestor || opcao.id !== "pedidos").map(opcao => (
+      {situacoes.filter(opcao => gestor || (opcao.id !== "pedidos" && opcao.id !== "lixeira")).map(opcao => (
         <button type="button" key={opcao.id} aria-pressed={filtro === opcao.id} onClick={() => onFiltro(opcao.id)}
           className={"flex min-h-11 items-center gap-2 rounded-lg border px-3 text-sm font-semibold " +
             (filtro === opcao.id ? "border-[#d4a017] bg-[#d4a017] text-[#050b18]" : "border-border text-foreground hover:bg-muted")}>
+          {opcao.id === "lixeira" && <Trash2 size={15} aria-hidden="true" />}
+          {opcao.id === "vence" && <Clock3 size={15} aria-hidden="true" />}
           {opcao.rotulo} <span className="min-w-4 rounded-full bg-black/15 px-1 text-center text-xs tabular-nums">{contagens[opcao.id]}</span>
         </button>
       ))}

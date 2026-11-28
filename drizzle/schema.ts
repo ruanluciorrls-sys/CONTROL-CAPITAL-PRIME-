@@ -1,7 +1,7 @@
 import { integer, pgEnum, pgTable, serial, text, timestamp, varchar, decimal, jsonb, date, boolean } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 import { index, primaryKey, foreignKey, bigint } from "drizzle-orm/pg-core";
-import type { LinhaOperador } from "../shared/operadores";
+import type { AcordoOperador, EventoGestaoOperador, LinhaOperador } from "../shared/operadores";
 import type { MetaFaturamento } from "../shared/meta-faturamento";
 import type { TipoReceitaManual } from "../shared/receitas-manuais";
 
@@ -69,6 +69,9 @@ export const operadoresMetas = pgTable("operadores_metas", {
   pedidoEdicaoEm: timestamp("pedido_edicao_em"),
   motivoEdicao: text("motivo_edicao"),
   edicaoLiberadaEm: timestamp("edicao_liberada_em"),
+  lixeiraEm: timestamp("lixeira_em"),
+  acordo: jsonb("acordo").$type<AcordoOperador>(),
+  historicoGestao: jsonb("historico_gestao").$type<EventoGestaoOperador[]>().notNull().default([]),
   atualizadaEm: timestamp("atualizada_em").notNull().defaultNow(),
 }, t => [
   foreignKey({ columns: [t.gestorId, t.operadorId], foreignColumns: [operadoresVinculos.gestorId, operadoresVinculos.operadorId] }),

@@ -1,4 +1,4 @@
-import { eq, desc, sql, inArray, and, asc, isNull, or, getTableColumns } from "drizzle-orm";
+import { eq, desc, sql, inArray, and, asc, isNull, isNotNull, or, getTableColumns } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { InsertUser, users, casas, relatorios, contas, userSettings, gastosProxy, Casa, Relatorio, InsertCasa, InsertRelatorio, Conta, InsertConta, UserSettings, GastoProxy, InsertGastoProxy, slots, Slot, InsertSlot, plataformas, PlataformaDb, InsertPlataforma, pushConfig, PushConfig, pushSubscriptions, PushSubscriptionRow, InsertPushSubscription, receitas, Receita, InsertReceita, pixTags, chavesPix, PixTag, ChavePix, InsertPixTag, InsertChavePix, redeNotas } from "../drizzle/schema";
@@ -12,7 +12,8 @@ import { operadoresVinculos as ov, operadoresMetas as om } from "../drizzle/sche
 import { metasFaturamento } from "../drizzle/schema";
 import type { MetaFaturamento } from "@shared/meta-faturamento";
 import type { casaDaReceitaInput } from "@shared/receitas-manuais";
-import { calcularLinhasOperador, centavos, metaOperadorInput, salvarOperacaoInput } from "@shared/operadores";
+import { alterarLixeiraOperadorInput, calcularLinhasOperador, centavos, editarAcompanhamentoOperadorInput, metaOperadorInput, salvarOperacaoInput } from "@shared/operadores";
+import type { EventoGestaoOperador } from "@shared/operadores";
 import type { z } from "zod";
 import { nanoid } from "nanoid";
 
@@ -216,7 +217,10 @@ export async function ensureOperadoresSchema() {
     await tx.execute(sql`ALTER TABLE operadores_metas
       ADD COLUMN IF NOT EXISTS pedido_edicao_em timestamp,
       ADD COLUMN IF NOT EXISTS motivo_edicao text,
-      ADD COLUMN IF NOT EXISTS edicao_liberada_em timestamp`);
+      ADD COLUMN IF NOT EXISTS edicao_liberada_em timestamp,
+      ADD COLUMN IF NOT EXISTS lixeira_em timestamp,
+      ADD COLUMN IF NOT EXISTS acordo jsonb,
+      ADD COLUMN IF NOT EXISTS historico_gestao jsonb NOT NULL DEFAULT '[]'::jsonb`);
     await tx.execute(sql`ALTER TABLE operadores_vinculos ENABLE ROW LEVEL SECURITY`);
     await tx.execute(sql`ALTER TABLE operadores_metas ENABLE ROW LEVEL SECURITY`);
   }).catch(error => { operadoresReady = undefined; throw error; });
@@ -234,10 +238,18 @@ const resumoOperador = {
   prazo: sql<string>`${om.prazo}::text`, quantidade: om.quantidade, alvo: om.alvo, salario: om.salario,
   status: om.status, receita: om.receita, resultado: om.resultado, revisao: om.revisao,
   depositado: om.depositado, depositos: om.depositos,
-  atualizadaEm: om.atualizadaEm,
+  atualizadaEm: om.atualizadaEm, lixeiraEm: om.lixeiraEm,
   pedidoEdicaoEm: om.pedidoEdicaoEm, edicaoLiberadaEm: om.edicaoLiberadaEm,
 };
 const detalheOperador = { ...resumoOperador, linhas: om.linhas, motivoEdicao: om.motivoEdicao };
+const resumoGestorOperador = { ...resumoOperador, acordo: om.acordo };
+const detalheGestorOperador = { ...detalheOperador, acordo: om.acordo, historicoGestao: om.historicoGestao };
+
+function registrarGestaoOperador(acao: EventoGestaoOperador["acao"], autor: string | null, em: Date, campos = sql`ARRAY[]::text[]`) {
+  return sql`jsonb_build_array(jsonb_build_object('acao', ${acao}::text, 'autor', ${autor || "Administrador principal"}::text,
+    'em', ${em.toISOString()}::text, 'campos', ${campos})) ||
+    CASE WHEN jsonb_array_length(${om.historicoGestao}) >= 50 THEN ${om.historicoGestao} - 49 ELSE ${om.historicoGestao} END`;
+}
 
 async function comOperadorAtivo<T>(gestorId: number, operadorId: number, executar: (tx: TransacaoDb) => Promise<T>) {
   const db = await ensureOperadoresSchema();
@@ -279,7 +291,7 @@ export async function listarEquipeOperadores(gestorId: number) {
   const [pessoas, metas] = await Promise.all([
     db.select({ id: users.id, nome: users.name, email: users.email, ativo: ov.ativo }).from(ov)
       .innerJoin(users, eq(users.id, ov.operadorId)).where(eq(ov.gestorId, gestorId)).orderBy(asc(users.name)),
-    db.select(resumoOperador).from(om).where(eq(om.gestorId, gestorId)).orderBy(desc(om.atualizadaEm)),
+    db.select(resumoGestorOperador).from(om).where(eq(om.gestorId, gestorId)).orderBy(desc(om.atualizadaEm)),
   ]);
   return { pessoas, metas };
 }
@@ -288,9 +300,49 @@ export async function resumirEquipeOperadores(gestorId: number) {
   const db = await ensureOperadoresSchema();
   const [resumo] = await db.select({
     resultado: sql<number>`coalesce(sum(${om.resultado}), 0)`.mapWith(Number),
+    participacao: sql<number>`coalesce(sum(round((
+      CASE WHEN ${om.acordo}->>'base' = 'sobra' THEN (${om.acordo}->>'sobra')::numeric
+        ELSE greatest(0, ${om.resultado}) END
+    ) * (${om.acordo}->>'percentual')::numeric / 10000)), 0)`.mapWith(Number),
     finalizadas: sql<number>`count(*)`.mapWith(Number),
-  }).from(om).where(and(eq(om.gestorId, gestorId), eq(om.status, "finalizada")));
+  }).from(om).where(and(eq(om.gestorId, gestorId), eq(om.status, "finalizada"), isNull(om.lixeiraEm)));
   return resumo;
+}
+
+export async function alterarLixeiraMetaOperador(gestorId: number, autor: string | null, input: z.infer<typeof alterarLixeiraOperadorInput>) {
+  const db = await ensureOperadoresSchema();
+  const agora = new Date();
+  const [meta] = await db.update(om).set({
+    lixeiraEm: input.naLixeira ? agora : null,
+    atualizadaEm: agora,
+    revisao: sql`${om.revisao} + 1`,
+    historicoGestao: registrarGestaoOperador(input.naLixeira ? "Movida para a lixeira" : "Restaurada", autor, agora),
+  }).where(and(eq(om.gestorId, gestorId), eq(om.id, input.id), eq(om.revisao, input.revisao),
+    input.naLixeira ? isNull(om.lixeiraEm) : isNotNull(om.lixeiraEm))).returning(resumoGestorOperador);
+  if (!meta) throw new TRPCError({ code: "CONFLICT", message: "A meta mudou ou não está mais disponível. Atualize a lista e tente novamente." });
+  return meta;
+}
+
+export async function editarAcompanhamentoOperador(gestorId: number, autor: string | null, input: z.infer<typeof editarAcompanhamentoOperadorInput>) {
+  const db = await ensureOperadoresSchema();
+  const agora = new Date();
+  const { meta: dados, acordo } = input;
+  const campos = sql`array_remove(ARRAY[
+    ${dados ? sql`CASE WHEN ${om.nome} IS DISTINCT FROM ${dados.nome} THEN 'Nome' END` : sql`NULL`},
+    ${dados ? sql`CASE WHEN ${om.prazo} IS DISTINCT FROM ${dados.prazo}::date THEN 'Prazo' END` : sql`NULL`},
+    ${dados ? sql`CASE WHEN ${om.link} IS DISTINCT FROM ${dados.link || null} THEN 'Link' END` : sql`NULL`},
+    CASE WHEN ${om.acordo} IS DISTINCT FROM ${acordo ? JSON.stringify(acordo) : null}::jsonb THEN 'Acordo' END
+  ]::text[], NULL)`;
+  const [meta] = await db.update(om).set({
+    ...(dados && { nome: dados.nome, prazo: dados.prazo, link: dados.link || null }),
+    acordo, atualizadaEm: agora, revisao: sql`${om.revisao} + 1`,
+    historicoGestao: sql`CASE WHEN cardinality(${campos}) > 0 THEN
+      ${registrarGestaoOperador("Acompanhamento editado", autor, agora, campos)} ELSE ${om.historicoGestao} END`,
+  }).where(and(eq(om.gestorId, gestorId), eq(om.id, input.id), eq(om.revisao, input.revisao),
+    isNull(om.lixeiraEm), dados ? inArray(om.status, ["enviada", "andamento"]) : undefined))
+    .returning(detalheGestorOperador);
+  if (!meta) throw operacaoMudou();
+  return meta;
 }
 
 export async function enviarMetaOperador(gestorId: number, input: z.infer<typeof metaOperadorInput>) {
@@ -303,25 +355,31 @@ export async function enviarMetaOperador(gestorId: number, input: z.infer<typeof
 
 export async function listarMinhasMetasOperador(gestorId: number, operadorId: number) {
   return comOperadorAtivo(gestorId, operadorId, async tx => ({
-    metas: await tx.select(resumoOperador).from(om).where(and(eq(om.gestorId, gestorId), eq(om.operadorId, operadorId)))
+    metas: await tx.select(resumoOperador).from(om).where(and(eq(om.gestorId, gestorId), eq(om.operadorId, operadorId), isNull(om.lixeiraEm)))
       .orderBy(desc(om.atualizadaEm)),
   }));
 }
 
-export async function consultarMetaOperador(gestorId: number, id: string, operadorId?: number) {
-  const ler = async (db: Pick<TransacaoDb, "select">) => {
-    const [meta] = await db.select(detalheOperador).from(om).where(and(eq(om.id, id), eq(om.gestorId, gestorId),
-      operadorId === undefined ? undefined : eq(om.operadorId, operadorId)));
+export async function consultarMetaOperador(gestorId: number, id: string, operadorId: number) {
+  return comOperadorAtivo(gestorId, operadorId, async tx => {
+    const [meta] = await tx.select(detalheOperador).from(om).where(and(eq(om.id, id), eq(om.gestorId, gestorId),
+      eq(om.operadorId, operadorId), isNull(om.lixeiraEm)));
     if (!meta) throw metaNaoEncontrada();
     return meta;
-  };
-  return operadorId === undefined ? ler(await ensureOperadoresSchema()) : comOperadorAtivo(gestorId, operadorId, ler);
+  });
+}
+
+export async function acompanharMetaOperador(gestorId: number, id: string) {
+  const db = await ensureOperadoresSchema();
+  const [meta] = await db.select(detalheGestorOperador).from(om).where(and(eq(om.id, id), eq(om.gestorId, gestorId)));
+  if (!meta) throw metaNaoEncontrada();
+  return meta;
 }
 
 export async function iniciarMetaOperador(gestorId: number, operadorId: number, id: string) {
   return comOperadorAtivo(gestorId, operadorId, async tx => {
     const [meta] = await tx.update(om).set({ status: "andamento", atualizadaEm: new Date(), revisao: sql`${om.revisao} + 1` })
-      .where(and(eq(om.id, id), eq(om.gestorId, gestorId), eq(om.operadorId, operadorId), eq(om.status, "enviada")))
+      .where(and(eq(om.id, id), eq(om.gestorId, gestorId), eq(om.operadorId, operadorId), eq(om.status, "enviada"), isNull(om.lixeiraEm)))
       .returning(detalheOperador);
     if (!meta) throw operacaoMudou();
     return meta;
@@ -338,7 +396,7 @@ export async function salvarMetaOperador(gestorId: number, operadorId: number, i
       linhas, resultado, depositado, depositos, receita: input.receita, status: input.bauConfirmado ? "finalizada" : "andamento",
       atualizadaEm: new Date(), revisao: sql`${om.revisao} + 1`,
     }).where(and(eq(om.id, input.id), eq(om.gestorId, gestorId), eq(om.operadorId, operadorId),
-      eq(om.status, "andamento"), eq(om.revisao, input.revisao))).returning(detalheOperador);
+      eq(om.status, "andamento"), eq(om.revisao, input.revisao), isNull(om.lixeiraEm))).returning(detalheOperador);
     if (!meta) throw operacaoMudou();
     return meta;
   });
@@ -349,7 +407,7 @@ export async function pedirEdicaoOperador(gestorId: number, operadorId: number, 
     const agora = new Date();
     const [meta] = await tx.update(om).set({ pedidoEdicaoEm: agora, motivoEdicao: motivo || null, atualizadaEm: agora })
       .where(and(eq(om.id, id), eq(om.gestorId, gestorId), eq(om.operadorId, operadorId),
-        eq(om.status, "finalizada"), isNull(om.pedidoEdicaoEm))).returning(detalheOperador);
+        eq(om.status, "finalizada"), isNull(om.pedidoEdicaoEm), isNull(om.lixeiraEm))).returning(detalheOperador);
     if (!meta) throw new TRPCError({ code: "CONFLICT", message: "Só é possível pedir a edição de um relatório finalizado sem pedido pendente." });
     return meta;
   });
@@ -361,10 +419,10 @@ export async function liberarEdicaoOperador(gestorId: number, id: string) {
   const [meta] = await db.update(om).set({
     status: "andamento", pedidoEdicaoEm: null, edicaoLiberadaEm: agora,
     atualizadaEm: agora, revisao: sql`${om.revisao} + 1`,
-  }).where(and(eq(om.id, id), eq(om.gestorId, gestorId), eq(om.status, "finalizada"),
+  }).where(and(eq(om.id, id), eq(om.gestorId, gestorId), eq(om.status, "finalizada"), isNull(om.lixeiraEm),
     sql`${om.pedidoEdicaoEm} IS NOT NULL`,
     sql`EXISTS (SELECT 1 FROM ${ov} WHERE ${ov.gestorId} = ${om.gestorId} AND ${ov.operadorId} = ${om.operadorId} AND ${ov.ativo})`,
-  )).returning(detalheOperador);
+  )).returning(detalheGestorOperador);
   if (!meta) throw new TRPCError({ code: "CONFLICT", message: "Não há pedido pendente de um operador ativo para este relatório." });
   return meta;
 }

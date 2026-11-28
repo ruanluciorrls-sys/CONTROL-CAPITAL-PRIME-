@@ -20,11 +20,11 @@ import { sdk } from "./_core/sdk";
 import fs from "fs";
 import path from "path";
 import { TRPCError } from "@trpc/server";
-import { identificadorMeta, metaOperadorInput, salvarOperacaoInput } from "@shared/operadores";
+import { alterarLixeiraOperadorInput, editarAcompanhamentoOperadorInput, identificadorMeta, metaOperadorInput, salvarOperacaoInput } from "@shared/operadores";
 import { metaFaturamentoInput } from "@shared/meta-faturamento";
 import { obterMetaFaturamento, salvarMetaFaturamento, registrarAvisoMetaFaturamento } from "./db";
 import {
-  cadastrarOperador, consultarMetaOperador, desativarOperador,
+  acompanharMetaOperador, alterarLixeiraMetaOperador, cadastrarOperador, consultarMetaOperador, desativarOperador, editarAcompanhamentoOperador,
   enviarMetaOperador, iniciarMetaOperador, listarEquipeOperadores, listarMinhasMetasOperador,
   operadorTemAcesso, salvarMetaOperador, pedirEdicaoOperador, liberarEdicaoOperador, resumirEquipeOperadores,
 } from "./db";
@@ -152,7 +152,11 @@ export const appRouter = router({
     enviar: primaryAdminProcedure.input(metaOperadorInput)
       .mutation(({ ctx, input }) => enviarMetaOperador(ctx.user.id, input)),
     acompanhar: primaryAdminProcedure.input(z.object({ id: identificadorMeta }))
-      .query(({ ctx, input }) => consultarMetaOperador(ctx.user.id, input.id)),
+      .query(({ ctx, input }) => acompanharMetaOperador(ctx.user.id, input.id)),
+    editarAcompanhamento: primaryAdminProcedure.input(editarAcompanhamentoOperadorInput)
+      .mutation(({ ctx, input }) => editarAcompanhamentoOperador(ctx.user.id, ctx.user.name, input)),
+    alterarLixeira: primaryAdminProcedure.input(alterarLixeiraOperadorInput)
+      .mutation(({ ctx, input }) => alterarLixeiraMetaOperador(ctx.user.id, ctx.user.name, input)),
     liberarEdicao: primaryAdminProcedure.input(z.object({ id: identificadorMeta }))
       .mutation(({ ctx, input }) => liberarEdicaoOperador(ctx.user.id, input.id)),
     minhasMetas: operadorProcedure.query(({ ctx }) => listarMinhasMetasOperador(ctx.gestorId, ctx.user.id)),

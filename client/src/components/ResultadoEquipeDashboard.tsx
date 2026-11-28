@@ -19,6 +19,9 @@ export default function ResultadoEquipeDashboard() {
           <p className="text-xs text-white/70">
             Acumulado de {resumo.finalizadas} {resumo.finalizadas === 1 ? "meta finalizada" : "metas finalizadas"}. Separado do lucro pessoal.
           </p>
+          {typeof resumo.participacao === "number" && <p className="mt-2 text-sm text-[#f3d078]">
+            Minha participação nas metas finalizadas: <strong>{moeda.format(resumo.participacao / 100)}</strong>
+          </p>}
         </>}
         {!resumo && consulta.isPending && <p role="status" className="text-sm text-white/70">Carregando resultado...</p>}
         {consulta.isError && <p className="text-sm text-amber-300">Não foi possível atualizar o resultado da equipe.</p>}

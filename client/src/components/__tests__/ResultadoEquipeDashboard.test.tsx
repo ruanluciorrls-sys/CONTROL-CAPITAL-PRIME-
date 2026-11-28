@@ -4,7 +4,7 @@ import ResultadoEquipeDashboard from "../ResultadoEquipeDashboard";
 import { navigateToTab } from "@/lib/navigate";
 
 vi.mock("@/lib/trpc", () => ({
-  trpc: { operadores: { resumoEquipe: { useQuery: () => ({ data: { resultado: -12550, finalizadas: 2 } }) } } },
+  trpc: { operadores: { resumoEquipe: { useQuery: () => ({ data: { resultado: -12550, participacao: 3000, finalizadas: 2 } }) } } },
 }));
 vi.mock("@/lib/navigate", () => ({ navigateToTab: vi.fn() }));
 

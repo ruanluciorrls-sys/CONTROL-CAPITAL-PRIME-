@@ -86,6 +86,13 @@ export function useAcoesEquipeOperadores() {
     utils.operadores.minhaMeta.setData({ id: meta.id }, meta);
     atualizarMinhasMetas();
   };
+  const confirmarAcompanhamento = (meta: inferRouterOutputs<AppRouter>["operadores"]["equipe"]["metas"][number]) => {
+    utils.operadores.equipe.setData(undefined, equipe => equipe && {
+      ...equipe, metas: equipe.metas.map(item => item.id === meta.id ? meta : item),
+    });
+    void utils.operadores.resumoEquipe.invalidate();
+    atualizarEquipe();
+  };
   return {
     cadastrar: trpc.operadores.cadastrar.useMutation({ onSuccess: atualizarEquipe }),
     desativar: trpc.operadores.desativar.useMutation({ onSuccess: atualizarEquipe }),
@@ -95,6 +102,26 @@ export function useAcoesEquipeOperadores() {
       onSuccess: confirmarPlanilha,
     }),
     pedirEdicao: trpc.operadores.pedirEdicao.useMutation({ onSuccess: confirmarPlanilha }),
+    alterarLixeira: trpc.operadores.alterarLixeira.useMutation({
+      onSuccess: async meta => {
+        await utils.operadores.equipe.cancel();
+        void utils.operadores.acompanhar.invalidate({ id: meta.id });
+        confirmarAcompanhamento(meta);
+      },
+      onError: atualizarEquipe,
+    }),
+    editarAcompanhamento: trpc.operadores.editarAcompanhamento.useMutation({
+      onSuccess: async meta => {
+        await utils.operadores.equipe.cancel();
+        await utils.operadores.acompanhar.cancel({ id: meta.id });
+        utils.operadores.acompanhar.setData({ id: meta.id }, meta);
+        confirmarAcompanhamento(meta);
+      },
+      onError: (_, { id }) => {
+        void utils.operadores.acompanhar.invalidate({ id });
+        atualizarEquipe();
+      },
+    }),
     liberarEdicao: trpc.operadores.liberarEdicao.useMutation({ onSuccess: meta => {
       utils.operadores.acompanhar.setData({ id: meta.id }, meta);
       atualizarEquipe();

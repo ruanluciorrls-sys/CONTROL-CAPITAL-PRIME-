@@ -7,6 +7,17 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 > 🤖 **Para IAs**: antes de mexer no código, leia o [`AGENTS.md`](AGENTS.md) — ele tem a arquitetura, os conceitos do domínio (meta, ciclo, cooperação, prazo), os **bugs conhecidos / dívida técnica** e o **roadmap priorizado** de melhorias futuras.
 
+## [1.37.0] - 2026-11-28
+
+### Adicionado
+- Em Operadores, lixeira reversível com consulta de relatórios, restauração e exclusão dos totais enquanto a meta estiver arquivada.
+- Acompanhamento permite editar nome, prazo e link de metas não finalizadas. O histórico privado registra edições, arquivamentos e restaurações.
+- O gestor pode registrar participação percentual por meta sobre o resultado positivo ou uma sobra informada manualmente. O painel separa a participação em metas finalizadas do resultado dos operadores e do faturamento pessoal.
+- Filtro Vence em breve, aviso Sem acordo e identificação do único destinatário antes do envio.
+
+### Alterado
+- Operadores desvinculados ficam recolhidos no cadastro e fora do envio. Os vínculos podem ser restaurados e o histórico é preservado.
+
 ## [1.36.0] - 2026-11-27
 
 ### Adicionado

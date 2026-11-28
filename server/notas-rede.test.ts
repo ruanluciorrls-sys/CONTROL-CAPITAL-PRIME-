@@ -326,13 +326,13 @@ describe.skipIf(!pglitePath)("feed de rede e reembolso em Postgres local", () =>
     const dados = { id, revisao: inicio.revisao, linhas, receita: 2500 };
     const salvo = await ana.operadores.salvar(dados);
     expect(salvo).toMatchObject({ resultado: 7550, depositado: 8000, depositos: 1, salario: 25000, linhas: [{ numero: 1, resultado: 50.50 }] });
-    expect(await gestor.operadores.resumoEquipe()).toEqual({ resultado: 0, finalizadas: 0 });
+    expect(await gestor.operadores.resumoEquipe()).toEqual({ resultado: 0, participacao: 0, finalizadas: 0 });
     await expect(outro.operadores.salvar({ ...dados, revisao: salvo.revisao })).rejects.toMatchObject({ code: "CONFLICT" });
     await expect(ana.operadores.salvar(dados)).rejects.toMatchObject({ code: "CONFLICT" });
     await expect(ana.operadores.salvar({ ...dados, revisao: salvo.revisao, bauConfirmado: false } as never)).rejects.toMatchObject({ code: "BAD_REQUEST" });
     const concluida = await ana.operadores.salvar({ ...dados, revisao: salvo.revisao, bauConfirmado: true });
     expect(concluida).toMatchObject({ status: "finalizada", resultado: 7550, salario: 25000 });
-    expect(await gestor.operadores.resumoEquipe()).toEqual({ resultado: 7550, finalizadas: 1 });
+    expect(await gestor.operadores.resumoEquipe()).toEqual({ resultado: 7550, participacao: 0, finalizadas: 1 });
     await expect(ana.operadores.salvar({ ...dados, revisao: concluida.revisao })).rejects.toMatchObject({ code: "CONFLICT" });
     expect(Object.keys(appRouter._def.procedures).filter(nome =>
       nome.startsWith("operadores.") && /pix|pagamento/i.test(nome)
@@ -349,7 +349,7 @@ describe.skipIf(!pglitePath)("feed de rede e reembolso em Postgres local", () =>
     expect(liberada).toMatchObject({
       status: "andamento", pedidoEdicaoEm: null, edicaoLiberadaEm: expect.any(Date), revisao: concluida.revisao + 1, linhas: concluida.linhas,
     });
-    expect(await gestor.operadores.resumoEquipe()).toEqual({ resultado: 0, finalizadas: 0 });
+    expect(await gestor.operadores.resumoEquipe()).toEqual({ resultado: 0, participacao: 0, finalizadas: 0 });
     await expect(gestor.operadores.liberarEdicao({ id })).rejects.toMatchObject({ code: "CONFLICT" });
     await expect(ana.operadores.salvar({ ...dados, revisao: concluida.revisao })).rejects.toMatchObject({ code: "CONFLICT" });
     expect(await ana.operadores.salvar({ ...dados, revisao: liberada.revisao, bauConfirmado: true })).toMatchObject({ status: "finalizada" });
@@ -359,13 +359,13 @@ describe.skipIf(!pglitePath)("feed de rede e reembolso em Postgres local", () =>
       id: outraMeta.id, revisao: outroInicio.revisao, linhas: [{ deposito: 10, saque: 0, redeposito: 0, bau: 0 }],
       receita: 0, bauConfirmado: true,
     });
-    expect(await gestor.operadores.resumoEquipe()).toEqual({ resultado: 6550, finalizadas: 2 });
+    expect(await gestor.operadores.resumoEquipe()).toEqual({ resultado: 6550, participacao: 0, finalizadas: 2 });
     expect((await ana.operadores.minhasMetas()).metas).toMatchObject([{ id, resultado: 7550 }]);
     await ana.operadores.pedirEdicao({ id });
     await gestor.operadores.desativar({ operadorId: 5 });
     await expect(ana.operadores.minhasMetas()).rejects.toMatchObject({ code: "FORBIDDEN" });
     await expect(gestor.operadores.liberarEdicao({ id })).rejects.toMatchObject({ code: "CONFLICT" });
-    expect(await gestor.operadores.resumoEquipe()).toEqual({ resultado: 6550, finalizadas: 2 });
+    expect(await gestor.operadores.resumoEquipe()).toEqual({ resultado: 6550, participacao: 0, finalizadas: 2 });
     expect(await gestor.operadores.acompanhar({ id })).toMatchObject({ status: "finalizada", salario: 25000 });
 
     await local.client!.exec("GRANT SELECT ON operadores_vinculos, operadores_metas TO feed_leitor");
@@ -374,6 +374,54 @@ describe.skipIf(!pglitePath)("feed de rede e reembolso em Postgres local", () =>
       expect((await tx.query("SELECT * FROM operadores_metas")).rows).toEqual([]);
       expect((await tx.query("SELECT * FROM operadores_vinculos")).rows).toEqual([]);
     });
+  });
+
+  it("protege o acordo, permite corrigir a meta e arquiva e restaura com a revisao e o historico", async () => {
+    const gestor = caller(3, "Gestor", "admin");
+    const outroAdmin = caller(4, "Outro", "admin");
+    const operador = caller(6);
+    const antes = await gestor.operadores.resumoEquipe();
+    const { id } = await gestor.operadores.enviar({ operadorId: 6, nome: "Para testar a lixeira",
+      plataforma: "Rede", prazo: "2026-12-01", quantidade: 5, alvo: 50000, salario: 25000 });
+    const andamento = await operador.operadores.iniciar({ id });
+    const dados = { id, linhas: [{ deposito: 80, redeposito: 0, saque: 100, bau: 0 }], receita: 0 };
+    const salvo = await operador.operadores.salvar({ ...dados, revisao: andamento.revisao });
+    const pedido = { id, revisao: salvo.revisao, naLixeira: true };
+    await expect(operador.operadores.alterarLixeira(pedido)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(outroAdmin.operadores.alterarLixeira(pedido)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    const acordo = { base: "sobra", percentual: 3000, sobra: 5000 } as const;
+    await expect(operador.operadores.editarAcompanhamento({ id, revisao: salvo.revisao, acordo })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    const editada = await gestor.operadores.editarAcompanhamento({
+      id, revisao: salvo.revisao, acordo, meta: { nome: "Teste editado", prazo: "2026-12-02", link: "https://example.test/filha" },
+    });
+    expect(editada).toMatchObject({ acordo, linhas: salvo.linhas, resultado: 2000, salario: 25000,
+      historicoGestao: [{ acao: "Acompanhamento editado", autor: "Gestor", campos: ["Nome", "Prazo", "Link", "Acordo"] }] });
+    const recebida = await operador.operadores.minhaMeta({ id });
+    expect(recebida).toMatchObject({ nome: "Teste editado", prazo: "2026-12-02", resultado: 2000 });
+    expect(recebida).not.toHaveProperty("acordo");
+    expect(recebida).not.toHaveProperty("historicoGestao");
+    expect((await operador.operadores.minhasMetas()).metas.find(meta => meta.id === id)).not.toHaveProperty("acordo");
+    await expect(gestor.operadores.alterarLixeira(pedido)).rejects.toMatchObject({ code: "CONFLICT" });
+    const arquivada = await gestor.operadores.alterarLixeira({ ...pedido, revisao: editada.revisao });
+    expect(arquivada).toMatchObject({ lixeiraEm: expect.any(Date), status: "andamento" });
+    expect((await operador.operadores.minhasMetas()).metas.some(meta => meta.id === id)).toBe(false);
+    await expect(operador.operadores.minhaMeta({ id })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(operador.operadores.salvar({ ...dados, revisao: arquivada.revisao })).rejects.toMatchObject({ code: "CONFLICT" });
+    await expect(gestor.operadores.editarAcompanhamento({ id, revisao: arquivada.revisao, acordo: null })).rejects.toMatchObject({ code: "CONFLICT" });
+    expect(await gestor.operadores.acompanhar({ id })).toMatchObject({ linhas: salvo.linhas, historicoGestao: [
+      { acao: "Movida para a lixeira" }, { acao: "Acompanhamento editado" },
+    ] });
+    const restaurada = await gestor.operadores.alterarLixeira({ ...pedido, naLixeira: false, revisao: arquivada.revisao });
+    expect(restaurada).toMatchObject({ status: "andamento", lixeiraEm: null, acordo, resultado: 2000 });
+    const finalizada = await operador.operadores.salvar({ ...dados, revisao: restaurada.revisao, bauConfirmado: true });
+    expect(await gestor.operadores.resumoEquipe()).toEqual({ resultado: antes.resultado + 2000,
+      participacao: antes.participacao + 1500, finalizadas: antes.finalizadas + 1 });
+    await expect(gestor.operadores.editarAcompanhamento({ id, revisao: finalizada.revisao, acordo, meta: { nome: "Não permitido", prazo: "2026-12-02" } }))
+      .rejects.toMatchObject({ code: "CONFLICT" });
+    const recalculada = await gestor.operadores.editarAcompanhamento({ id, revisao: finalizada.revisao, acordo: { base: "lucro", percentual: 3000 } });
+    expect((await gestor.operadores.resumoEquipe()).participacao).toBe(antes.participacao + 600);
+    await gestor.operadores.alterarLixeira({ ...pedido, revisao: recalculada.revisao });
+    expect(await gestor.operadores.resumoEquipe()).toEqual(antes);
   });
 
   it("guarda a meta de faturamento por conta, sem compartilhar nem migrar dados de operador", async () => {
