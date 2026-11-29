@@ -23,6 +23,8 @@ import { TRPCError } from "@trpc/server";
 import { alterarLixeiraOperadorInput, editarAcompanhamentoOperadorInput, identificadorMeta, metaOperadorInput, salvarOperacaoInput } from "@shared/operadores";
 import { metaFaturamentoInput } from "@shared/meta-faturamento";
 import { obterMetaFaturamento, salvarMetaFaturamento, registrarAvisoMetaFaturamento } from "./db";
+import { obterBlocoNotas, salvarBlocoNotas } from "./db";
+import { contaBlocoNotasInput, salvarBlocoNotasInput } from "@shared/bloco-notas";
 import {
   acompanharMetaOperador, alterarLixeiraMetaOperador, cadastrarOperador, consultarMetaOperador, desativarOperador, editarAcompanhamentoOperador,
   enviarMetaOperador, iniciarMetaOperador, listarEquipeOperadores, listarMinhasMetasOperador,
@@ -132,6 +134,19 @@ export const appRouter = router({
         await updateUserPassword(ctx.user.id, input.newPassword);
         return { success: true };
       }),
+  }),
+
+  blocoNotas: router({
+    obter: protectedProcedure.input(contaBlocoNotasInput).query(({ ctx, input }) => {
+      if (input.contaId !== ctx.user.id) throw new TRPCError({ code: "FORBIDDEN", message: "A conta da sessão mudou." });
+      ctx.res.setHeader("Cache-Control", "private, no-store");
+      return obterBlocoNotas(ctx.user.id);
+    }),
+    salvar: protectedProcedure.input(salvarBlocoNotasInput).mutation(({ ctx, input }) => {
+      if (input.contaId !== ctx.user.id) throw new TRPCError({ code: "FORBIDDEN", message: "A conta da sessão mudou." });
+      ctx.res.setHeader("Cache-Control", "private, no-store");
+      return salvarBlocoNotas(ctx.user.id, input);
+    }),
   }),
 
   faturamentoMeta: router({

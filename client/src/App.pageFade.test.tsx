@@ -23,6 +23,7 @@ const fixtures = vi.hoisted(() => {
 vi.mock("@/contexts/AppContext", () => ({
   AppProvider: ({ children }: React.PropsWithChildren) => children,
   useApp: () => ({ state: {} }),
+  useAcoesBlocoNotas: () => ({ consulta: {}, salvar: {}, confirmar: vi.fn() }),
 }));
 vi.mock("@/contexts/SupabaseContext", () => ({
   SupabaseProvider: ({ children }: React.PropsWithChildren) => children,
@@ -33,7 +34,7 @@ vi.mock("@/contexts/ThemeContext", () => ({
 }));
 vi.mock("@/_core/hooks/useAuth", () => ({
   useAuth: () => ({
-    user: { name: "Teste", role: fixtures.role, isPrimaryAdmin: fixtures.isPrimaryAdmin, podeUsarAreaOperador: fixtures.podeUsarAreaOperador },
+    user: { id: 1, name: "Teste", role: fixtures.role, isPrimaryAdmin: fixtures.isPrimaryAdmin, podeUsarAreaOperador: fixtures.podeUsarAreaOperador },
     loading: false,
     isAuthenticated: true,
     logout: vi.fn(),

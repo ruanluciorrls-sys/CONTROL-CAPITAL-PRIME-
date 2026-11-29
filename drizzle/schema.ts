@@ -36,6 +36,13 @@ export const users = pgTable("users", {
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
 
+export const blocosNotas = pgTable("blocos_notas", {
+  userId: integer("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  texto: text("texto").notNull(),
+  revisao: integer("revisao").notNull(),
+  salvoEm: timestamp("salvo_em").notNull(),
+});
+
 export const metasFaturamento = pgTable("metas_faturamento", {
   userId: integer("user_id").primaryKey().references(() => users.id),
   meta: jsonb("meta").$type<MetaFaturamento>().notNull(),

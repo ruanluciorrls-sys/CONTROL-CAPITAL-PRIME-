@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useRef } from "react";
+import { createContext, useCallback, useContext, useState, useEffect, useRef } from "react";
 import { AppState, CasaData, RelatorioData } from "@/lib/types";
 import { trpc } from "@/lib/trpc";
 import { celebrar } from "@/lib/celebrar";
@@ -43,6 +43,18 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 
 const STORAGE_KEY = "cpa-app-state";
 const RELATORIOS_FINALIZADOS_EM_KEY = "relatorios-finalizados-em-v1";
+
+export function useAcoesBlocoNotas(contaId: number, aberto: boolean) {
+  const utils = trpc.useUtils();
+  const consulta = trpc.blocoNotas.obter.useQuery({ contaId }, { enabled: aberto, staleTime: 15_000 });
+  const salvar = trpc.blocoNotas.salvar.useMutation({ networkMode: "always" });
+  const confirmar = useCallback(async (nota: inferRouterOutputs<AppRouter>["blocoNotas"]["obter"]) => {
+    await utils.blocoNotas.obter.cancel({ contaId });
+    utils.blocoNotas.obter.setData({ contaId }, anterior =>
+      anterior && anterior.revisao > nota.revisao ? anterior : nota);
+  }, [contaId, utils]);
+  return { consulta, salvar, confirmar };
+}
 
 export function useMetaFaturamento() {
   const utils = trpc.useUtils();

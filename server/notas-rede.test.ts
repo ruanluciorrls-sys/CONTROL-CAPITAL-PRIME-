@@ -2,6 +2,7 @@
 import { createRequire } from "node:module";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { TrpcContext } from "./_core/context";
+import { LIMITE_BLOCO_NOTAS } from "@shared/bloco-notas";
 
 // The integration cases use a disposable in-memory Postgres, never DATABASE_URL.
 type ExecutorSql = {
@@ -53,11 +54,11 @@ function driverLocal(executor: ExecutorSql) {
 import { concluirReembolsoRelatorio, updateRelatorio } from "./db";
 import { appRouter } from "./routers";
 
-function caller(id: number | null, name = "Ana", role: "user" | "admin" = "user") {
+function caller(id: number | null, name = "Ana", role: "user" | "admin" = "user", setHeader = vi.fn()) {
   const now = new Date();
   return appRouter.createCaller({
     req: {} as TrpcContext["req"],
-    res: {} as TrpcContext["res"],
+    res: { setHeader } as unknown as TrpcContext["res"],
     user: id === null ? null : {
       id, name, email: "privado@example.test", openId: null, loginMethod: null,
       passwordHash: null, role, subscriptionStatus: "active",
@@ -85,6 +86,19 @@ describe("notasRede sem banco", () => {
 });
 
 const pglitePath = process.env.FEED_REDE_PGLITE;
+describe("bloco de notas sem banco", () => {
+  it("exige sessao, confere a conta e rejeita texto invalido", async () => {
+    const entrada = { contaId: 1, texto: "Nota", revisao: 0 };
+    await expect(caller(null).blocoNotas.obter({ contaId: 1 })).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    await expect(caller(null).blocoNotas.salvar(entrada)).rejects.toMatchObject({ code: "UNAUTHORIZED" });
+    await expect(caller(2).blocoNotas.obter({ contaId: 1 })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(caller(2).blocoNotas.salvar(entrada)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(caller(1).blocoNotas.salvar({ ...entrada, texto: "x".repeat(LIMITE_BLOCO_NOTAS + 1) }))
+      .rejects.toMatchObject({ code: "BAD_REQUEST" });
+    await expect(caller(1).blocoNotas.salvar({ ...entrada, texto: "linha\0" })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  });
+});
+
 describe.skipIf(!pglitePath)("feed de rede e reembolso em Postgres local", () => {
   beforeAll(async () => {
     const { PGlite } = createRequire(import.meta.url)(pglitePath!) as { PGlite: new () => PostgresLocal };
@@ -131,6 +145,31 @@ describe.skipIf(!pglitePath)("feed de rede e reembolso em Postgres local", () =>
   afterAll(async () => {
     await local.client?.close();
     vi.unstubAllEnvs();
+  });
+
+  it("salva o bloco separado por conta sem sobrescrever outra revisao e protege a tabela com RLS", async () => {
+    const setHeader = vi.fn();
+    const ana = caller(1, "Ana", "user", setHeader).blocoNotas;
+    const bruno = caller(2).blocoNotas;
+    const primeira = { contaId: 1, texto: "  Lembrete\n\nSegunda linha\n", revisao: 0 };
+    expect(await ana.obter({ contaId: 1 })).toEqual({ texto: "", revisao: 0, salvoEm: null });
+    expect(setHeader).toHaveBeenCalledWith("Cache-Control", "private, no-store");
+    const salva = await ana.salvar(primeira);
+    expect(salva).toMatchObject({ texto: primeira.texto, revisao: 1, salvoEm: expect.any(Date) });
+    expect(await ana.salvar(primeira)).toEqual(salva);
+    await expect(ana.salvar({ ...primeira, texto: "Rascunho atrasado" })).rejects.toMatchObject({ code: "CONFLICT" });
+    expect(await ana.obter({ contaId: 1 })).toEqual(salva);
+    expect(await bruno.obter({ contaId: 2 })).toEqual({ texto: "", revisao: 0, salvoEm: null });
+    await bruno.salvar({ contaId: 2, texto: "Texto privado de Bruno", revisao: 0 });
+    await ana.salvar({ contaId: 1, texto: "", revisao: salva.revisao });
+    expect(await ana.obter({ contaId: 1 })).toMatchObject({ texto: "", revisao: 2 });
+    expect(await bruno.obter({ contaId: 2 })).toMatchObject({ texto: "Texto privado de Bruno", revisao: 1 });
+
+    await local.client!.exec("CREATE ROLE leitor_bloco; GRANT SELECT ON blocos_notas TO leitor_bloco");
+    await local.client!.transaction(async tx => {
+      await tx.query("SET LOCAL ROLE leitor_bloco");
+      expect((await tx.query("SELECT * FROM blocos_notas")).rows).toEqual([]);
+    });
   });
 
   it("mantem o aviso legado com data e acumula contribuicoes de duas contas", async () => {

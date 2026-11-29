@@ -4,6 +4,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import MobileNav from "@/components/MobileNav";
 import PageFade from "@/components/PageFade";
 import { AppProvider, useApp } from "@/contexts/AppContext";
+import { BlocoNotasProvider } from "@/contexts/BlocoNotasContext";
 import { SupabaseProvider } from "@/contexts/SupabaseContext";
 import Login from "@/pages/Login";
 // Páginas carregadas sob demanda (code-splitting) — deixa a 1ª carga mais leve
@@ -154,7 +155,7 @@ function AppContent() {
     );
   }
 
-  if (!isAuthenticated) return null;
+  if (!isAuthenticated || !user) return null;
 
   return (
     <div
@@ -376,15 +377,17 @@ function AppContent() {
           ref={pageContainer}
           className="relative z-10 flex-1 overflow-y-auto p-4 md:p-8 max-w-7xl mx-auto w-full"
         >
-          <Suspense fallback={
-            <div className="flex items-center justify-center py-24">
-              <div style={{ width: 36, height: 36, border: "3px solid rgba(212,160,23,0.2)", borderTopColor: "#d4a017", borderRadius: "50%", animation: "spin 0.8s linear infinite" }} />
-            </div>
-          }>
-            <PageFade target={pageContainer} tab={activeTab} refreshKey={refreshKey}>
-              {renderContent(activeTab)}
-            </PageFade>
-          </Suspense>
+          <BlocoNotasProvider key={user.id} contaId={user.id}>
+            <Suspense fallback={
+              <div className="flex items-center justify-center py-24">
+                <div style={{ width: 36, height: 36, border: "3px solid rgba(212,160,23,0.2)", borderTopColor: "#d4a017", borderRadius: "50%", animation: "spin 0.8s linear infinite" }} />
+              </div>
+            }>
+              <PageFade target={pageContainer} tab={activeTab} refreshKey={refreshKey}>
+                {renderContent(activeTab)}
+              </PageFade>
+            </Suspense>
+          </BlocoNotasProvider>
         </main>
       </div>
 

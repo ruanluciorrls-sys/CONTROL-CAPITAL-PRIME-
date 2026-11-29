@@ -7,6 +7,11 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 > 🤖 **Para IAs**: antes de mexer no código, leia o [`AGENTS.md`](AGENTS.md) — ele tem a arquitetura, os conceitos do domínio (meta, ciclo, cooperação, prazo), os **bugs conhecidos / dívida técnica** e o **roadmap priorizado** de melhorias futuras.
 
+## [1.38.0] - 2026-11-28
+
+### Adicionado
+- Bloco de notas privado em Minhas Operações, com salvamento automático na conta, indicação do último salvamento e aviso caso a nota mude em outro aparelho ou aba.
+
 ## [1.37.0] - 2026-11-28
 
 ### Adicionado

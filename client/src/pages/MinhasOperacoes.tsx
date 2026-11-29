@@ -3,7 +3,8 @@ import Relatorios from "./Relatorios";
 import RelatoriosFinalizados from "./RelatoriosFinalizados";
 import CasasFinalizadas from "./CasasFinalizadas";
 import GerenciarCasas from "./GerenciarCasas";
-import { FileText, CheckCircle, Home, List } from "lucide-react";
+import BlocoNotas from "./BlocoNotas";
+import { FileText, CheckCircle, Home, List, NotebookPen } from "lucide-react";
 import { usePageTransition } from "@/hooks/usePageTransition";
 import "./MinhasOperacoes.css";
 
@@ -16,6 +17,7 @@ export default function MinhasOperacoes() {
     { id: "gerenciar-casas", label: "Criação Meta", icon: <Home size={16} /> },
     { id: "casas-finalizadas", label: "Casas Finalizadas", icon: <CheckCircle size={16} /> },
     { id: "relatorios-finalizados", label: "Relatórios Finalizados", icon: <List size={16} /> },
+    { id: "bloco-notas", label: "Bloco de notas", icon: <NotebookPen size={16} /> },
   ];
 
   return (
@@ -26,6 +28,7 @@ export default function MinhasOperacoes() {
           <button
             key={tab.id}
             data-ativa={activeSubTab === tab.id}
+            aria-pressed={activeSubTab === tab.id}
             onClick={() => setActiveSubTab(tab.id)}
             className={`flex items-center gap-2 px-4 py-2.5 rounded-lg font-semibold text-xs uppercase tracking-wider transition-all whitespace-nowrap shrink-0 ${
               activeSubTab === tab.id
@@ -47,6 +50,7 @@ export default function MinhasOperacoes() {
         {renderedSubTab === "gerenciar-casas" && <GerenciarCasas />}
         {renderedSubTab === "casas-finalizadas" && <CasasFinalizadas />}
         {renderedSubTab === "relatorios-finalizados" && <RelatoriosFinalizados />}
+        {renderedSubTab === "bloco-notas" && <BlocoNotas />}
       </div>
     </div>
   );

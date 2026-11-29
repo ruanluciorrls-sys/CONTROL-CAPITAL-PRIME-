@@ -9,7 +9,8 @@ import { ordemRelatorios, plataformasPessoais } from "../drizzle/schema";
 import { redeAvisos, redeJogos } from "../drizzle/schema";
 import { TRPCError } from "@trpc/server";
 import { operadoresVinculos as ov, operadoresMetas as om } from "../drizzle/schema";
-import { metasFaturamento } from "../drizzle/schema";
+import { blocosNotas, metasFaturamento } from "../drizzle/schema";
+import type { salvarBlocoNotasInput } from "@shared/bloco-notas";
 import type { MetaFaturamento } from "@shared/meta-faturamento";
 import type { casaDaReceitaInput } from "@shared/receitas-manuais";
 import { alterarLixeiraOperadorInput, calcularLinhasOperador, centavos, editarAcompanhamentoOperadorInput, metaOperadorInput, salvarOperacaoInput } from "@shared/operadores";
@@ -425,6 +426,43 @@ export async function liberarEdicaoOperador(gestorId: number, id: string) {
   )).returning(detalheGestorOperador);
   if (!meta) throw new TRPCError({ code: "CONFLICT", message: "Não há pedido pendente de um operador ativo para este relatório." });
   return meta;
+}
+
+let blocosNotasReady: Promise<void> | undefined;
+async function ensureBlocosNotasSchema() {
+  const db = await getDb();
+  if (!db) throw new TRPCError({ code: "SERVICE_UNAVAILABLE", message: "Banco indisponível." });
+  blocosNotasReady ??= db.transaction(async tx => {
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('capital-prime:blocos-notas'))`);
+    await tx.execute(sql`CREATE TABLE IF NOT EXISTS blocos_notas (
+      user_id integer PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      texto text NOT NULL, revisao integer NOT NULL, salvo_em timestamp NOT NULL
+    )`);
+    await tx.execute(sql`ALTER TABLE blocos_notas ENABLE ROW LEVEL SECURITY`);
+  }).catch(error => { blocosNotasReady = undefined; throw error; });
+  await blocosNotasReady;
+  return db;
+}
+
+const dadosBlocoNotas = { texto: blocosNotas.texto, revisao: blocosNotas.revisao, salvoEm: blocosNotas.salvoEm };
+
+export async function obterBlocoNotas(userId: number) {
+  const db = await ensureBlocosNotasSchema();
+  const [nota] = await db.select(dadosBlocoNotas).from(blocosNotas).where(eq(blocosNotas.userId, userId));
+  return nota ?? { texto: "", revisao: 0, salvoEm: null };
+}
+
+export async function salvarBlocoNotas(userId: number, { texto, revisao }: Pick<z.infer<typeof salvarBlocoNotasInput>, "texto" | "revisao">) {
+  const db = await ensureBlocosNotasSchema();
+  const dados = { texto, revisao: revisao + 1, salvoEm: new Date() };
+  const [salva] = revisao === 0
+    ? await db.insert(blocosNotas).values({ userId, ...dados }).onConflictDoNothing().returning(dadosBlocoNotas)
+    : await db.update(blocosNotas).set(dados).where(and(eq(blocosNotas.userId, userId), eq(blocosNotas.revisao, revisao)))
+      .returning(dadosBlocoNotas);
+  if (salva) return salva;
+  const atual = await obterBlocoNotas(userId);
+  if (atual.revisao > 0 && atual.texto === texto) return atual;
+  throw new TRPCError({ code: "CONFLICT", message: "O bloco de notas mudou em outra aba ou aparelho." });
 }
 
 let metasFaturamentoReady: Promise<void> | undefined;
