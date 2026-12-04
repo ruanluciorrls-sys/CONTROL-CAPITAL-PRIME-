@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { TrpcContext } from "./_core/context";
 import { LIMITE_BLOCO_NOTAS } from "@shared/bloco-notas";
+import { diaEmBrasilia } from "@shared/meta-faturamento";
 
 // The integration cases use a disposable in-memory Postgres, never DATABASE_URL.
 type ExecutorSql = {
@@ -481,10 +482,27 @@ describe.skipIf(!pglitePath)("feed de rede e reembolso em Postgres local", () =>
     });
   });
 
+  it("oculta o painel só para o gestor principal e preserva as metas e o acesso da equipe", async () => {
+    const gestor = caller(3, "Gestor", "admin");
+    const outroAdmin = caller(4, "Outro", "admin");
+    const operador = caller(6);
+    const antes = await gestor.operadores.equipe();
+    expect((await gestor.auth.me())?.operadoresVisiveis).toBe(true);
+    await expect(outroAdmin.admin.operadoresVisiveis({ visivel: false })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(operador.admin.operadoresVisiveis({ visivel: false })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(await gestor.admin.operadoresVisiveis({ visivel: false })).toEqual({ visivel: false });
+    expect((await gestor.auth.me())?.operadoresVisiveis).toBe(false);
+    expect((await operador.auth.me())?.podeUsarAreaOperador).toBe(true);
+    expect((await operador.operadores.minhasMetas()).metas.length).toBeGreaterThan(0);
+    expect(await gestor.operadores.equipe()).toEqual(antes);
+    await gestor.admin.operadoresVisiveis({ visivel: true });
+    expect((await gestor.auth.me())?.operadoresVisiveis).toBe(true);
+  });
+
   it("registra a primeira comemoração por conta e valida a configuração atual", async () => {
     const ana = caller(1);
     const bruno = caller(2);
-    const meta = { tipo: "hoje" as const, data: "2026-11-27", valorCentavos: 10000 };
+    const meta = { tipo: "hoje" as const, data: diaEmBrasilia(), valorCentavos: 10000 };
     await ana.faturamentoMeta.salvar(meta);
     await bruno.faturamentoMeta.salvar(meta);
     expect(await ana.faturamentoMeta.registrarAviso({ ...meta, valorCentavos: 500 })).toEqual({ exibir: false });
@@ -496,6 +514,24 @@ describe.skipIf(!pglitePath)("feed de rede e reembolso em Postgres local", () =>
     await ana.faturamentoMeta.salvar(nova);
     expect(await ana.faturamentoMeta.registrarAviso(meta)).toEqual({ exibir: false });
     expect(await ana.faturamentoMeta.registrarAviso(nova)).toEqual({ exibir: true });
+  });
+
+  it("permite uma comemoração diária por Brasília após a virada sem reconfigurar a meta", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const ana = caller(1).faturamentoMeta;
+      vi.setSystemTime(new Date("2026-12-04T02:59:59Z"));
+      const meta = { tipo: "hoje" as const, data: "2026-12-03", valorCentavos: 30000 };
+      expect(await ana.salvar({ ...meta, data: "2026-11-29" })).toEqual(meta);
+      expect(await ana.registrarAviso(meta)).toEqual({ exibir: true });
+      expect(await ana.registrarAviso(meta)).toEqual({ exibir: false });
+      vi.setSystemTime(new Date("2026-12-04T03:00:00Z"));
+      expect(await ana.registrarAviso(meta)).toEqual({ exibir: false });
+      const hoje = { ...meta, data: "2026-12-04" };
+      expect(await ana.registrarAviso(hoje)).toEqual({ exibir: true });
+      await ana.salvar(hoje);
+      expect(await ana.registrarAviso(hoje)).toEqual({ exibir: false });
+    } finally { vi.useRealTimers(); }
   });
 
   it("mantém receitas antigas e guarda casa e jogos apenas para o dono do lançamento", async () => {
@@ -545,15 +581,15 @@ describe.skipIf(!pglitePath)("feed de rede e reembolso em Postgres local", () =>
 
   it("soma prejuízos do diário uma vez, preserva o legado e mantém o histórico privado", async () => {
     const ana = caller(1).receitas, bruno = caller(2).receitas;
-    const data = "2026-12-03";
+    const data = diaEmBrasilia();
     const comum = await ana.create({ data, valor: "20.00" });
     expect(comum.origem).toBe("manual");
     await expect(ana.create({ data, valor: "-40.10" })).rejects.toMatchObject({ code: "BAD_REQUEST" });
     await expect(ana.update({ id: comum.id, valor: "-20.00" })).rejects.toMatchObject({ code: "NOT_FOUND" });
     await ana.create({ data, valor: "100.25", origem: "blogueiros", tipoReceita: "montante" });
-    const perda = await ana.create({ data, valor: "-40.10", origem: "blogueiros", tipoReceita: "dep",
+    const perda = await ana.create({ data: "2026-01-01", valor: "-40.10", origem: "blogueiros", tipoReceita: "dep",
       blogueiro: "Campanha Luz", quantidadeDeps: 30, jogos: "Coelho", descricao: "O que aconteceu", proximaNota: "Próxima observação" });
-    expect(perda).toMatchObject({ valor: "-40.10", quantidadeDeps: 30, origem: "blogueiros", proximaNota: "Próxima observação" });
+    expect(perda).toMatchObject({ data, valor: "-40.10", quantidadeDeps: 30, origem: "blogueiros", proximaNota: "Próxima observação" });
     expect((await ana.list()).filter(item => item.data === data)).toHaveLength(3);
     expect(await getReceitasPeriodo(1, data, data)).toBe(80.15);
     expect(await getReceitasPeriodo(2, data, data)).toBe(0);

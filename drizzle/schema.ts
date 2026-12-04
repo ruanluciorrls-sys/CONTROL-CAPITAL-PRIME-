@@ -47,6 +47,12 @@ export const metasFaturamento = pgTable("metas_faturamento", {
   userId: integer("user_id").primaryKey().references(() => users.id),
   meta: jsonb("meta").$type<MetaFaturamento>().notNull(),
   avisoExibido: boolean("aviso_exibido").notNull().default(false),
+  avisoDiarioEm: date("aviso_diario_em"),
+});
+
+export const preferenciasOperadores = pgTable("preferencias_operadores", {
+  gestorId: integer("gestor_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  visivel: boolean("visivel").notNull().default(true),
 });
 
 export const operadoresVinculos = pgTable("operadores_vinculos", {
@@ -247,6 +253,7 @@ export const receitas = pgTable("receitas", {
   origem: text("origem").$type<OrigemReceita>().notNull().default("manual"),
   blogueiro: text("blogueiro"),
   quantidadeDeps: integer("quantidade_deps"),
+  montanteAlvo: decimal("montante_alvo", { precision: 10, scale: 2 }),
   proximaNota: text("proxima_nota"),
   casaId: varchar("casa_id", { length: 64 }),
   plataformaId: text("plataforma_id"),

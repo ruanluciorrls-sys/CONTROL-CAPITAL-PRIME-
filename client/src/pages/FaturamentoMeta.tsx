@@ -52,7 +52,8 @@ export default function FaturamentoMeta({ acoes, progresso, hoje, periodo }: {
     if (!rascunho) return;
     const entrada = metaFaturamentoInput.safeParse({
       tipo: rascunho.tipo, valorCentavos: Math.round(Number(rascunho.valor) * 100),
-      data: rascunho.tipo === "acumulada" ? null : rascunho.tipo === "mes" ? rascunho.data.slice(0, 7) + "-01" : rascunho.data,
+      data: rascunho.tipo === "acumulada" ? null : rascunho.tipo === "hoje" ? hoje
+        : rascunho.tipo === "mes" ? rascunho.data.slice(0, 7) + "-01" : rascunho.data,
     });
     if (!entrada.success) { toast.error("Informe o valor e a data da meta."); return; }
     try {
@@ -71,7 +72,7 @@ export default function FaturamentoMeta({ acoes, progresso, hoje, periodo }: {
       </div>
       {!rascunho && !acoes.consulta.isPending && !acoes.consulta.isError && <button type="button"
         className="min-h-11 rounded-xl bg-[#d4a017] px-4 text-sm font-bold text-[#050b18]"
-        onClick={() => setRascunho({ tipo: meta?.tipo ?? periodo, valor: meta ? String(meta.valorCentavos / 100) : "", data: meta?.data ?? hoje })}>
+        onClick={() => setRascunho({ tipo: meta?.tipo ?? periodo, valor: meta ? String(meta.valorCentavos / 100) : "", data: meta?.tipo === "hoje" ? hoje : meta?.data ?? hoje })}>
         {meta ? "Editar meta" : "Configurar meta"}
       </button>}
     </div>
@@ -85,8 +86,8 @@ export default function FaturamentoMeta({ acoes, progresso, hoje, periodo }: {
         </select></label>
         <label className="grid gap-1 text-sm">Montante a atingir (R$)<input className={campo} type="number" step="0.01" min="0.01" max="100000000" required
           value={rascunho.valor} onChange={e => setRascunho({ ...rascunho, valor: e.target.value })} /></label>
-        {rascunho.tipo !== "acumulada" && <label className="grid gap-1 text-sm">
-          {rascunho.tipo === "7dias" ? "Início dos 7 dias" : rascunho.tipo === "mes" ? "Mês da meta" : "Dia da meta"}
+        {(rascunho.tipo === "7dias" || rascunho.tipo === "mes") && <label className="grid gap-1 text-sm">
+          {rascunho.tipo === "7dias" ? "Início dos 7 dias" : "Mês da meta"}
           {rascunho.tipo === "mes" ? <input className={campo} type="month" required min="2000-01" max="2099-12" value={rascunho.data.slice(0, 7)}
             onChange={e => setRascunho({ ...rascunho, data: e.target.value ? e.target.value + "-01" : "" })} />
             : <input className={campo} type="date" required min="2000-01-01" max="2099-12-31" value={rascunho.data}
@@ -94,6 +95,7 @@ export default function FaturamentoMeta({ acoes, progresso, hoje, periodo }: {
         </label>}
       </fieldset>
       {datas?.success && <p className="text-sm text-white/70">Validade: {descreverVigencia(intervaloDaMeta(datas.data))}.</p>}
+      {rascunho.tipo === "hoje" && <p className="text-sm text-white/70">Repete o mesmo valor todo dia. O progresso reinicia à meia-noite, no horário de Brasília.</p>}
       <div className="flex flex-wrap gap-2">
         <button disabled={acoes.salvar.isPending} className="min-h-11 rounded-xl bg-[#d4a017] px-4 text-sm font-bold text-[#050b18] disabled:opacity-50">Salvar meta</button>
         <button type="button" disabled={acoes.salvar.isPending} onClick={() => setRascunho(null)} className="min-h-11 rounded-xl border border-white/20 px-4 text-sm">Cancelar</button>
@@ -101,7 +103,9 @@ export default function FaturamentoMeta({ acoes, progresso, hoje, periodo }: {
     </form>}
     {progresso && <>
       <ProgressoFaturamento progresso={progresso} />
-      <p className="text-xs text-white/60">O filtro de Visão Geral não altera as datas desta meta.</p>
+      <p className="text-xs text-white/60">{meta?.tipo === "hoje"
+        ? "Reinicia à meia-noite (horário de Brasília), mantendo o valor configurado."
+        : "O filtro de Visão Geral não altera as datas desta meta."}</p>
     </>}
   </section>;
 }

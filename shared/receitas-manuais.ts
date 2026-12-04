@@ -21,11 +21,12 @@ export const receitaManualInput = z.object({
   origem: z.enum(["manual", "blogueiros"]).optional(),
   blogueiro: z.string().trim().min(1).max(120).nullable().optional(),
   quantidadeDeps: z.number().int().min(0).max(100_000).nullable().optional(),
+  montanteAlvo: z.string().regex(valorAbsolutoReceita).nullable().optional(),
   proximaNota: z.string().trim().max(1500).nullable().optional(),
 });
 
-export function exigeOrigemBlogueiros(dados: Pick<z.infer<typeof receitaManualInput>, "blogueiro" | "quantidadeDeps" | "proximaNota"> & { valor?: string }) {
-  return Number(dados.valor) < 0 || dados.blogueiro != null || dados.quantidadeDeps != null || dados.proximaNota != null;
+export function exigeOrigemBlogueiros(dados: Partial<z.infer<typeof receitaManualInput>>) {
+  return Number(dados.valor) < 0 || dados.blogueiro != null || dados.quantidadeDeps != null || dados.montanteAlvo != null || dados.proximaNota != null;
 }
 
 export const criarReceitaManualInput = receitaManualInput.refine(

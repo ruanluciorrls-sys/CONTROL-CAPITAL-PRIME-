@@ -7,6 +7,7 @@ import { diaEmBrasilia, somarDias, type MetaFaturamento } from "@shared/meta-fat
 const graficos = vi.hoisted(() => ({ importar: vi.fn() }));
 const dados = vi.hoisted(() => ({
   meta: null as MetaFaturamento | null, extrato: false, salvar: vi.fn(), avisar: vi.fn(),
+  finalizadoEm: null as string | null,
   criarReceita: vi.fn(), editarReceita: vi.fn(), excluirReceita: vi.fn(),
   receitas: [] as { id: string; data: string; valor: string; descricao: string; jogos: string; casaNome: string; casaId: string | null;
     tipoReceita?: "montante" | "dep"; origem?: "manual" | "blogueiros"; blogueiro?: string; quantidadeDeps?: number; proximaNota?: string }[],
@@ -41,7 +42,7 @@ vi.mock("@/contexts/AppContext", () => ({
       casas: [{ id: "casa", nome: "Exemplo", status: "finalizada" }],
       relatorios: [{
         id: "rel", casaId: "casa", agente: "Ana", status: "finalizado", cooperacao: 0,
-        finalizadoEm: new Date().toISOString(),
+        finalizadoEm: dados.finalizadoEm ?? new Date().toISOString(),
         rows: [{ numero: 1, deposito: 100, redeposito: 0, saque: 135, bau: 0, resultado: 35 }],
       }, ...(dados.extrato ? [
         { id: "passado", status: "finalizado", casaId: "casa", agente: "Ana", finalizadoEm: somarDias(diaEmBrasilia(), -10),
@@ -74,6 +75,7 @@ vi.mock("@/lib/trpc", () => ({
 beforeEach(() => {
   dados.meta = null;
   dados.extrato = false;
+  dados.finalizadoEm = null;
   dados.receitas = [];
   vi.resetAllMocks();
   dados.salvar.mockResolvedValue(null);
@@ -172,25 +174,30 @@ it("registra o prejuízo com DEPs e notas, desconta uma vez e reutiliza o lança
     return salva;
   });
   const diario = render(<BlogueirosBonus />);
-  expect(screen.queryByText("Receita regular")).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Consultar lançamento: Receita regular" })).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Registrar prejuízo" }));
   const form = within(screen.getByRole("dialog", { name: "Registrar prejuízo" }));
   fireEvent.change(form.getByLabelText("Valor (R$)"), { target: { value: "40,10" } });
-  fireEvent.change(form.getByLabelText("Casa"), { target: { value: "plataforma:game" } });
+  fireEvent.change(form.getByLabelText("Nome da casa (opcional)"), { target: { value: "GAME" } });
+  expect(form.queryByRole("option", { name: "GAME" })).not.toBeInTheDocument();
+  expect(form.getByText(/^Hoje · /)).toBeInTheDocument();
+  expect(form.queryByLabelText("Quantidade de DEPs (opcional)")).not.toBeInTheDocument();
   fireEvent.change(form.getByLabelText("Tipo de lançamento"), { target: { value: "dep" } });
   fireEvent.change(form.getByLabelText("Blogueiro ou campanha (opcional)"), { target: { value: "Campanha Luz" } });
   fireEvent.change(form.getByLabelText("Quantidade de DEPs (opcional)"), { target: { value: "30" } });
   fireEvent.change(form.getByLabelText("Jogos"), { target: { value: "Coelho" } });
   fireEvent.change(form.getByLabelText("Descrição"), { target: { value: "Resultado do último dia" } });
-  fireEvent.change(form.getByLabelText("Próxima observação (opcional)"), { target: { value: "Comparar os dias do lançamento" } });
+  expect(form.queryByLabelText(/Próxima observação/)).not.toBeInTheDocument();
   fireEvent.click(form.getByRole("button", { name: "Registrar prejuízo" }));
   await waitFor(() => expect(dados.criarReceita).toHaveBeenCalledWith({
-    valor: "-40.10", data: diaEmBrasilia(), casa: { tipo: "plataforma", id: "game" }, tipoReceita: "dep", origem: "blogueiros",
-    blogueiro: "Campanha Luz", quantidadeDeps: 30, descricao: "Resultado do último dia", jogos: "Coelho", proximaNota: "Comparar os dias do lançamento",
+    valor: "-40.10", data: diaEmBrasilia(), casa: { tipo: "manual", nome: "GAME" }, tipoReceita: "dep", origem: "blogueiros",
+    blogueiro: "Campanha Luz", quantidadeDeps: 30, montanteAlvo: null, descricao: "Resultado do último dia", jogos: "Coelho",
   }));
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   const totais = within(screen.getByRole("region", { name: "Totais do período" }));
-  expect(totais.getByText(/\+R\$\s*60,15/)).toBeInTheDocument();
+  expect(totais.getByText(/\+R\$\s*80,15/)).toBeInTheDocument();
+  fireEvent.change(screen.getByRole("combobox", { name: "Origem dos lançamentos" }), { target: { value: "blogueiros" } });
+  expect(screen.queryByRole("button", { name: "Consultar lançamento: Receita regular" })).not.toBeInTheDocument();
   fireEvent.change(screen.getByRole("combobox", { name: "Filtrar por movimento" }), { target: { value: "prejuizo" } });
   expect(screen.queryByText("Outra plataforma")).not.toBeInTheDocument();
   fireEvent.change(screen.getByRole("searchbox", { name: "Buscar lançamentos" }), { target: { value: "campanha luz" } });
@@ -205,11 +212,41 @@ it("registra o prejuízo com DEPs e notas, desconta uma vez e reutiliza o lança
   expect(historico.getAllByRole("button", { name: "Consultar prejuízo: GAME" })).toHaveLength(1);
   fireEvent.click(historico.getByRole("button", { name: "Consultar prejuízo: GAME" }));
   const detalhes = within(screen.getByRole("dialog", { name: "Detalhes do lançamento" }));
-  expect(detalhes.getByText("Comparar os dias do lançamento")).toBeInTheDocument();
+  expect(detalhes.getByText("Resultado do último dia")).toBeInTheDocument();
   fireEvent.click(detalhes.getByRole("button", { name: "Editar lançamento" }));
   const editar = within(screen.getByRole("dialog", { name: "Editar lançamento" }));
   expect(editar.getByLabelText("Valor (R$)")).toHaveValue("40.10");
   expect(editar.getByLabelText("Movimento")).toHaveValue("prejuizo");
+});
+
+it("registra montante de referência opcional sem somá-lo ao valor da receita", async () => {
+  render(<BlogueirosBonus />);
+  fireEvent.click(screen.getByRole("button", { name: "Adicionar receita" }));
+  const form = within(screen.getByRole("dialog", { name: "Adicionar receita" }));
+  expect(form.queryByLabelText(/Montante de referência/)).not.toBeInTheDocument();
+  fireEvent.change(form.getByLabelText("Tipo de lançamento"), { target: { value: "montante" } });
+  fireEvent.change(form.getByLabelText("Montante de referência (R$, opcional)"), { target: { value: "2000,50" } });
+  fireEvent.change(form.getByLabelText("Valor (R$)"), { target: { value: "75" } });
+  fireEvent.click(form.getByRole("button", { name: "Adicionar receita" }));
+  await waitFor(() => expect(dados.criarReceita).toHaveBeenCalledWith(expect.objectContaining({
+    tipoReceita: "montante", montanteAlvo: "2000.50", valor: "75", quantidadeDeps: null,
+  })));
+});
+
+it("reinicia a meta diária na virada de Brasília com o painel aberto, sem mudar o alvo", () => {
+  vi.setSystemTime(new Date("2026-12-04T02:59:59Z"));
+  try {
+    dados.meta = { tipo: "hoje", data: "2026-11-29", valorCentavos: 30000 };
+    dados.finalizadoEm = "2026-12-04T02:00:00Z";
+    render(<Faturamento />);
+    const meta = within(screen.getByRole("region", { name: "Meta de faturamento" }));
+    expect(meta.getByText(/R\$\s*265,00/)).toBeInTheDocument();
+    vi.setSystemTime(new Date("2026-12-04T03:00:00Z"));
+    fireEvent(window, new Event("focus"));
+    expect(meta.getByText(/04\/12\/2026/)).toBeInTheDocument();
+    expect(meta.queryByText(/R\$\s*265,00/)).not.toBeInTheDocument();
+    expect(meta.getAllByText(/R\$\s*300,00/)).toHaveLength(2);
+  } finally { vi.useRealTimers(); }
 });
 
 it("celebra a Meta Global só uma vez após o servidor confirmar o aviso", async () => {
@@ -241,7 +278,7 @@ it("só carrega a biblioteca de gráficos na aba Evolução e passa os mesmos va
   expect(graficos.importar).toHaveBeenCalledTimes(1);
 });
 
-it("mantém a meta diária no intervalo configurado e mostra alertas reais", () => {
+it("mantém a meta diária no dia atual independentemente do filtro e mostra alertas reais", () => {
   dados.extrato = true;
   dados.meta = { tipo: "hoje", data: diaEmBrasilia(), valorCentavos: 10000 };
   render(<Faturamento />);
@@ -252,7 +289,7 @@ it("mantém a meta diária no intervalo configurado e mostra alertas reais", () 
   expect(meta.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "45");
   const performance = within(screen.getByRole("region", { name: "Performance da Operação" }));
   expect(performance.getByText("1 operação vence hoje.")).toBeInTheDocument();
-  expect(performance.getByText(/meta de faturamento vence hoje/)).toBeInTheDocument();
+  expect(performance.getByText("A meta diária ainda não foi atingida.")).toBeInTheDocument();
 });
 
 it("permite configurar uma meta de sete dias com início fixo", async () => {

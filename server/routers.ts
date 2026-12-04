@@ -21,7 +21,7 @@ import fs from "fs";
 import path from "path";
 import { TRPCError } from "@trpc/server";
 import { alterarLixeiraOperadorInput, editarAcompanhamentoOperadorInput, identificadorMeta, metaOperadorInput, salvarOperacaoInput } from "@shared/operadores";
-import { metaFaturamentoInput } from "@shared/meta-faturamento";
+import { diaEmBrasilia, metaFaturamentoInput } from "@shared/meta-faturamento";
 import { obterMetaFaturamento, salvarMetaFaturamento, registrarAvisoMetaFaturamento } from "./db";
 import { obterBlocoNotas, salvarBlocoNotas } from "./db";
 import { contaBlocoNotasInput, salvarBlocoNotasInput } from "@shared/bloco-notas";
@@ -29,6 +29,7 @@ import {
   acompanharMetaOperador, alterarLixeiraMetaOperador, cadastrarOperador, consultarMetaOperador, desativarOperador, editarAcompanhamentoOperador,
   enviarMetaOperador, iniciarMetaOperador, listarEquipeOperadores, listarMinhasMetasOperador,
   operadorTemAcesso, salvarMetaOperador, pedirEdicaoOperador, liberarEdicaoOperador, resumirEquipeOperadores,
+  obterVisibilidadeOperadores, salvarVisibilidadeOperadores,
 } from "./db";
 
 const plataformaInput = z.object({
@@ -95,11 +96,16 @@ try {
 export const appRouter = router({
   system: systemRouter,
   auth: router({
-    me: publicProcedure.query(async ({ ctx }) => ctx.user && ({
-      ...publicUser(ctx.user),
-      isPrimaryAdmin: await isPrimaryAdmin(ctx.user),
-      podeUsarAreaOperador: await podeUsarAreaOperador(ctx.user),
-    })),
+    me: publicProcedure.query(async ({ ctx }) => {
+      if (!ctx.user) return null;
+      const principal = await isPrimaryAdmin(ctx.user);
+      return {
+        ...publicUser(ctx.user),
+        isPrimaryAdmin: principal,
+        operadoresVisiveis: principal && await obterVisibilidadeOperadores(ctx.user.id).catch(() => true),
+        podeUsarAreaOperador: await podeUsarAreaOperador(ctx.user),
+      };
+    }),
     login: publicProcedure
       .input(z.object({
         email: z.string().email(),
@@ -187,6 +193,8 @@ export const appRouter = router({
 
   // Admin router — apenas admins podem usar
   admin: router({
+    operadoresVisiveis: primaryAdminProcedure.input(z.object({ visivel: z.boolean() }))
+      .mutation(({ ctx, input }) => salvarVisibilidadeOperadores(ctx.user.id, input.visivel)),
     users: router({
       list: primaryAdminProcedure.query(async () => {
         return (await listAllUsers()).map(publicUser);
@@ -651,6 +659,7 @@ export const appRouter = router({
         const { casa, ...dados } = input;
         return createReceita({
           ...dados,
+          ...(input.origem === "blogueiros" && { data: diaEmBrasilia() }),
           ...await resolverCasaDaReceita(ctx.user.id, casa),
           id: nanoid(),
           userId: ctx.user.id,

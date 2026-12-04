@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { useVisibilidadeOperadores } from "@/contexts/AppContext";
+import { toast } from "sonner";
 import { Shield, Plus, Key, UserCheck, UserX, Crown, Clock, XCircle, CheckCircle, Users, X } from "lucide-react";
 
 type SubscriptionStatus = "active" | "inactive" | "trial";
@@ -242,6 +244,7 @@ export default function AdminPanel() {
   const canUseAdmin = user?.isPrimaryAdmin ?? user?.role === "admin";
   const usersQuery = trpc.admin.users.list.useQuery(undefined, { enabled: canUseAdmin });
   const toggleActive = trpc.admin.users.toggleActive.useMutation({ onSuccess: () => usersQuery.refetch() });
+  const visibilidade = useVisibilidadeOperadores();
 
   const [showCreate, setShowCreate] = useState(false);
   const [resetUser, setResetUser] = useState<{ id: number; name: string } | null>(null);
@@ -290,6 +293,24 @@ export default function AdminPanel() {
           <Plus size={16} /> Novo Usuário
         </button>
       </div>
+
+      {user.isPrimaryAdmin && <section aria-label="Visibilidade do painel" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#d4a017]/25 bg-[#0c1524] p-4 text-white">
+        <div className="min-w-0">
+          <h2 className="flex items-center gap-2 font-bold"><Users size={18} className="text-[#f3d078]" aria-hidden="true" /> Operadores</h2>
+          <p id="ajuda-visual-operadores" className="mt-1 text-sm text-white/70">Mostra ou oculta o menu e o resumo do Dashboard, sem alterar metas, vínculos ou o acesso dos operadores.</p>
+        </div>
+        <label className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/15 px-3 text-sm font-semibold">
+          <input type="checkbox" className="size-4 accent-[#d4a017]" checked={user.operadoresVisiveis !== false}
+            aria-describedby="ajuda-visual-operadores" disabled={visibilidade.isPending} onChange={async e => {
+              const visivel = e.target.checked;
+              try {
+                await visibilidade.mutateAsync({ visivel });
+                toast.success(visivel ? "Operadores visível no painel." : "Operadores oculto no painel.");
+              } catch { toast.error("Não foi possível salvar a preferência. Tente novamente."); }
+            }} />
+          Mostrar Operadores
+        </label>
+      </section>}
 
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">

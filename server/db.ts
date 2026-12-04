@@ -9,7 +9,8 @@ import { ordemRelatorios, plataformasPessoais } from "../drizzle/schema";
 import { redeAvisos, redeJogos } from "../drizzle/schema";
 import { TRPCError } from "@trpc/server";
 import { operadoresVinculos as ov, operadoresMetas as om } from "../drizzle/schema";
-import { blocosNotas, metasFaturamento } from "../drizzle/schema";
+import { blocosNotas, metasFaturamento, preferenciasOperadores } from "../drizzle/schema";
+import { diaEmBrasilia, metaParaDia } from "@shared/meta-faturamento";
 import type { salvarBlocoNotasInput } from "@shared/bloco-notas";
 import type { MetaFaturamento } from "@shared/meta-faturamento";
 import type { casaDaReceitaInput } from "@shared/receitas-manuais";
@@ -225,9 +226,27 @@ export async function ensureOperadoresSchema() {
       ADD COLUMN IF NOT EXISTS historico_gestao jsonb NOT NULL DEFAULT '[]'::jsonb`);
     await tx.execute(sql`ALTER TABLE operadores_vinculos ENABLE ROW LEVEL SECURITY`);
     await tx.execute(sql`ALTER TABLE operadores_metas ENABLE ROW LEVEL SECURITY`);
+    await tx.execute(sql`CREATE TABLE IF NOT EXISTS preferencias_operadores (
+      gestor_id integer PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, visivel boolean NOT NULL DEFAULT true
+    )`);
+    await tx.execute(sql`ALTER TABLE preferencias_operadores ENABLE ROW LEVEL SECURITY`);
   }).catch(error => { operadoresReady = undefined; throw error; });
   await operadoresReady;
   return db;
+}
+
+export async function obterVisibilidadeOperadores(gestorId: number) {
+  const db = await ensureOperadoresSchema();
+  const [preferencia] = await db.select({ visivel: preferenciasOperadores.visivel }).from(preferenciasOperadores)
+    .where(eq(preferenciasOperadores.gestorId, gestorId));
+  return preferencia?.visivel ?? true;
+}
+
+export async function salvarVisibilidadeOperadores(gestorId: number, visivel: boolean) {
+  const db = await ensureOperadoresSchema();
+  await db.insert(preferenciasOperadores).values({ gestorId, visivel })
+    .onConflictDoUpdate({ target: preferenciasOperadores.gestorId, set: { visivel } });
+  return { visivel };
 }
 
 const vinculoOperador = (gestorId: number, operadorId: number) =>
@@ -475,7 +494,10 @@ async function ensureMetasFaturamentoSchema() {
     await tx.execute(sql`CREATE TABLE IF NOT EXISTS metas_faturamento (
       user_id integer PRIMARY KEY REFERENCES users(id), meta jsonb NOT NULL
     )`);
-    await tx.execute(sql`ALTER TABLE metas_faturamento ADD COLUMN IF NOT EXISTS aviso_exibido boolean NOT NULL DEFAULT false`);
+    await tx.execute(sql`ALTER TABLE metas_faturamento ADD COLUMN IF NOT EXISTS aviso_exibido boolean NOT NULL DEFAULT false,
+      ADD COLUMN IF NOT EXISTS aviso_diario_em date`);
+    await tx.execute(sql`UPDATE metas_faturamento SET aviso_diario_em = (meta->>'data')::date
+      WHERE aviso_diario_em IS NULL AND aviso_exibido AND meta->>'tipo' = 'hoje'`);
     await tx.execute(sql`ALTER TABLE metas_faturamento ENABLE ROW LEVEL SECURITY`);
   }).catch(error => { metasFaturamentoReady = undefined; throw error; });
   await metasFaturamentoReady;
@@ -488,17 +510,34 @@ export async function obterMetaFaturamento(userId: number) {
   return salva?.meta ?? null;
 }
 
-export async function salvarMetaFaturamento(userId: number, meta: MetaFaturamento) {
+export async function salvarMetaFaturamento(userId: number, entrada: MetaFaturamento) {
   const db = await ensureMetasFaturamentoSchema();
+  const meta = metaParaDia(entrada, diaEmBrasilia());
+  const mesmaMetaDiaria = sql`${metasFaturamento.meta}->>'tipo' = 'hoje' AND excluded.meta->>'tipo' = 'hoje'
+    AND ${metasFaturamento.meta}->>'valorCentavos' = excluded.meta->>'valorCentavos'`;
   await db.insert(metasFaturamento).values({ userId, meta }).onConflictDoUpdate({
     target: metasFaturamento.userId,
-    set: { meta, avisoExibido: sql`CASE WHEN ${metasFaturamento.meta} = excluded.meta THEN ${metasFaturamento.avisoExibido} ELSE false END` },
+    set: {
+      meta,
+      avisoExibido: sql`CASE WHEN ${metasFaturamento.meta} = excluded.meta THEN ${metasFaturamento.avisoExibido} ELSE false END`,
+      avisoDiarioEm: sql`CASE WHEN ${mesmaMetaDiaria} THEN ${metasFaturamento.avisoDiarioEm} ELSE NULL END`,
+    },
   });
   return meta;
 }
 
 export async function registrarAvisoMetaFaturamento(userId: number, meta: MetaFaturamento) {
   const db = await ensureMetasFaturamentoSchema();
+  if (meta.tipo === "hoje") {
+    const hoje = diaEmBrasilia();
+    if (meta.data !== hoje) return { exibir: false };
+    const [marcada] = await db.update(metasFaturamento).set({ avisoDiarioEm: hoje })
+      .where(and(eq(metasFaturamento.userId, userId),
+        sql`${metasFaturamento.meta}->>'tipo' = 'hoje' AND ${metasFaturamento.meta}->>'valorCentavos' = ${String(meta.valorCentavos)}`,
+        sql`${metasFaturamento.avisoDiarioEm} IS DISTINCT FROM ${hoje}::date`))
+      .returning({ userId: metasFaturamento.userId });
+    return { exibir: Boolean(marcada) };
+  }
   const [marcada] = await db.update(metasFaturamento).set({ avisoExibido: true })
     .where(and(eq(metasFaturamento.userId, userId), eq(metasFaturamento.meta, meta), eq(metasFaturamento.avisoExibido, false)))
     .returning({ userId: metasFaturamento.userId });
@@ -899,7 +938,8 @@ async function ensureReceitasSchema() {
       ADD COLUMN IF NOT EXISTS casa_id varchar(64), ADD COLUMN IF NOT EXISTS casa_nome text, ADD COLUMN IF NOT EXISTS jogos text,
       ADD COLUMN IF NOT EXISTS plataforma_id text, ADD COLUMN IF NOT EXISTS tipo_receita text,
       ADD COLUMN IF NOT EXISTS origem text NOT NULL DEFAULT 'manual', ADD COLUMN IF NOT EXISTS blogueiro text,
-      ADD COLUMN IF NOT EXISTS quantidade_deps integer, ADD COLUMN IF NOT EXISTS proxima_nota text`);
+      ADD COLUMN IF NOT EXISTS quantidade_deps integer, ADD COLUMN IF NOT EXISTS proxima_nota text,
+      ADD COLUMN IF NOT EXISTS montante_alvo numeric(10,2)`);
     await tx.execute(sql`ALTER TABLE receitas ENABLE ROW LEVEL SECURITY`);
   }).catch(error => { receitasReady = undefined; throw error; });
   await receitasReady;

@@ -4,6 +4,7 @@ import { trpc } from "@/lib/trpc";
 import { celebrar } from "@/lib/celebrar";
 import { toast } from "sonner";
 import { useConfirm } from "@/hooks/useConfirm";
+import { useDiaEmBrasilia } from "@/hooks/useDiaEmBrasilia";
 import { normalizarBuscaRelatorio } from "@/lib/visaoRelatorios";
 import {
   Play,
@@ -24,7 +25,7 @@ import {
   Percent,
 } from "lucide-react";
 import { useApp, useMetaFaturamento, useAcoesReceitasManuais } from "@/contexts/AppContext";
-import { dataFinanceira, diaEmBrasilia, progressoDaMeta, somarDias } from "@shared/meta-faturamento";
+import { dataFinanceira, metaParaDia, progressoDaMeta, somarDias } from "@shared/meta-faturamento";
 import { resumirReceitasManuais, tiposReceitaManual } from "@shared/receitas-manuais";
 import FaturamentoMeta, { ProgressoFaturamento } from "./FaturamentoMeta";
 import { FormularioReceita, DetalhesReceita, dataDaReceita, formatarLancamentoManual, textoBuscaLancamento, type DadosReceitaManual, type ReceitaManual } from "./FaturamentoReceitas";
@@ -134,8 +135,7 @@ export default function Faturamento() {
   const calcLucro = (relatorios: typeof relatoriosFinalizados) =>
     relatorios.reduce((total, rel) => total + resultadoRelatorio(rel), 0);
 
-  const hoje = new Date();
-  const diaHoje = diaEmBrasilia(hoje);
+  const diaHoje = useDiaEmBrasilia();
   const inicio7Dias = somarDias(diaHoje, -6);
   const inicioMes = diaHoje.slice(0, 7) + "-01";
 
@@ -218,13 +218,14 @@ export default function Faturamento() {
   const resultadoDaMeta = progresso?.atingida ? progresso.resultado : null;
   useEffect(() => {
     if (!meta || resultadoDaMeta === null || isLoading || !consultaReceitas.isSuccess || !relatoriosSincronizadosEm) return;
-    const chave = JSON.stringify([meta.tipo, meta.data, meta.valorCentavos]);
+    const vigente = metaParaDia(meta, diaHoje);
+    const chave = JSON.stringify([vigente.tipo, vigente.data, vigente.valorCentavos]);
     if (avisoTentado.current === chave) return;
     avisoTentado.current = chave;
-    void registrarAviso(meta).then(({ exibir }) => {
+    void registrarAviso(vigente).then(({ exibir }) => {
       if (exibir) celebrar({ tipo: "meta", mensagem: "Meta Global atingida!", valor: resultadoDaMeta });
     }).catch(() => { if (avisoTentado.current === chave) avisoTentado.current = null; });
-  }, [consultaReceitas.isSuccess, isLoading, meta, registrarAviso, relatoriosSincronizadosEm, resultadoDaMeta]);
+  }, [consultaReceitas.isSuccess, diaHoje, isLoading, meta, registrarAviso, relatoriosSincronizadosEm, resultadoDaMeta]);
 
   // Comparação: mês atual vs mês anterior (tendência)
   const fimMesAnterior = somarDias(inicioMes, -1);
@@ -280,7 +281,8 @@ export default function Faturamento() {
     ...(atrasadas ? [atrasadas + (atrasadas === 1 ? " operação com prazo vencido." : " operações com prazo vencido.")] : []),
     ...(vencemHoje ? [vencemHoje + (vencemHoje === 1 ? " operação vence hoje." : " operações vencem hoje.")] : []),
     ...(vencemEmBreve ? [vencemEmBreve + (vencemEmBreve === 1 ? " operação vence nos próximos 2 dias." : " operações vencem nos próximos 2 dias.")] : []),
-    ...(progresso && !progresso.atingida && progresso.intervalo?.fim === diaHoje ? ["A meta de faturamento vence hoje e ainda não foi atingida."] : []),
+    ...(progresso && !progresso.atingida && progresso.intervalo?.fim === diaHoje
+      ? [meta?.tipo === "hoje" ? "A meta diária ainda não foi atingida." : "A meta de faturamento vence hoje e ainda não foi atingida."] : []),
     ...(lucroRealPeriodo < 0 ? ["O resultado após despesas está negativo no período selecionado."] : []),
   ];
 

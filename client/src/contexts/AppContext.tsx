@@ -66,6 +66,18 @@ export function useMetaFaturamento() {
   return { consulta, salvar, registrarAviso };
 }
 
+export function useVisibilidadeOperadores() {
+  const utils = trpc.useUtils();
+  return trpc.admin.operadoresVisiveis.useMutation({
+    onSuccess: async ({ visivel }) => {
+      await utils.auth.me.cancel();
+      utils.auth.me.setData(undefined, atual => atual?.isPrimaryAdmin
+        ? { ...atual, operadoresVisiveis: visivel } : atual);
+      void utils.auth.me.invalidate();
+    },
+  });
+}
+
 export function useAcoesReceitasManuais() {
   const utils = trpc.useUtils();
   const atualizarLista = () => { void utils.receitas.list.invalidate(); };

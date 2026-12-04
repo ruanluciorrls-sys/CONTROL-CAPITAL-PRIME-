@@ -10,6 +10,8 @@ export const metaFaturamentoInput = z.object({
 export type MetaFaturamento = z.infer<typeof metaFaturamentoInput>;
 const diaSP = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo" });
 export const diaEmBrasilia = (instante: Date = new Date()) => diaSP.format(instante);
+export const metaParaDia = (meta: MetaFaturamento, hoje: string): MetaFaturamento =>
+  meta.tipo === "hoje" && meta.data !== hoje ? { ...meta, data: hoje } : meta;
 
 export function dataFinanceira(valor?: string | Date | null) {
   if (!valor) return null;
@@ -34,7 +36,7 @@ export function intervaloDaMeta(meta: MetaFaturamento) {
 }
 
 export function progressoDaMeta(meta: MetaFaturamento, lancamentos: { data: string | null; valor: number }[], hoje: string) {
-  const intervalo = intervaloDaMeta(meta);
+  const intervalo = intervaloDaMeta(metaParaDia(meta, hoje));
   const resultadoCentavos = lancamentos.reduce((soma, item) => {
     if (!item.data || item.data > hoje || (intervalo && (item.data < intervalo.inicio || item.data > intervalo.fim))) return soma;
     return soma + Math.round(item.valor * 100);

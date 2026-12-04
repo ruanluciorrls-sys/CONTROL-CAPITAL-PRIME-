@@ -13,6 +13,7 @@ const fixtures = vi.hoisted(() => {
   return {
     saldo: 10,
     isPrimaryAdmin: false,
+    operadoresVisiveis: true,
     podeUsarAreaOperador: false,
     role: "user",
     faturamento: deferred(),
@@ -34,7 +35,8 @@ vi.mock("@/contexts/ThemeContext", () => ({
 }));
 vi.mock("@/_core/hooks/useAuth", () => ({
   useAuth: () => ({
-    user: { id: 1, name: "Teste", role: fixtures.role, isPrimaryAdmin: fixtures.isPrimaryAdmin, podeUsarAreaOperador: fixtures.podeUsarAreaOperador },
+    user: { id: 1, name: "Teste", role: fixtures.role, isPrimaryAdmin: fixtures.isPrimaryAdmin,
+      operadoresVisiveis: fixtures.operadoresVisiveis, podeUsarAreaOperador: fixtures.podeUsarAreaOperador },
     loading: false,
     isAuthenticated: true,
     logout: vi.fn(),
@@ -78,6 +80,7 @@ describe("fade global de paginas", () => {
   beforeEach(() => {
     fixtures.saldo = 10;
     fixtures.isPrimaryAdmin = false;
+    fixtures.operadoresVisiveis = true;
     fixtures.podeUsarAreaOperador = false;
     fixtures.role = "user";
     localStorage.removeItem("lastActiveTab");
@@ -87,6 +90,19 @@ describe("fade global de paginas", () => {
       configurable: true,
       value: animate,
     });
+  });
+
+  it("oculta Operadores do menu e do Dashboard quando o admin desliga a visualização", async () => {
+    fixtures.role = "admin";
+    fixtures.isPrimaryAdmin = true;
+    fixtures.operadoresVisiveis = false;
+    localStorage.setItem("lastActiveTab", "operadores");
+    render(<App />);
+    expect(await screen.findByRole("heading", { name: "Saldo: 10" })).toBeInTheDocument();
+    const nav = within(screen.getByRole("navigation"));
+    expect(nav.queryByRole("button", { name: "Operadores" })).not.toBeInTheDocument();
+    expect(nav.getByRole("button", { name: "Painel Admin" })).toBeInTheDocument();
+    expect(screen.queryByText("Resumo de Operadores no Dashboard")).not.toBeInTheDocument();
   });
 
   afterEach(() => {

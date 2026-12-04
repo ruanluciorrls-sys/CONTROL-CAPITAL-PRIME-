@@ -7,6 +7,15 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 > 🤖 **Para IAs**: antes de mexer no código, leia o [`AGENTS.md`](AGENTS.md) — ele tem a arquitetura, os conceitos do domínio (meta, ciclo, cooperação, prazo), os **bugs conhecidos / dívida técnica** e o **roadmap priorizado** de melhorias futuras.
 
+## [1.40.0] - 2026-12-04
+
+### Alterado
+- Blogueiros / Bônus tem formulário compacto com casa digitada, data automática de Brasília, campos opcionais por tipo e acesso a todo o histórico de receitas manuais da conta. As observações antigas são preservadas.
+- A meta diária repete o mesmo valor e reinicia o progresso à meia-noite de Brasília. Metas de sete dias, mensais e acumuladas não mudaram.
+
+### Adicionado
+- O administrador principal pode ocultar Operadores no menu e no Dashboard sem apagar metas nem alterar vínculos ou acessos.
+
 ## [1.39.0] - 2026-12-04
 
 ### Adicionado

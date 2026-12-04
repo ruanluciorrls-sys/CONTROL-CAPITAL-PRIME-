@@ -97,7 +97,7 @@ function AppContent() {
 
   // Tabs visíveis para este usuário
   const canUseAdmin = user?.isPrimaryAdmin ?? user?.role === "admin";
-  const podeGerirOperadores = user?.isPrimaryAdmin === true;
+  const podeGerirOperadores = user?.isPrimaryAdmin === true && user.operadoresVisiveis !== false;
   const podeUsarAreaOperador = user?.podeUsarAreaOperador === true;
   const tabs = [
     ...publicTabs,
