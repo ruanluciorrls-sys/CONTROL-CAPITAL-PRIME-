@@ -13,6 +13,7 @@ import { blocosNotas, metasFaturamento } from "../drizzle/schema";
 import type { salvarBlocoNotasInput } from "@shared/bloco-notas";
 import type { MetaFaturamento } from "@shared/meta-faturamento";
 import type { casaDaReceitaInput } from "@shared/receitas-manuais";
+import { exigeOrigemBlogueiros } from "@shared/receitas-manuais";
 import { alterarLixeiraOperadorInput, calcularLinhasOperador, centavos, editarAcompanhamentoOperadorInput, metaOperadorInput, salvarOperacaoInput } from "@shared/operadores";
 import type { EventoGestaoOperador } from "@shared/operadores";
 import type { z } from "zod";
@@ -896,7 +897,9 @@ async function ensureReceitasSchema() {
     )`);
     await tx.execute(sql`ALTER TABLE receitas
       ADD COLUMN IF NOT EXISTS casa_id varchar(64), ADD COLUMN IF NOT EXISTS casa_nome text, ADD COLUMN IF NOT EXISTS jogos text,
-      ADD COLUMN IF NOT EXISTS plataforma_id text, ADD COLUMN IF NOT EXISTS tipo_receita text`);
+      ADD COLUMN IF NOT EXISTS plataforma_id text, ADD COLUMN IF NOT EXISTS tipo_receita text,
+      ADD COLUMN IF NOT EXISTS origem text NOT NULL DEFAULT 'manual', ADD COLUMN IF NOT EXISTS blogueiro text,
+      ADD COLUMN IF NOT EXISTS quantidade_deps integer, ADD COLUMN IF NOT EXISTS proxima_nota text`);
     await tx.execute(sql`ALTER TABLE receitas ENABLE ROW LEVEL SECURITY`);
   }).catch(error => { receitasReady = undefined; throw error; });
   await receitasReady;
@@ -941,11 +944,12 @@ export async function createReceita(receita: InsertReceita): Promise<Receita> {
 
 const receitaDoUsuario = (id: string, userId: number) => and(eq(receitas.id, id), eq(receitas.userId, userId));
 
-export async function updateReceita(id: string, userId: number, data: Partial<Omit<InsertReceita, "id" | "userId">>): Promise<Receita> {
+export async function updateReceita(id: string, userId: number, data: Partial<Omit<InsertReceita, "id" | "userId" | "origem">>): Promise<Receita> {
   const db = await ensureReceitasSchema();
+  const filtro = and(receitaDoUsuario(id, userId), exigeOrigemBlogueiros(data) ? eq(receitas.origem, "blogueiros") : undefined);
   const [salva] = Object.keys(data).length
-    ? await db.update(receitas).set(data).where(receitaDoUsuario(id, userId)).returning(camposReceita)
-    : await db.select(camposReceita).from(receitas).where(receitaDoUsuario(id, userId));
+    ? await db.update(receitas).set(data).where(filtro).returning(camposReceita)
+    : await db.select(camposReceita).from(receitas).where(filtro);
   if (!salva) throw new TRPCError({ code: "NOT_FOUND", message: "Receita não encontrada." });
   return salva;
 }
@@ -1390,7 +1394,7 @@ export async function getResumoFinalizadosPeriodo(userId: number, ini: Date, fim
   } catch (e) { console.error("[Push] getResumoFinalizadosPeriodo:", e); return { lucro: 0, metas: 0 }; }
 }
 
-/** Soma das receitas manuais (bônus) entre duas datas (YYYY-MM-DD). */
+/** Saldo dos lançamentos manuais entre duas datas (YYYY-MM-DD). */
 export async function getReceitasPeriodo(userId: number, iniDia: string, fimDia: string): Promise<number> {
   const db = await getDb();
   if (!db) return 0;

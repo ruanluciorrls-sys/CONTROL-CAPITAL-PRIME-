@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { valorRecebidoDoReembolso } from "@shared/reembolso";
+import { resumirReceitasManuais } from "@shared/receitas-manuais";
 import { useApp } from "@/contexts/AppContext";
 import { trpc } from "@/lib/trpc";
 import { Calendar, Home, FileText, DollarSign, Wallet, TrendingUp, Clock, Zap, ArrowRight } from "lucide-react";
@@ -48,9 +49,8 @@ export default function Dashboard({ mostrarOperadores = false }: { mostrarOperad
       return total + resultado + (isNaN(coop) ? 0 : coop) + valorRecebidoDoReembolso(rel);
     }, 0);
   // Receitas manuais (bônus, %, rebate...) deste mês
-  const totalReceitas = (receitasList as any[])
-    .filter((r) => ehDesteMes(new Date(String(r.data).length <= 10 ? `${r.data}T12:00:00` : r.data)))
-    .reduce((s, r) => s + (Number(r.valor) || 0), 0);
+  const totalReceitas = resumirReceitasManuais(receitasList
+    .filter(r => ehDesteMes(new Date(String(r.data).length <= 10 ? `${r.data}T12:00:00` : r.data)))).saldo;
   const lucroCaixa = lucroRelatorios + totalReceitas;
 
   const gastosDoMes = (gastosProxyList as any[]).reduce((sum, g) => {

@@ -25,9 +25,9 @@ import {
 } from "lucide-react";
 import { useApp, useMetaFaturamento, useAcoesReceitasManuais } from "@/contexts/AppContext";
 import { dataFinanceira, diaEmBrasilia, progressoDaMeta, somarDias } from "@shared/meta-faturamento";
-import { tiposReceitaManual } from "@shared/receitas-manuais";
+import { resumirReceitasManuais, tiposReceitaManual } from "@shared/receitas-manuais";
 import FaturamentoMeta, { ProgressoFaturamento } from "./FaturamentoMeta";
-import { FormularioReceita, DetalhesReceita, dataDaReceita, type DadosReceitaManual, type ReceitaManual } from "./FaturamentoReceitas";
+import { FormularioReceita, DetalhesReceita, dataDaReceita, formatarLancamentoManual, textoBuscaLancamento, type DadosReceitaManual, type ReceitaManual } from "./FaturamentoReceitas";
 const GraficoResultado = lazy(() => import("./FaturamentoGraficos").then(mod => ({ default: mod.GraficoResultado })));
 const GraficoComparativo = lazy(() => import("./FaturamentoGraficos").then(mod => ({ default: mod.GraficoComparativo })));
 const GraficoLucroHistorico = lazy(() => import("./FaturamentoGraficos").then(mod => ({ default: mod.GraficoLucroHistorico })));
@@ -169,10 +169,10 @@ export default function Faturamento() {
   const relMes = relatoriosFinalizados.filter(r => dentroDoPeriodo(diaDoRelatorio(r), inicioMes));
   const relAteHoje = relatoriosFinalizados.filter(r => dentroDoPeriodo(diaDoRelatorio(r), ""));
 
-  // Receitas manuais (bônus) somam no lucro
+  // Receitas e prejuizos manuais compartilham o mesmo extrato.
   const lancamentosManuais = receitasList.map(r => ({ data: dataFinanceira(r.data), valor: Number(r.valor) || 0 }));
   const sumReceitas = (inicio: string, fim = diaHoje) =>
-    lancamentosManuais.reduce((s, r) => s + (dentroDoPeriodo(r.data, inicio, fim) ? r.valor : 0), 0);
+    resumirReceitasManuais(lancamentosManuais.filter(r => dentroDoPeriodo(r.data, inicio, fim))).saldo;
   const receitasTotal = sumReceitas("");
 
   const lucroHoje = calcLucro(relHoje) + sumReceitas(diaHoje);
@@ -183,7 +183,7 @@ export default function Faturamento() {
   async function salvarReceita(dados: DadosReceitaManual) {
     if (editorReceita?.receita) {
       await acoesReceita.editar.mutateAsync({ ...dados, id: editorReceita.receita.id });
-      toast.success("Receita atualizada.");
+      toast.success(editorReceita.receita.origem === "blogueiros" ? "Lançamento atualizado." : "Receita atualizada.");
     } else {
       await acoesReceita.criar.mutateAsync(dados);
       celebrar({ valor: Number(dados.valor), mensagem: "Receita adicionada!" });
@@ -192,9 +192,11 @@ export default function Faturamento() {
   }
 
   async function excluirReceita(receita: ReceitaManual) {
-    if (!await confirm({ titulo: "Excluir receita", mensagem: "O lançamento será removido do seu Histórico e do Faturamento.", confirmar: "Excluir", perigo: true })) return;
-    try { await acoesReceita.excluir.mutateAsync({ id: receita.id }); toast.success("Receita excluída."); }
-    catch { toast.error("Não foi possível excluir a receita."); }
+    if (!await confirm({ titulo: "Excluir lançamento", mensagem: receita.origem === "blogueiros"
+      ? "O lançamento será removido de Blogueiros / Bônus e do Faturamento."
+      : "O lançamento será removido do seu Histórico e do Faturamento.", confirmar: "Excluir", perigo: true })) return;
+    try { await acoesReceita.excluir.mutateAsync({ id: receita.id }); toast.success("Lançamento excluído."); }
+    catch { toast.error("Não foi possível excluir o lançamento."); }
   }
 
   const lucroExibido =
@@ -475,10 +477,10 @@ export default function Faturamento() {
     if (financeEnd && d > financeEnd) return false;
     return true;
   });
-  const totalReceitasPeriodo = receitasNoPeriodo.reduce((s, r) => s + (Number(r.valor) || 0), 0);
+  const totalReceitasPeriodo = resumirReceitasManuais(receitasNoPeriodo).saldo;
   const buscaReceitasNormalizada = normalizarBuscaRelatorio(buscaReceita.trim());
   const receitasVisiveis = buscaReceitasNormalizada ? receitasNoPeriodo.filter(r =>
-    normalizarBuscaRelatorio([r.casaNome, r.tipoReceita && tiposReceitaManual[r.tipoReceita], r.descricao, r.jogos].filter(Boolean).join(" ")).includes(buscaReceitasNormalizada)) : receitasNoPeriodo;
+    textoBuscaLancamento(r).includes(buscaReceitasNormalizada)) : receitasNoPeriodo;
 
   const totalLucroCasas = casasResumo.reduce((s, c) => s + c.lucroReal, 0);
   const totalDepositoCasas = casasResumo.reduce((s, c) => s + c.deposito, 0);
@@ -989,7 +991,7 @@ export default function Faturamento() {
                   <p className={`mt-1 font-mono text-3xl font-black ${lucroHistPeriodo >= 0 ? "text-emerald-300" : "text-red-300"}`}>
                     {lucroHistPeriodo >= 0 ? "+" : "-"}{formatCurrency(Math.abs(lucroHistPeriodo))}
                   </p>
-                  <p className="mt-1 text-[10px] text-white/30">Casas + cooperação + receitas manuais</p>
+                  <p className="mt-1 text-[10px] text-white/50">Casas + cooperação + saldo dos lançamentos manuais</p>
                 </div>
                 <button
                   onClick={abrirNovaReceita}
@@ -1003,7 +1005,7 @@ export default function Faturamento() {
               <div className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
                 {[
                   { label: "Lucro das casas", value: formatCurrency(totalLucroCasas), color: "#4ade80" },
-                  { label: "Receitas (bônus)", value: formatCurrency(totalReceitasPeriodo), color: "#f3d078" },
+                  { label: "Saldo manual", value: formatarLancamentoManual(totalReceitasPeriodo), color: totalReceitasPeriodo < 0 ? "#f87171" : "#f3d078" },
                   { label: "Cooperação", value: formatCurrency(totalCoopCasas), color: "#22d3ee" },
                   { label: "Depósitos", value: formatCurrency(totalDepositoCasas), color: "#60a5fa" },
                   { label: "Saques", value: formatCurrency(totalSaqueCasas), color: "#fb923c" },
@@ -1024,34 +1026,40 @@ export default function Faturamento() {
                   <h3 className="text-sm font-bold text-[#f3d078]">
                     Receitas manuais {financeMonthSel ? `· ${getMesLabel(financeMonthSel)}` : "· período"}
                   </h3>
-                  <span className="font-mono text-xs font-black text-emerald-300">Total do período: +{formatCurrency(totalReceitasPeriodo)}</span>
+                  <span className={"font-mono text-xs font-black " + (totalReceitasPeriodo < 0 ? "text-red-300" : "text-emerald-300")}>
+                    Saldo do período: {formatarLancamentoManual(totalReceitasPeriodo)}
+                  </span>
                 </div>
                 <input type="search" aria-label="Buscar receitas" placeholder="Buscar por casa, tipo, descrição ou jogo"
                   value={buscaReceita} onChange={e => setBuscaReceita(e.target.value)}
                   className="mb-3 min-h-11 w-full max-w-lg rounded-xl border border-white/15 bg-[#070e20] px-3 text-base text-white" />
                 {receitasVisiveis.length === 0 && <p className="text-sm text-white/70">Nenhuma receita corresponde à busca.</p>}
                 <div className="space-y-2">
-                  {receitasVisiveis.map(r => (
+                  {receitasVisiveis.map(r => {
+                    const perda = Number(r.valor) < 0;
+                    const titulo = r.casaNome || r.blogueiro || r.descricao || (perda ? "Prejuízo" : "Receita");
+                    return (
                     <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white/5 p-2 text-sm">
                       <button type="button" onClick={() => setConsultandoReceita(r)}
-                        className="min-h-11 min-w-0 flex-1 rounded-lg px-2 text-left hover:bg-white/5" aria-label={`Consultar receita: ${r.casaNome || r.descricao || "Receita"}`}>
+                        className="min-h-11 min-w-0 flex-1 rounded-lg px-2 text-left hover:bg-white/5" aria-label={`Consultar ${perda ? "prejuízo" : "receita"}: ${titulo}`}>
                         <span className="flex min-w-0 flex-wrap items-baseline gap-2">
-                          <span className="truncate font-bold text-white/90">{r.casaNome || r.descricao || "Receita"}</span>
+                          <span className="truncate font-bold text-white/90">{titulo}</span>
+                          {r.origem === "blogueiros" && <span className="rounded bg-white/10 px-1.5 text-xs font-semibold">Blogueiros / Bônus</span>}
                           {r.tipoReceita && <span className="rounded bg-[#d4a017]/15 px-1.5 text-xs font-semibold text-[#f3d078]">{tiposReceitaManual[r.tipoReceita]}</span>}
                         </span>
                         <span className="block truncate text-xs text-white/65">{dataDaReceita(r.data)}{r.casaNome && r.descricao && " · " + r.descricao}</span>
                       </button>
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-mono font-black text-emerald-300">+{formatCurrency(Number(r.valor) || 0)}</span>
-                        <button type="button" onClick={() => abrirEditarReceita(r)} className="grid size-11 place-items-center rounded-lg text-white/60 hover:bg-white/5 hover:text-[#f3d078]" aria-label="Editar receita">
+                        <span className={"font-mono font-black " + (perda ? "text-red-300" : "text-emerald-300")}>{formatarLancamentoManual(Number(r.valor))}</span>
+                        <button type="button" onClick={() => abrirEditarReceita(r)} className="grid size-11 place-items-center rounded-lg text-white/60 hover:bg-white/5 hover:text-[#f3d078]" aria-label={perda ? "Editar prejuízo" : "Editar receita"}>
                           <Edit3 size={14} />
                         </button>
-                        <button type="button" onClick={() => void excluirReceita(r)} className="grid size-11 place-items-center rounded-lg text-red-300 hover:bg-red-400/10" aria-label="Excluir receita">
+                        <button type="button" onClick={() => void excluirReceita(r)} className="grid size-11 place-items-center rounded-lg text-red-300 hover:bg-red-400/10" aria-label={perda ? "Excluir prejuízo" : "Excluir receita"}>
                           <X size={14} />
                         </button>
                       </div>
                     </div>
-                  ))}
+                  ); })}
                 </div>
               </section>
             )}

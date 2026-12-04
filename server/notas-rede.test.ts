@@ -51,7 +51,7 @@ function driverLocal(executor: ExecutorSql) {
   };
 }
 
-import { concluirReembolsoRelatorio, updateRelatorio } from "./db";
+import { concluirReembolsoRelatorio, getReceitasPeriodo, updateRelatorio } from "./db";
 import { appRouter } from "./routers";
 
 function caller(id: number | null, name = "Ana", role: "user" | "admin" = "user", setHeader = vi.fn()) {
@@ -541,5 +541,27 @@ describe.skipIf(!pglitePath)("feed de rede e reembolso em Postgres local", () =>
     expect(montante).toMatchObject({ casaNome: "TESTE PRIVADA", tipoReceita: "montante" });
     const manual = await ana.receitas.update({ id: montante.id, casa: { tipo: "manual", nome: "Outra casa" }, tipoReceita: null });
     expect(manual.receita).toMatchObject({ casaNome: "Outra casa", plataformaId: null, tipoReceita: null, valor: "120.50" });
+  });
+
+  it("soma prejuízos do diário uma vez, preserva o legado e mantém o histórico privado", async () => {
+    const ana = caller(1).receitas, bruno = caller(2).receitas;
+    const data = "2026-12-03";
+    const comum = await ana.create({ data, valor: "20.00" });
+    expect(comum.origem).toBe("manual");
+    await expect(ana.create({ data, valor: "-40.10" })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    await expect(ana.update({ id: comum.id, valor: "-20.00" })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await ana.create({ data, valor: "100.25", origem: "blogueiros", tipoReceita: "montante" });
+    const perda = await ana.create({ data, valor: "-40.10", origem: "blogueiros", tipoReceita: "dep",
+      blogueiro: "Campanha Luz", quantidadeDeps: 30, jogos: "Coelho", descricao: "O que aconteceu", proximaNota: "Próxima observação" });
+    expect(perda).toMatchObject({ valor: "-40.10", quantidadeDeps: 30, origem: "blogueiros", proximaNota: "Próxima observação" });
+    expect((await ana.list()).filter(item => item.data === data)).toHaveLength(3);
+    expect(await getReceitasPeriodo(1, data, data)).toBe(80.15);
+    expect(await getReceitasPeriodo(2, data, data)).toBe(0);
+    await expect(bruno.update({ id: perda.id, valor: "-1.00" })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(bruno.delete({ id: perda.id })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect((await ana.update({ id: perda.id, valor: "-50.25" })).receita.origem).toBe("blogueiros");
+    expect(await getReceitasPeriodo(1, data, data)).toBe(70);
+    await ana.delete({ id: perda.id });
+    expect(await getReceitasPeriodo(1, data, data)).toBe(120.25);
   });
 });

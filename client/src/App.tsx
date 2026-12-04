@@ -10,6 +10,7 @@ import Login from "@/pages/Login";
 // Páginas carregadas sob demanda (code-splitting) — deixa a 1ª carga mais leve
 const Dashboard = lazy(() => import("@/pages/Dashboard"));
 const Faturamento = lazy(() => import("@/pages/Faturamento"));
+const BlogueirosBonus = lazy(() => import("@/pages/BlogueirosBonus"));
 const GastoProxy = lazy(() => import("@/pages/GastoProxy"));
 const MinhasOperacoes = lazy(() => import("@/pages/MinhasOperacoes"));
 const Contas = lazy(() => import("@/pages/Contas"));
@@ -19,7 +20,7 @@ const EditarDados = lazy(() => import("@/pages/EditarDados"));
 const Slots = lazy(() => import("@/pages/Slots"));
 const AdminPanel = lazy(() => import("@/pages/AdminPanel"));
 const Operadores = lazy(() => import("@/pages/Operadores"));
-import { Ellipsis, Home, LayoutDashboard, Moon, Sun, LogOut, Zap, Shield, Crown, Wallet, Key, DollarSign, RefreshCw, CalendarDays, Flame, X, Users, ClipboardList } from "lucide-react";
+import { Ellipsis, Home, LayoutDashboard, Moon, Sun, LogOut, Zap, Shield, Crown, Wallet, Key, DollarSign, RefreshCw, CalendarDays, Flame, X, Users, ClipboardList, BookOpenText } from "lucide-react";
 import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { toast } from "sonner";
 import { useAuth } from "@/_core/hooks/useAuth";
@@ -34,6 +35,7 @@ import { ThemeProvider, useTheme } from "./contexts/ThemeContext";
 const publicTabs = [
   { id: "dashboard", label: "Dashboard", icon: <LayoutDashboard size={20} /> },
   { id: "faturamento", label: "Faturamento", icon: <DollarSign size={20} /> },
+  { id: "blogueiros-bonus", label: "Blogueiros / Bônus", icon: <BookOpenText size={20} /> },
   { id: "gasto-proxy", label: "Gastos / Despesas", icon: <Zap size={20} /> },
   { id: "gerenciar-casas", label: "MINHAS OPERAÇÃO", icon: <Home size={20} /> },
   { id: "contas", label: "Contas Não Sacadas", icon: <Wallet size={20} /> },
@@ -122,6 +124,7 @@ function AppContent() {
     switch (tab) {
       case "dashboard": return dashboard;
       case "faturamento": return <Faturamento />;
+      case "blogueiros-bonus": return <BlogueirosBonus />;
       case "gasto-proxy": return <GastoProxy />;
       case "gerenciar-casas": return <MinhasOperacoes />;
       case "contas": return <Contas />;

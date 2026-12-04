@@ -2,7 +2,7 @@
 
 > **Leia este arquivo inteiro antes de mexer no código.** Ele existe para que qualquer IA (Claude, GPT, Gemini, etc.) consiga continuar o trabalho sem quebrar nada e sem precisar redescobrir tudo. Mantenha-o atualizado quando fizer mudanças estruturais.
 
-Última atualização: **2026-11-28** · Versão do app: **1.38.0** (ver [`CHANGELOG.md`](CHANGELOG.md)).
+Última atualização: **2026-12-04** · Versão do app: **1.39.0** (ver [`CHANGELOG.md`](CHANGELOG.md)).
 
 ---
 
@@ -78,6 +78,7 @@ todo.md          → histórico de tarefas (legado, quase tudo concluído)
 13. O formulário de receita oferece o catálogo da aba Plataformas, preservando os vínculos antigos com casas e a entrada manual. Montante e DEP classificam a receita sem mudar seu valor. Os atalhos de jogos são derivados das receitas salvas da própria conta.
 14. No piloto, somente o gestor arquiva, restaura e altera dados de acompanhamento. A lixeira preserva situação e ciclos, bloqueia acesso e edição pelo operador e retira a meta dos resumos. O acordo e o histórico de gestão nunca saem nas rotas do operador. A participação usa o percentual sobre o resultado positivo ou o valor da sobra informado pelo gestor, sem alterar planilhas, pagamentos ou Faturamento.
 15. O Bloco de notas em Minhas Operações tem um texto privado por conta (`blocos_notas`, com RLS). O rascunho permanece em memória enquanto o painel está aberto, e a revisão no servidor evita sobrescrever alterações feitas em outra aba ou aparelho.
+16. Blogueiros / Bônus é uma visão da mesma tabela de receitas manuais da conta. Somente os registros dessa origem admitem valores negativos e anotações do diário. Cada linha entra uma vez nos totais e a quantidade de DEPs é informativa.
 
 ## 4. Convenções (siga para manter consistência)
 

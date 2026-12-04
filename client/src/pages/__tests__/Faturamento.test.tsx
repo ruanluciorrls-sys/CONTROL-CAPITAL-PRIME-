@@ -1,13 +1,15 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import Faturamento from "../Faturamento";
+import BlogueirosBonus from "../BlogueirosBonus";
 import { diaEmBrasilia, somarDias, type MetaFaturamento } from "@shared/meta-faturamento";
 
 const graficos = vi.hoisted(() => ({ importar: vi.fn() }));
 const dados = vi.hoisted(() => ({
   meta: null as MetaFaturamento | null, extrato: false, salvar: vi.fn(), avisar: vi.fn(),
   criarReceita: vi.fn(), editarReceita: vi.fn(), excluirReceita: vi.fn(),
-  receitas: [] as { id: string; data: string; valor: string; descricao: string; jogos: string; casaNome: string; casaId: string | null; tipoReceita?: "montante" | "dep" }[],
+  receitas: [] as { id: string; data: string; valor: string; descricao: string; jogos: string; casaNome: string; casaId: string | null;
+    tipoReceita?: "montante" | "dep"; origem?: "manual" | "blogueiros"; blogueiro?: string; quantidadeDeps?: number; proximaNota?: string }[],
 }));
 
 vi.mock("recharts", () => {
@@ -156,6 +158,58 @@ it("oferece jogos usados em receitas salvas e inclui ou remove do lançamento co
   fireEvent.click(salvos.getByRole("button", { name: "Jóia" }));
   fireEvent.click(minas);
   expect(form.getByLabelText("Jogos")).toHaveValue("Jóia");
+});
+
+it("registra o prejuízo com DEPs e notas, desconta uma vez e reutiliza o lançamento no Faturamento", async () => {
+  const base = { data: diaEmBrasilia(), casaNome: "", casaId: null, descricao: "", jogos: "" };
+  dados.receitas = [
+    { ...base, id: "regular", valor: "20.00", descricao: "Receita regular" },
+    { ...base, id: "bonus", origem: "blogueiros", valor: "100.25", casaNome: "Outra plataforma" },
+  ];
+  dados.criarReceita.mockImplementationOnce(async entrada => {
+    const salva = { ...base, ...entrada, id: "perda", casaNome: "GAME" };
+    dados.receitas = [salva, ...dados.receitas];
+    return salva;
+  });
+  const diario = render(<BlogueirosBonus />);
+  expect(screen.queryByText("Receita regular")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Registrar prejuízo" }));
+  const form = within(screen.getByRole("dialog", { name: "Registrar prejuízo" }));
+  fireEvent.change(form.getByLabelText("Valor (R$)"), { target: { value: "40,10" } });
+  fireEvent.change(form.getByLabelText("Casa"), { target: { value: "plataforma:game" } });
+  fireEvent.change(form.getByLabelText("Tipo de lançamento"), { target: { value: "dep" } });
+  fireEvent.change(form.getByLabelText("Blogueiro ou campanha (opcional)"), { target: { value: "Campanha Luz" } });
+  fireEvent.change(form.getByLabelText("Quantidade de DEPs (opcional)"), { target: { value: "30" } });
+  fireEvent.change(form.getByLabelText("Jogos"), { target: { value: "Coelho" } });
+  fireEvent.change(form.getByLabelText("Descrição"), { target: { value: "Resultado do último dia" } });
+  fireEvent.change(form.getByLabelText("Próxima observação (opcional)"), { target: { value: "Comparar os dias do lançamento" } });
+  fireEvent.click(form.getByRole("button", { name: "Registrar prejuízo" }));
+  await waitFor(() => expect(dados.criarReceita).toHaveBeenCalledWith({
+    valor: "-40.10", data: diaEmBrasilia(), casa: { tipo: "plataforma", id: "game" }, tipoReceita: "dep", origem: "blogueiros",
+    blogueiro: "Campanha Luz", quantidadeDeps: 30, descricao: "Resultado do último dia", jogos: "Coelho", proximaNota: "Comparar os dias do lançamento",
+  }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  const totais = within(screen.getByRole("region", { name: "Totais do período" }));
+  expect(totais.getByText(/\+R\$\s*60,15/)).toBeInTheDocument();
+  fireEvent.change(screen.getByRole("combobox", { name: "Filtrar por movimento" }), { target: { value: "prejuizo" } });
+  expect(screen.queryByText("Outra plataforma")).not.toBeInTheDocument();
+  fireEvent.change(screen.getByRole("searchbox", { name: "Buscar lançamentos" }), { target: { value: "campanha luz" } });
+  expect(screen.getByRole("button", { name: "Consultar lançamento: GAME" })).toBeInTheDocument();
+  expect(totais.getByText(/\+R\$\s*60,15/)).toBeInTheDocument();
+  diario.unmount();
+
+  render(<Faturamento />);
+  fireEvent.click(screen.getByRole("button", { name: "Histórico" }));
+  const historico = within(screen.getByRole("region", { name: "Receitas manuais" }));
+  expect(historico.getByText(/Saldo do período: \+R\$\s*80,15/)).toBeInTheDocument();
+  expect(historico.getAllByRole("button", { name: "Consultar prejuízo: GAME" })).toHaveLength(1);
+  fireEvent.click(historico.getByRole("button", { name: "Consultar prejuízo: GAME" }));
+  const detalhes = within(screen.getByRole("dialog", { name: "Detalhes do lançamento" }));
+  expect(detalhes.getByText("Comparar os dias do lançamento")).toBeInTheDocument();
+  fireEvent.click(detalhes.getByRole("button", { name: "Editar lançamento" }));
+  const editar = within(screen.getByRole("dialog", { name: "Editar lançamento" }));
+  expect(editar.getByLabelText("Valor (R$)")).toHaveValue("40.10");
+  expect(editar.getByLabelText("Movimento")).toHaveValue("prejuizo");
 });
 
 it("celebra a Meta Global só uma vez após o servidor confirmar o aviso", async () => {

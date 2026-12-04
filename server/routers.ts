@@ -10,7 +10,7 @@ import { getCasasByUserId, createCasa, updateCasa, deleteCasa, getRelatoriosByUs
 import { getJogosDaRede, getRedeNotas, publicarAvisoDaRede } from "./db";
 import { savePushSubscription, deletePushSubscription, acumularCicloDia, getPushSoCelular, setPushSoCelular, logPush, getPushLog, getPlataformasPessoais, importarPlataformasCompartilhadas } from "./db";
 import { getReceitasByUserId, createReceita, updateReceita, deleteReceita, resolverCasaDaReceita } from "./db";
-import { receitaManualInput } from "@shared/receitas-manuais";
+import { criarReceitaManualInput, receitaManualInput } from "@shared/receitas-manuais";
 import { getIdsRelatoriosReordenaveis, getOrdemRelatorios, salvarOrdemRelatorios } from "./db";
 import { getPushPublicKey, sendPushToUser, fmtBRL, nomeDaMeta, enviarResumoDiaTeste, enviarLancamentosTeste, enviarPlataformasTeste } from "./push";
 import { supabaseUploadJSON } from "./storage";
@@ -646,7 +646,7 @@ export const appRouter = router({
   // Receitas manuais (bônus / ganhos avulsos)
   receitas: router({
     list: protectedProcedure.query(({ ctx }) => getReceitasByUserId(ctx.user.id)),
-    create: protectedProcedure.input(receitaManualInput)
+    create: protectedProcedure.input(criarReceitaManualInput)
       .mutation(async ({ ctx, input }) => {
         const { casa, ...dados } = input;
         return createReceita({
@@ -657,7 +657,7 @@ export const appRouter = router({
         });
       }),
     update: protectedProcedure
-      .input(receitaManualInput.partial().extend({ id: z.string().min(1).max(64) }))
+      .input(receitaManualInput.omit({ origem: true }).partial().extend({ id: z.string().min(1).max(64) }))
       .mutation(async ({ ctx, input }) => {
         const { id, casa, ...dados } = input;
         const receita = await updateReceita(id, ctx.user.id, { ...dados, ...await resolverCasaDaReceita(ctx.user.id, casa) });

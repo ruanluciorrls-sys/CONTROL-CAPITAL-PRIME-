@@ -7,6 +7,13 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 > 🤖 **Para IAs**: antes de mexer no código, leia o [`AGENTS.md`](AGENTS.md) — ele tem a arquitetura, os conceitos do domínio (meta, ciclo, cooperação, prazo), os **bugs conhecidos / dívida técnica** e o **roadmap priorizado** de melhorias futuras.
 
+## [1.39.0] - 2026-12-04
+
+### Adicionado
+- Menu Blogueiros / Bônus com receitas, prejuízos, saldo por período e busca no diário de lançamentos.
+- Formulário com blogueiro ou campanha, casa, tipo, valor, quantidade opcional de DEPs, jogos, descrição e próxima observação.
+- Lançamentos do diário aparecem no Histórico do Faturamento sem duplicação. Os prejuízos reduzem os totais, incluindo o resultado exibido no Dashboard e na Meta Global.
+
 ## [1.38.0] - 2026-11-28
 
 ### Adicionado
