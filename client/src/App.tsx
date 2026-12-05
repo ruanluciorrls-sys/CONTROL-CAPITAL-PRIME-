@@ -4,10 +4,26 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import MobileNav from "@/components/MobileNav";
 import PageFade from "@/components/PageFade";
 import PrimeScroll from "@/components/PrimeScroll";
+import { PrimeAtmosphere, PrimeEmblem } from "@/components/PrimeAtmosphere";
+import { PrimeIcon, PrimeNavigation, type PrimeTab } from "@/components/PrimeNavigation";
 import { AppProvider, useApp } from "@/contexts/AppContext";
 import { BlocoNotasProvider } from "@/contexts/BlocoNotasContext";
 import { SupabaseProvider } from "@/contexts/SupabaseContext";
 import Login from "@/pages/Login";
+import { Ellipsis, Moon, Sun, LogOut, Crown, Key, RefreshCw, X } from "lucide-react";
+import { useState, useEffect, useRef, lazy, Suspense } from "react";
+import { toast } from "sonner";
+import { useAuth } from "@/_core/hooks/useAuth";
+import { trpc } from "@/lib/trpc";
+import { setNavigateFn } from "@/lib/navigate";
+import NotificationCenter from "@/components/NotificationCenter";
+import Celebracao from "@/components/Celebracao";
+import InstallButton from "@/components/InstallButton";
+import ErrorBoundary from "./components/ErrorBoundary";
+import { ThemeProvider, useTheme } from "./contexts/ThemeContext";
+import "./prime-motion.css";
+import "./prime-identity.css";
+
 // Páginas carregadas sob demanda (code-splitting) — deixa a 1ª carga mais leve
 const Dashboard = lazy(() => import("@/pages/Dashboard"));
 const Faturamento = lazy(() => import("@/pages/Faturamento"));
@@ -21,34 +37,32 @@ const EditarDados = lazy(() => import("@/pages/EditarDados"));
 const Slots = lazy(() => import("@/pages/Slots"));
 const AdminPanel = lazy(() => import("@/pages/AdminPanel"));
 const Operadores = lazy(() => import("@/pages/Operadores"));
-import { Ellipsis, Home, LayoutDashboard, Moon, Sun, LogOut, Zap, Shield, Crown, Wallet, Key, DollarSign, RefreshCw, CalendarDays, Flame, X, Users, ClipboardList, BookOpenText } from "lucide-react";
-import { useState, useEffect, useRef, lazy, Suspense } from "react";
-import { toast } from "sonner";
-import { useAuth } from "@/_core/hooks/useAuth";
-import { trpc } from "@/lib/trpc";
-import { setNavigateFn } from "@/lib/navigate";
-import NotificationCenter from "@/components/NotificationCenter";
-import Celebracao from "@/components/Celebracao";
-import InstallButton from "@/components/InstallButton";
-import ErrorBoundary from "./components/ErrorBoundary";
-import { ThemeProvider, useTheme } from "./contexts/ThemeContext";
-import "./prime-motion.css";
 
-const publicTabs = [
-  { id: "dashboard", label: "Dashboard", icon: <LayoutDashboard size={20} /> },
-  { id: "faturamento", label: "Faturamento", icon: <DollarSign size={20} /> },
-  { id: "blogueiros-bonus", label: "Blogueiros / Bônus", icon: <BookOpenText size={20} /> },
-  { id: "gasto-proxy", label: "Gastos / Despesas", icon: <Zap size={20} /> },
-  { id: "gerenciar-casas", label: "MINHAS OPERAÇÃO", icon: <Home size={20} /> },
-  { id: "contas", label: "Contas Não Sacadas", icon: <Wallet size={20} /> },
-  { id: "chaves-pix", label: "Chaves PIX", icon: <Key size={20} /> },
-  { id: "slots", label: "Slots Premium", icon: <Flame size={20} /> },
-  { id: "editar-dados", label: "Plataformas", icon: <CalendarDays size={20} /> },
+const publicTabs: PrimeTab[] = [
+  { id: "dashboard", label: "Dashboard", group: "Visão geral", icon: <PrimeIcon nome="dashboard" /> },
+  { id: "faturamento", label: "Faturamento", group: "Visão geral", icon: <PrimeIcon nome="faturamento" /> },
+  { id: "blogueiros-bonus", label: "Blogueiros / Bônus", group: "Visão geral", icon: <PrimeIcon nome="diario" /> },
+  { id: "gasto-proxy", label: "Gastos / Despesas", group: "Visão geral", icon: <PrimeIcon nome="despesas" /> },
+  { id: "gerenciar-casas", label: "Minhas Operações", group: "Operações", icon: <PrimeIcon nome="operacoes" /> },
+  { id: "contas", label: "Contas não sacadas", group: "Operações", icon: <PrimeIcon nome="contas" /> },
+  { id: "chaves-pix", label: "Chaves Pix", group: "Operações", icon: <PrimeIcon nome="pix" /> },
+  { id: "editar-dados", label: "Plataformas", group: "Operações", icon: <PrimeIcon nome="plataformas" /> },
+  { id: "slots", label: "Slots Premium", group: "Operações", icon: <PrimeIcon nome="slots" /> },
 ];
 
-const adminTab = { id: "admin", label: "Painel Admin", icon: <Shield size={20} /> };
-const operadoresTab = { id: "operadores", label: "Operadores", icon: <Users size={20} /> };
-const metasRecebidasTab = { id: "metas-recebidas", label: "Metas recebidas", icon: <ClipboardList size={20} /> };
+const adminTab: PrimeTab = { id: "admin", label: "Painel Admin", group: "Gestão", icon: <PrimeIcon nome="admin" /> };
+const operadoresTab: PrimeTab = { id: "operadores", label: "Operadores", group: "Gestão", icon: <PrimeIcon nome="operadores" /> };
+const metasRecebidasTab: PrimeTab = { id: "metas-recebidas", label: "Metas recebidas", group: "Operações", icon: <PrimeIcon nome="metas" /> };
+const preferenciaMovimento = "prime-ambient-pause";
+
+function AmbientControl({ paused, onToggle }: { paused: boolean; onToggle: () => void }) {
+  return <button type="button" className="prime-ambient-control" aria-label="Pausar movimento ambiente"
+    aria-pressed={paused} onClick={onToggle}>
+    <span aria-hidden="true" className="prime-ambient-spark">✦</span>
+    <span>Movimento ambiente</span>
+    <span aria-hidden="true" className="prime-ambient-state">{paused ? "Pausado" : "Ligado"}</span>
+  </button>;
+}
 
 function AppContent() {
   const { state } = useApp();
@@ -99,6 +113,12 @@ function AppContent() {
 
   // Tabs visíveis para este usuário
   const canUseAdmin = user?.isPrimaryAdmin ?? user?.role === "admin";
+  const [ambientPaused, setAmbientPaused] = useState(() => localStorage.getItem(preferenciaMovimento) === "1");
+  const toggleAmbient = () => {
+    const next = !ambientPaused;
+    setAmbientPaused(next);
+    localStorage.setItem(preferenciaMovimento, next ? "1" : "0");
+  };
   const podeGerirOperadores = user?.isPrimaryAdmin === true && user.operadoresVisiveis !== false;
   const podeUsarAreaOperador = user?.podeUsarAreaOperador === true;
   const tabs = [
@@ -163,16 +183,8 @@ function AppContent() {
   if (!isAuthenticated || !user) return null;
 
   return (
-    <div
-      className="min-h-screen bg-background flex flex-col md:flex-row w-full"
-      style={{
-        backgroundImage: `url(${state.fundoUrl || "/fundo.png"})`,
-        backgroundSize: "cover",
-        backgroundPosition: "center",
-        backgroundAttachment: "fixed",
-      }}
-    >
-      <div className="fixed inset-0 bg-black/40 pointer-events-none z-0" />
+    <div className="prime-shell relative min-h-screen bg-background flex flex-col md:flex-row w-full" data-ambient-paused={ambientPaused}>
+      <PrimeAtmosphere fundo={state.fundoUrl} paused={ambientPaused} />
       <Celebracao />
 
       {/* ── MOBILE HEADER (ONLY VISIBLE ON MOBILE SCREENS) ── */}
@@ -185,102 +197,30 @@ function AppContent() {
           onRefresh={handleRefreshSite}
           isRefreshing={isRefreshing}
           onChangePasswordClick={() => setIsChangePasswordOpen(true)}
+          ambientControl={<AmbientControl paused={ambientPaused} onToggle={toggleAmbient} />}
         />
       </div>
 
       {/* ── DESKTOP SIDEBAR (ONLY VISIBLE ON DESKTOP SCREENS) ── */}
-      <aside className="hidden md:flex w-72 h-screen sticky top-0 flex-col flex-shrink-0 z-20" style={{
+      <aside className="prime-sidebar hidden md:flex w-72 h-screen sticky top-0 flex-col flex-shrink-0 z-20" style={{
         background: "linear-gradient(180deg, rgba(7, 14, 32, 0.75) 0%, rgba(15, 30, 69, 0.65) 70%, rgba(5, 11, 24, 0.8) 100%)",
         backdropFilter: "blur(16px)",
         borderRight: "2px solid rgba(212,160,23,0.35)",
         boxShadow: "4px 0 30px rgba(0,0,0,0.3)",
       }}>
         {/* Sidebar Header branding */}
-        <div className="p-6 flex flex-col items-center text-center border-b border-white/5 relative">
+        <div className="prime-sidebar-brand flex items-center gap-3 border-b border-white/5 relative">
           <div className="absolute top-0 left-0 w-full h-[2px] bg-gradient-to-r from-transparent via-[#d4a017] to-transparent opacity-85" />
-          
-          <div className="relative group cursor-pointer mb-4">
-            {/* Glow externo pulsante */}
-            <div className="absolute -inset-2 rounded-2xl blur-xl opacity-50 group-hover:opacity-80 transition duration-700 animate-pulse"
-              style={{ background: "linear-gradient(135deg, #f3d078, #f97316)" }}
-            />
-            {/* Anel decorativo */}
-            <div className="absolute -inset-1 rounded-2xl opacity-60 group-hover:opacity-90 transition duration-500"
-              style={{ background: "conic-gradient(from 0deg, #f3d078, #f97316, #f3d078)", padding: "1px", borderRadius: 16 }}
-            />
-            {/* Corpo do logo */}
-            <div className="relative flex items-center justify-center"
-              style={{
-                width: 56, height: 56,
-                background: "linear-gradient(145deg, #241400, #0d0500)",
-                borderRadius: 16,
-                border: "1.5px solid rgba(243,208,120,0.65)",
-                boxShadow: "0 0 28px rgba(212,160,23,0.45), inset 0 1px 0 rgba(255,255,255,0.15)",
-              }}
-            >
-              {/* Brilho interno */}
-              <div className="absolute top-1 left-3 right-3 h-[1px]"
-                style={{ background: "linear-gradient(to right, transparent, rgba(255,255,255,0.45), transparent)" }}
-              />
-              <Crown style={{
-                color: "#ffe9a8",
-                filter: "drop-shadow(0 0 14px rgba(243,208,120,0.95)) drop-shadow(0 0 4px rgba(255,255,255,0.5))",
-              }} size={26} strokeWidth={2} className="group-hover:scale-110 transition duration-300" />
-            </div>
-          </div>
-
-          <h1 className="font-extrabold tracking-[0.2em] uppercase transition-all duration-300 text-white" style={{
-            fontSize: "1.45rem",
-            textShadow: "0 0 15px rgba(212,160,23,0.3)",
-            background: "linear-gradient(135deg, #ffffff 10%, #f3d078 50%, #ffffff 90%)",
-            WebkitBackgroundClip: "text",
-            WebkitTextFillColor: "transparent",
-            fontWeight: 900,
-          }}>
-            CAPITAL PRIME
-          </h1>
-          <div className="flex items-center gap-2 mt-1">
-            <span className="w-5 h-[1px]" style={{ background: "linear-gradient(to right, transparent, rgba(212,160,23,0.5))" }}></span>
-            <p className="text-[#d4a017] text-[0.68rem] tracking-[0.45em] font-extrabold">
-              CONTROL
-            </p>
-            <span className="w-5 h-[1px]" style={{ background: "linear-gradient(to left, transparent, rgba(212,160,23,0.5))" }}></span>
+          <PrimeEmblem />
+          <div className="min-w-0">
+            <h1 className="prime-wordmark">CAPITAL PRIME</h1>
+            <p className="prime-wordmark-sub">CONTROL</p>
           </div>
         </div>
 
         {/* Sidebar Scrollable Vertical Navigation Menu */}
-        <nav className="flex-1 overflow-y-auto px-3 py-5 space-y-1 custom-scrollbar">
-          <p className="px-3 mb-2 text-[10px] font-black uppercase tracking-[0.25em] text-white/25">Menu</p>
-          {tabs.map((tab) => {
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                onClick={() => handleTabChange(tab.id)}
-                aria-current={isActive ? "page" : undefined}
-                className={`prime-nav-item group relative flex min-h-11 w-full items-center gap-3 rounded-xl py-2.5 pl-3.5 pr-3 text-left text-[13px] font-bold uppercase tracking-wide ${
-                  isActive ? "text-[#f3d078]" : "text-white/55 hover:text-white"
-                }`}
-                style={isActive ? {
-                  background: "linear-gradient(90deg, rgba(212,160,23,0.16) 0%, rgba(212,160,23,0.04) 60%, transparent 100%)",
-                  boxShadow: "inset 0 1px 0 rgba(255,255,255,0.05)",
-                } : undefined}
-              >
-                {/* Barra de destaque (ativo) */}
-                <span aria-hidden="true" className="prime-nav-rail absolute left-0 top-1/2 h-6 w-[3px] rounded-full bg-gradient-to-b from-[#f3d078] to-[#d4a017] shadow-[0_0_10px_rgba(212,160,23,0.7)]" />
-
-                {/* Ícone em caixinha */}
-                <span aria-hidden="true" className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 [&>svg]:size-[22px] ${
-                  isActive ? "text-[#050b18]" : "text-white/45 group-hover:text-white bg-white/[0.04] group-hover:bg-white/[0.09]"
-                }`}
-                  style={isActive ? { background: "linear-gradient(135deg, #f3d078, #d4a017)", boxShadow: "0 3px 12px rgba(212,160,23,0.4)" } : undefined}
-                >
-                  {tab.icon}
-                </span>
-                <span className="truncate">{tab.label}</span>
-              </button>
-            );
-          })}
+        <nav className="prime-side-nav flex-1 min-h-0 overflow-y-auto custom-scrollbar">
+          <PrimeNavigation tabs={tabs} activeTab={activeTab} onSelect={handleTabChange} />
         </nav>
 
         {/* Sidebar Footer with user info & quick actions */}
@@ -364,6 +304,7 @@ function AppContent() {
             </button>
           </div>
 
+          <AmbientControl paused={ambientPaused} onToggle={toggleAmbient} />
           {/* status: online + atualizações globais automáticas */}
           <div className="flex items-center justify-center gap-1.5 pt-0.5">
             <span className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: "#22c55e", boxShadow: "0 0 6px rgba(34,197,94,0.9)" }} />
@@ -507,6 +448,7 @@ function HeaderWithThemeToggle({
   onRefresh,
   isRefreshing,
   onChangePasswordClick,
+  ambientControl,
 }: {
   nomeApp: string;
   activeTab: string;
@@ -515,6 +457,7 @@ function HeaderWithThemeToggle({
   onRefresh: () => void;
   isRefreshing: boolean;
   onChangePasswordClick: () => void;
+  ambientControl: React.ReactNode;
 }) {
   const { theme, toggleTheme } = useTheme();
   const { logout, user } = useAuth();
@@ -665,7 +608,7 @@ function HeaderWithThemeToggle({
           </button>
 
           <div className="md:hidden">
-            <MobileNav tabs={tabs} activeTab={activeTab} onTabChange={onTabChange} />
+            <MobileNav tabs={tabs} activeTab={activeTab} onTabChange={onTabChange} ambientControl={ambientControl} />
           </div>
         </div>
 

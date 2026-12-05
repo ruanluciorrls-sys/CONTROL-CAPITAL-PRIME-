@@ -84,12 +84,29 @@ describe("fade global de paginas", () => {
     fixtures.podeUsarAreaOperador = false;
     fixtures.role = "user";
     localStorage.removeItem("lastActiveTab");
+    localStorage.removeItem("prime-ambient-pause");
     motion = Object.assign(new EventTarget(), { matches: false });
     vi.stubGlobal("matchMedia", vi.fn(() => motion));
     Object.defineProperty(Element.prototype, "animate", {
       configurable: true,
       value: animate,
     });
+  });
+
+  it("agrupa a navegacao e conserva a pausa ambiente ao recarregar", async () => {
+    const view = render(<App />);
+    await screen.findByRole("heading", { name: "Saldo: 10" });
+    const nav = within(screen.getByRole("navigation"));
+    expect(within(nav.getByRole("group", { name: "Visão geral" })).getByRole("button", { name: "Faturamento" })).toBeInTheDocument();
+    expect(within(nav.getByRole("group", { name: "Operações" })).getByRole("button", { name: "Minhas Operações" })).toBeInTheDocument();
+    expect(nav.queryByRole("group", { name: "Gestão" })).not.toBeInTheDocument();
+    const toggle = screen.getByRole("button", { name: "Pausar movimento ambiente" });
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    expect(document.querySelector(".prime-atmosphere")).toHaveAttribute("data-paused", "true");
+    view.unmount();
+    render(<App />);
+    expect(screen.getByRole("button", { name: "Pausar movimento ambiente" })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("oculta Operadores do menu e do Dashboard quando o admin desliga a visualização", async () => {

@@ -7,6 +7,16 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 > 🤖 **Para IAs**: antes de mexer no código, leia o [`AGENTS.md`](AGENTS.md) — ele tem a arquitetura, os conceitos do domínio (meta, ciclo, cooperação, prazo), os **bugs conhecidos / dívida técnica** e o **roadmap priorizado** de melhorias futuras.
 
+## [1.43.0] - 2026-12-05
+
+### Adicionado
+- Fundo padrão com duas camadas de estrelas animadas, com opção de pausa por navegador e respeito à preferência de movimento reduzido. A imagem de fundo personalizada continua disponível.
+- Ícones próprios e grupos de navegação iguais no computador e no celular.
+
+### Alterado
+- Lucro do mês em destaque no Dashboard, com coroa flutuante sem mover valores. A Meta Global ganha destaque visual no Faturamento e o login usa o emblema com profundidade.
+- Minhas Operações ganha um cabeçalho, sem mudar o tamanho das linhas, a edição por teclado ou os cálculos. Sem mudanças de acesso ou de API.
+
 ## [1.42.0] - 2026-12-05
 
 ### Adicionado

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { trpc } from "@/lib/trpc";
+import { PrimeAtmosphere, PrimeEmblem } from "@/components/PrimeAtmosphere";
 
 export default function Login() {
   const [email, setEmail] = useState("");
@@ -26,19 +27,12 @@ export default function Login() {
 
   return (
     <div className="login-page">
-      {/* Animated background */}
-      <div className="login-bg">
-        <div className="login-orb login-orb-1" />
-        <div className="login-orb login-orb-2" />
-        <div className="login-orb login-orb-3" />
-      </div>
+      <PrimeAtmosphere paused />
 
       <div className="login-card">
         {/* Logo / Brand */}
         <div className="login-brand">
-          <div className="login-logo prime-login-emblem">
-            <img src="/icon.svg" alt="" width="44" height="44" />
-          </div>
+          <PrimeEmblem />
           <div>
             <h1 className="login-title">CAPITAL PRIME</h1>
             <p className="login-subtitle">CONTROL</p>

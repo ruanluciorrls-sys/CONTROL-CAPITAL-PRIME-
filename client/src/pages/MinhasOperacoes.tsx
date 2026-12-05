@@ -22,6 +22,10 @@ export default function MinhasOperacoes() {
 
   return (
     <div className="operacoes-legiveis flex flex-col h-full min-w-0 space-y-4">
+      <header className="prime-operations-head">
+        <p className="prime-section-kicker">Área de trabalho</p>
+        <h1>Minhas Operações</h1>
+      </header>
       {/* Abas Superiores */}
       <div className="operacoes-abas flex gap-2 overflow-x-auto pb-2 border-b border-border hide-scrollbar">
         {subTabs.map((tab) => (

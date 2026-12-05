@@ -1,18 +1,14 @@
-import React from "react";
 import { Menu, X } from "lucide-react";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useId, useRef, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import InstallButton from "@/components/InstallButton";
-
-interface Tab {
-  id: string;
-  label: string;
-  icon: React.ReactNode;
-}
+import { PrimeNavigation, type PrimeTab } from "@/components/PrimeNavigation";
 
 interface MobileNavProps {
-  tabs: Tab[];
+  tabs: PrimeTab[];
   activeTab: string;
   onTabChange: (tabId: string) => void;
+  ambientControl?: ReactNode;
 }
 
 /**
@@ -24,8 +20,17 @@ export default function MobileNav({
   tabs,
   activeTab,
   onTabChange,
+  ambientControl,
 }: MobileNavProps) {
   const [isMobileOpen, setIsMobileOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const menuId = useId();
+
+  function fechar() {
+    setIsMobileOpen(false);
+    trigger.current?.focus({ preventScroll: true });
+  }
 
   // Fechar menu ao mudar de aba
   useEffect(() => {
@@ -36,11 +41,12 @@ export default function MobileNav({
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        setIsMobileOpen(false);
+        fechar();
       }
     };
 
     if (isMobileOpen) {
+      closeButton.current?.focus({ preventScroll: true });
       document.addEventListener("keydown", handleEscape);
       return () => document.removeEventListener("keydown", handleEscape);
     }
@@ -50,28 +56,31 @@ export default function MobileNav({
     <>
       {/* Mobile Menu Button */}
       <button
+        ref={trigger}
+        type="button"
         onClick={() => setIsMobileOpen(!isMobileOpen)}
         className="md:hidden p-2 rounded-xl transition-all min-h-[42px] min-w-[42px] flex items-center justify-center hover:scale-105 active:scale-95"
         style={{ color: "#d4a017", background: "rgba(212,160,23,0.08)", border: "1px solid rgba(212,160,23,0.2)" }}
         aria-label={isMobileOpen ? "Fechar menu" : "Abrir menu"}
         aria-expanded={isMobileOpen}
+        aria-controls={isMobileOpen ? menuId : undefined}
       >
         {isMobileOpen ? <X size={22} /> : <Menu size={22} />}
       </button>
 
       {/* Mobile Menu Overlay */}
-      {isMobileOpen && (
+      {isMobileOpen && createPortal(
         <>
           {/* Backdrop */}
           <div
-            className="fixed inset-0 z-40 md:hidden"
+            className="fixed inset-0 z-50 md:hidden"
             style={{ background: "rgba(0,0,0,0.7)", backdropFilter: "blur(4px)" }}
-            onClick={() => setIsMobileOpen(false)}
+            onClick={fechar}
             aria-hidden="true"
           />
 
           {/* Menu Panel */}
-          <div className="prime-mobile-panel fixed left-0 right-0 top-0 z-50 max-h-screen overflow-y-auto md:hidden"
+          <div id={menuId} className="prime-mobile-panel prime-mobile-drawer fixed right-0 top-0 z-[51] overflow-y-auto md:hidden"
             style={{
               background: "linear-gradient(180deg, #070e20, #0a1628)",
               borderBottom: "2px solid rgba(212,160,23,0.35)",
@@ -85,8 +94,8 @@ export default function MobileNav({
               <span className="text-sm font-black tracking-widest uppercase"
                 style={{ background: "linear-gradient(135deg, #ffffff, #f3d078)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}
               >Menu</span>
-              <button onClick={() => setIsMobileOpen(false)}
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-white/40 hover:text-white/80 hover:bg-white/10 transition-colors"
+              <button ref={closeButton} type="button" onClick={fechar} aria-label="Fechar navegação"
+                className="size-11 rounded-lg flex items-center justify-center text-white/65 hover:text-white hover:bg-white/10 transition-colors"
               >
                 <X size={18} />
               </button>
@@ -97,33 +106,15 @@ export default function MobileNav({
               <InstallButton />
             </div>
 
-            <nav className="flex flex-col p-2 gap-1">
-              {tabs.map((tab) => {
-                const isActive = activeTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    onClick={() => onTabChange(tab.id)}
-                    className="flex items-center gap-3 px-4 py-3.5 rounded-xl font-bold text-xs uppercase tracking-wider transition-all text-left min-h-[52px]"
-                    style={isActive ? {
-                      background: "rgba(212,160,23,0.12)",
-                      color: "#d4a017",
-                      borderLeft: "3px solid #d4a017",
-                    } : {
-                      color: "rgba(255,255,255,0.6)",
-                      borderLeft: "3px solid transparent",
-                    }}
-                    aria-current={isActive ? "page" : undefined}
-                  >
-                    <span className="flex-shrink-0" style={{ color: isActive ? "#d4a017" : "rgba(255,255,255,0.4)" }}>{tab.icon}</span>
-                    <span className="flex-1">{tab.label}</span>
-                    {isActive && <span className="w-1.5 h-1.5 rounded-full bg-[#d4a017]" />}
-                  </button>
-                );
-              })}
+            <nav aria-label="Navegação móvel" className="prime-side-nav">
+              <PrimeNavigation tabs={tabs} activeTab={activeTab} onSelect={(id) => {
+                fechar();
+                onTabChange(id);
+              }} />
             </nav>
+            {ambientControl && <div className="px-4 pb-4">{ambientControl}</div>}
           </div>
-        </>
+        </>, document.body
       )}
     </>
   );

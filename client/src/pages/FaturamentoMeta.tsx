@@ -37,7 +37,7 @@ export function ProgressoFaturamento({ progresso, compacto = false }: { progress
           { label: "Resultado", valor: progresso.resultado },
           { label: progresso.atingida ? "Acima da meta" : "Falta", valor: progresso.atingida ? progresso.ultrapassou : progresso.falta },
         ].map(item => <div key={item.label} className="rounded-xl bg-white/5 p-3">
-          <dt className="text-xs text-white/70">{item.label}</dt><dd className="break-words text-lg font-black">{moeda.format(item.valor)}</dd>
+          <dt className="text-xs text-white/70">{item.label}</dt><dd className="break-words text-lg font-black tabular-nums">{moeda.format(item.valor)}</dd>
         </div>)}
       </dl>}
   </div>;
@@ -65,10 +65,10 @@ export default function FaturamentoMeta({ acoes, progresso, hoje, periodo }: {
   }
   const datas = rascunho?.data && rascunho.tipo === "7dias"
     ? metaFaturamentoInput.safeParse({ tipo: rascunho.tipo, data: rascunho.data, valorCentavos: 1 }) : null;
-  return <section aria-label="Meta de faturamento" className="min-w-0 space-y-4 rounded-3xl border border-[#d4a017]/25 bg-gradient-to-br from-[#111b32] to-[#070e20] p-5">
+  return <section aria-label="Meta de faturamento" className="prime-global-goal min-w-0 space-y-4 rounded-3xl border p-5">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h3 className="flex items-center gap-2 text-lg font-black"><Target size={19} className="text-[#f3d078]" /> Meta Global</h3>
+        <h3 className="flex items-center gap-2 text-xl font-extrabold tracking-tight"><Target size={20} className="text-[#f3d078]" aria-hidden="true" /> Meta Global</h3>
         <p className="text-sm text-white/65">{meta ? nomes[meta.tipo] + " · Resultado confirmado antes das despesas" : "Defina o valor e o período da sua meta."}</p>
       </div>
       {!rascunho && !acoes.consulta.isPending && !acoes.consulta.isError && <button type="button"

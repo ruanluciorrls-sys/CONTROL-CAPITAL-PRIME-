@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import PrimeEntrada from "@/components/PrimeEntrada";
+import { PrimeEmblem } from "@/components/PrimeAtmosphere";
 import { valorRecebidoDoReembolso } from "@shared/reembolso";
 import { resumirReceitasManuais } from "@shared/receitas-manuais";
 import { useApp } from "@/contexts/AppContext";
@@ -126,48 +127,34 @@ export default function Dashboard({ mostrarOperadores = false }: { mostrarOperad
   return (
     <div ref={entrada} className="min-h-screen p-4 md:p-6">
       <PrimeEntrada scope={entrada} />
-      <style>{`
-        @keyframes dashShine { 0% { transform: translateX(-60%) skewX(-16deg); } 60%,100% { transform: translateX(360%) skewX(-16deg); } }
-        .dash-shine { animation: dashShine 7s ease-in-out infinite; }
-        @keyframes dashAura { 0%,100% { opacity: .07; transform: scale(1); } 50% { opacity: .14; transform: scale(1.08); } }
-        .dash-aura { animation: dashAura 5s ease-in-out infinite; }
-      `}</style>
       <div className="max-w-7xl mx-auto space-y-6">
 
 
         {/* Lucro em Caixa — card principal */}
-        <div data-prime-entrada="intro" className="relative overflow-hidden rounded-3xl p-6 md:p-8 border border-emerald-500/15 group transition-colors duration-300 hover:border-emerald-500/30"
-          style={{ background: "linear-gradient(145deg, #070e20 0%, #071a12 100%)" }}
-        >
-          {/* Linhas decorativas */}
-          <div className="absolute top-0 left-0 w-full h-[1px]"
-            style={{ background: "linear-gradient(to right, transparent, rgba(74,222,128,0.4), transparent)" }} />
-          <div className="dash-aura absolute -right-20 -top-20 w-64 h-64 rounded-full pointer-events-none"
-            style={{ background: "radial-gradient(circle, #4ade80, transparent)" }} />
-          {/* Reflexo animado */}
-          <div className="absolute inset-0 pointer-events-none overflow-hidden rounded-3xl">
-            <div className="dash-shine absolute -inset-y-4 left-0 w-1/4"
-              style={{ background: "linear-gradient(90deg, transparent, rgba(74,222,128,0.06), transparent)" }} />
+        <div data-prime-entrada="intro" className="prime-profit-card relative overflow-hidden rounded-3xl p-6 md:p-8 border border-[#e2b95e]/25">
+          <div className="prime-profit-decoration" aria-hidden="true">
+            <PrimeEmblem />
           </div>
 
           <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-            <div className="flex-1">
+            <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 mb-3">
-                <div className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-emerald-400/60">Lucro do Mês · {nomeMes}</p>
+                <div className="w-1.5 h-1.5 rounded-full bg-[#efcf8a]" aria-hidden="true" />
+                <p className="prime-profit-label">Lucro do Mês · {nomeMes}</p>
               </div>
-              <p className="text-5xl md:text-6xl font-black tracking-tighter mb-2"
+              <p className="prime-profit-value font-black tabular-nums tracking-tighter mb-2"
                 style={{
-                  background: "linear-gradient(135deg, #a7f3c8 0%, #4ade80 55%, #22d3a5 100%)",
+                  background: lucroCaixa < 0
+                    ? "linear-gradient(135deg, #ffd4d4, #f87171)"
+                    : "linear-gradient(135deg, #b4f5d0, #60dc93 65%, #42cea2)",
                   WebkitBackgroundClip: "text",
                   backgroundClip: "text",
                   WebkitTextFillColor: "transparent",
-                  filter: "drop-shadow(0 0 26px rgba(74,222,128,0.35))",
                 }}
               >
                 R$ {lucroCaixa.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
               </p>
-              <p className="text-xs text-white/25">Lucro do mês atual (relatórios + receitas) · histórico no Faturamento</p>
+              <p className="max-w-[39ch] text-sm text-slate-300">Lucro do mês atual (relatórios + receitas) · histórico no Faturamento</p>
 
               {/* Gasto/Despesa + Lucro Real */}
               {gastosDoMes > 0 && (
@@ -240,7 +227,7 @@ export default function Dashboard({ mostrarOperadores = false }: { mostrarOperad
         <div data-prime-entrada="rolagem">
           <div className="flex items-center gap-2 mb-4">
             <div className="w-1 h-4 rounded-full" style={{ background: "#d4a017" }} />
-            <h2 className="text-sm font-black text-white/70 uppercase tracking-wider">Métricas Principais</h2>
+            <h2 className="text-base font-extrabold text-slate-100 tracking-wide">Métricas principais</h2>
           </div>
           <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
             {metricas.map((m, i) => {
