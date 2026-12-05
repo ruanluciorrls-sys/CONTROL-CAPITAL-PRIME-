@@ -7,6 +7,11 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 > 🤖 **Para IAs**: antes de mexer no código, leia o [`AGENTS.md`](AGENTS.md) — ele tem a arquitetura, os conceitos do domínio (meta, ciclo, cooperação, prazo), os **bugs conhecidos / dívida técnica** e o **roadmap priorizado** de melhorias futuras.
 
+## [1.43.1] - 2026-12-05
+
+### Corrigido
+- Estrelas também se movem sobre o papel de parede enviado pelo servidor, sem substituir a imagem. O papel de parede ganha movimento suave, e a pausa e o movimento reduzido continuam funcionando.
+
 ## [1.43.0] - 2026-12-05
 
 ### Adicionado

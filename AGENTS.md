@@ -2,11 +2,11 @@
 
 > **Leia este arquivo inteiro antes de mexer no código.** Ele existe para que qualquer IA (Claude, GPT, Gemini, etc.) consiga continuar o trabalho sem quebrar nada e sem precisar redescobrir tudo. Mantenha-o atualizado quando fizer mudanças estruturais.
 
-Última atualização: **2026-12-05** · Versão do app: **1.43.0** (ver [`CHANGELOG.md`](CHANGELOG.md)).
+Última atualização: **2026-12-05** · Versão do app: **1.43.1** (ver [`CHANGELOG.md`](CHANGELOG.md)).
 
 O layout comum mantém a rolagem nativa e a transição de rota em `PageFade`. As cenas GSAP ficam restritas às páginas carregadas sob demanda e respeitam movimento reduzido. Não esconda conteúdo aguardando animação nem condicione ações ou salvamento a ela.
 
-`PrimeNavigation` compartilha ícones e grupos entre desktop e mobile, depois da filtragem de acesso em `App`. `PrimeAtmosphere` só anima o fundo padrão e não sobrepõe imagens personalizadas. A preferência de pausa é visual e fica no navegador, não nos dados da conta.
+`PrimeNavigation` compartilha ícones e grupos entre desktop e mobile, depois da filtragem de acesso em `App`. `PrimeAtmosphere` mantém o papel de parede do servidor e anima as estrelas acima dele. A preferência de pausa é visual e fica no navegador, não nos dados da conta.
 
 ---
 

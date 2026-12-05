@@ -10,23 +10,28 @@
     linear-gradient(145deg, #060913, #03050b 80%);
 }
 
-.prime-atmosphere[data-custom="true"] {
-  background: linear-gradient(#0006, #0006), var(--prime-custom-bg) center / cover no-repeat, #060913;
+.prime-wallpaper {
+  position: absolute;
+  inset: -12px;
+  background: linear-gradient(#05091270, #05091280), var(--prime-custom-bg) center / cover no-repeat;
+  animation: prime-wallpaper-drift 36s ease-in-out -7s infinite alternate;
 }
 
-.prime-star-drift { position: absolute; inset: -48px; background-repeat: repeat; }
+.prime-star-drift { position: absolute; inset: -64px; background-repeat: repeat; }
 .prime-stars-far {
   background-image: url("/prime-stars-far.svg");
   opacity: .8;
-  animation: prime-star-travel-far 53s ease-in-out infinite alternate;
+  animation: prime-star-travel-far 32s ease-in-out -7s infinite alternate;
 }
 .prime-stars-near {
   background-image: url("/prime-stars-near.svg");
-  opacity: .73;
-  animation: prime-star-travel-near 38s ease-in-out infinite alternate;
+  opacity: .87;
+  animation: prime-star-travel-near 19s ease-in-out -6s infinite alternate;
 }
-@keyframes prime-star-travel-far { from { transform: translate(0, 0); } to { transform: translate(21px, -32px); } }
-@keyframes prime-star-travel-near { from { transform: translate(4px, -5px); } to { transform: translate(-34px, 40px); } }
+.prime-atmosphere[data-custom="true"] .prime-stars-far { opacity: .65; }
+@keyframes prime-wallpaper-drift { from { transform: translate(-4px, 5px) scale(1); } to { transform: translate(6px, -6px) scale(1.025); } }
+@keyframes prime-star-travel-far { from { transform: translate(0, 0); } to { transform: translate(28px, -37px); } }
+@keyframes prime-star-travel-near { from { transform: translate(4px, -5px); } to { transform: translate(-46px, 51px); } }
 
 .prime-side-nav { padding: 14px; }
 .prime-sidebar-brand { padding: 20px 16px; }
@@ -213,7 +218,7 @@
 }
 .prime-operations-head h1 { margin-top: 3px; font-size: clamp(1.35rem, 2.5vw, 2rem); font-weight: 800; }
 
-.prime-atmosphere[data-paused="true"] .prime-star-drift,
+.prime-atmosphere[data-paused="true"] :is(.prime-star-drift, .prime-wallpaper),
 .prime-shell[data-ambient-paused="true"] .prime-profit-decoration .prime-medallion {
   animation-play-state: paused;
 }
@@ -221,6 +226,7 @@
   .prime-profit-decoration { right: -51px; bottom: -88px; opacity: .55; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .prime-star-drift, .prime-profit-decoration .prime-medallion { animation: none; }
+  .prime-wallpaper { inset: 0; }
+  .prime-wallpaper, .prime-star-drift, .prime-profit-decoration .prime-medallion { animation: none; }
   .prime-global-goal { transition: none; }
 }
