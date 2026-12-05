@@ -30,7 +30,7 @@ export default function BlocoNotas() {
           <NotebookPen size={21} aria-hidden="true" />
         </span>
         <div>
-          <h2 id={id + "-titulo"} className="text-xl font-bold">Bloco de notas</h2>
+          <h2 id={id + "-titulo"} className="prime-page-heading text-xl font-bold">Bloco de notas</h2>
           <p className="mt-1 text-sm text-white/75">Anote lembretes, ideias ou pendências da operação.</p>
         </div>
       </div>

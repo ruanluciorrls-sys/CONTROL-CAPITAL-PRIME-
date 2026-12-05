@@ -1,4 +1,5 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import PrimeEntrada from "@/components/PrimeEntrada";
 import { valorRecebidoDoReembolso } from "@shared/reembolso";
 import { resumirReceitasManuais } from "@shared/receitas-manuais";
 import { useApp } from "@/contexts/AppContext";
@@ -10,6 +11,7 @@ import { navigateToTab } from "@/lib/navigate";
 
 export default function Dashboard({ mostrarOperadores = false }: { mostrarOperadores?: boolean }) {
   const { state } = useApp();
+  const entrada = useRef<HTMLDivElement>(null);
 
   // Relógio ao vivo
   const [agora, setAgora] = useState(new Date());
@@ -122,7 +124,8 @@ export default function Dashboard({ mostrarOperadores = false }: { mostrarOperad
   ];
 
   return (
-    <div className="min-h-screen p-4 md:p-6">
+    <div ref={entrada} className="min-h-screen p-4 md:p-6">
+      <PrimeEntrada scope={entrada} />
       <style>{`
         @keyframes dashShine { 0% { transform: translateX(-60%) skewX(-16deg); } 60%,100% { transform: translateX(360%) skewX(-16deg); } }
         .dash-shine { animation: dashShine 7s ease-in-out infinite; }
@@ -133,7 +136,7 @@ export default function Dashboard({ mostrarOperadores = false }: { mostrarOperad
 
 
         {/* Lucro em Caixa — card principal */}
-        <div className="relative overflow-hidden rounded-3xl p-6 md:p-8 border border-emerald-500/15 group transition-all duration-300 hover:border-emerald-500/30"
+        <div data-prime-entrada="intro" className="relative overflow-hidden rounded-3xl p-6 md:p-8 border border-emerald-500/15 group transition-colors duration-300 hover:border-emerald-500/30"
           style={{ background: "linear-gradient(145deg, #070e20 0%, #071a12 100%)" }}
         >
           {/* Linhas decorativas */}
@@ -234,7 +237,7 @@ export default function Dashboard({ mostrarOperadores = false }: { mostrarOperad
         {mostrarOperadores && <ResultadoEquipeDashboard />}
 
         {/* Métricas */}
-        <div>
+        <div data-prime-entrada="rolagem">
           <div className="flex items-center gap-2 mb-4">
             <div className="w-1 h-4 rounded-full" style={{ background: "#d4a017" }} />
             <h2 className="text-sm font-black text-white/70 uppercase tracking-wider">Métricas Principais</h2>
@@ -284,7 +287,7 @@ export default function Dashboard({ mostrarOperadores = false }: { mostrarOperad
         </div>
 
         {/* Lançamentos de Hoje */}
-        <div className="rounded-2xl p-5 border border-white/8 relative overflow-hidden"
+        <div data-prime-entrada="rolagem" className="rounded-2xl p-5 border border-white/8 relative overflow-hidden"
           style={{ 
             background: "linear-gradient(135deg, rgba(8, 14, 32, 0.95) 0%, rgba(12, 21, 36, 0.85) 100%)",
             backdropFilter: "blur(10px)"
@@ -402,7 +405,9 @@ export default function Dashboard({ mostrarOperadores = false }: { mostrarOperad
         )}
 
         {/* Calendário */}
-        <DashboardCalendar plataformas={plataformas} />
+        <div data-prime-entrada="rolagem">
+          <DashboardCalendar plataformas={plataformas} />
+        </div>
       </div>
     </div>
   );

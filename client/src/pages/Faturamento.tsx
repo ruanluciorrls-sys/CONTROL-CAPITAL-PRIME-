@@ -1,4 +1,5 @@
 import React, { lazy, Suspense, useState, useEffect, useRef } from "react";
+import PrimeEntrada from "@/components/PrimeEntrada";
 import { valorRecebidoDoReembolso } from "@shared/reembolso";
 import { trpc } from "@/lib/trpc";
 import { celebrar } from "@/lib/celebrar";
@@ -97,6 +98,7 @@ export default function Faturamento() {
     setEditorReceita({ receita });
   };
   const [activeTab, setActiveTab] = useState("visao-geral");
+  const entrada = useRef<HTMLDivElement>(null);
   const [period, setPeriod] = useState<keyof typeof rotulosPeriodo>("mes");
   const [showApresentacao, setShowApresentacao] = useState(false);
   const [historico, setHistorico] = useState<HistoricoMes[]>(() => {
@@ -496,7 +498,8 @@ export default function Faturamento() {
   );
 
   return (
-    <div className="min-h-screen text-white p-4 md:p-6 font-sans">
+    <div ref={entrada} className="min-h-screen text-white p-4 md:p-6 font-sans">
+      <PrimeEntrada scope={entrada} fase={activeTab} />
       <div className="max-w-7xl mx-auto space-y-5">
 
         {/* Header */}
@@ -603,7 +606,7 @@ export default function Faturamento() {
         {activeTab === "visao-geral" && (
           <>
             {/* Top Grid: Main + Stats */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div data-prime-entrada="intro" className="grid grid-cols-1 lg:grid-cols-3 gap-4">
               {/* Main Revenue Card */}
               <div className="lg:col-span-2 rounded-3xl p-6 md:p-8 relative overflow-hidden flex flex-col justify-between min-h-[220px]"
                 style={{
@@ -740,7 +743,7 @@ export default function Faturamento() {
 
             <div className="grid items-start gap-4 lg:grid-cols-2">
               <FaturamentoMeta acoes={acoesMeta} progresso={progresso} hoje={diaHoje} periodo={period === "total" ? "acumulada" : period} />
-              <section aria-label="Performance da Operação" className="min-w-0 space-y-4 rounded-3xl border border-white/10 bg-gradient-to-br from-[#0c1524] to-[#070e20] p-5">
+              <section data-prime-entrada="rolagem" aria-label="Performance da Operação" className="min-w-0 space-y-4 rounded-3xl border border-white/10 bg-gradient-to-br from-[#0c1524] to-[#070e20] p-5">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <h3 className="flex items-center gap-2 text-lg font-black"><Activity size={19} className="text-[#f3d078]" /> Performance da Operação</h3>
@@ -1023,7 +1026,7 @@ export default function Faturamento() {
 
             {/* Lista de receitas manuais do período */}
             {receitasNoPeriodo.length > 0 && (
-              <section aria-label="Receitas manuais" className="rounded-2xl border border-[#d4a017]/15 p-4" style={{ background: "rgba(212,160,23,0.04)" }}>
+              <section data-prime-entrada="rolagem" aria-label="Receitas manuais" className="rounded-2xl border border-[#d4a017]/15 p-4" style={{ background: "rgba(212,160,23,0.04)" }}>
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#d4a017]/15 pb-2">
                   <h3 className="text-sm font-bold text-[#f3d078]">
                     Receitas manuais {financeMonthSel ? `· ${getMesLabel(financeMonthSel)}` : "· período"}

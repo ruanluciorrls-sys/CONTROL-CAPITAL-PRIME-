@@ -233,6 +233,89 @@ it("registra montante de referência opcional sem somá-lo ao valor da receita",
   })));
 });
 
+it("combina atalhos e datas personalizadas com os filtros do histórico de Blogueiros", () => {
+  vi.setSystemTime(new Date("2026-12-01T15:00:00Z"));
+  try {
+    const base = { descricao: "", jogos: "", casaId: null, origem: "blogueiros" as const };
+    dados.receitas = [
+      { ...base, id: "hoje", data: "2026-12-01", casaNome: "Casa de hoje", valor: "30.00", tipoReceita: "montante" },
+      { ...base, id: "antiga", data: "2026-11-24", casaNome: "Casa anterior", valor: "9.00" },
+      { ...base, id: "ontem", data: "2026-11-30", casaNome: "Casa de ontem", valor: "-8.00", tipoReceita: "dep" },
+      { ...base, id: "semana", data: "2026-11-25", casaNome: "Casa da semana", valor: "5.00", tipoReceita: "montante" },
+    ];
+    render(<BlogueirosBonus />);
+    const historico = within(screen.getByRole("region", { name: "Diário de receitas e prejuízos" }));
+    const totais = within(screen.getByRole("region", { name: "Totais do período" }));
+    const casa = (nome: string) => historico.queryByRole("button", { name: "Consultar lançamento: " + nome });
+    fireEvent.click(historico.getByRole("button", { name: "Hoje" }));
+    expect(casa("Casa de hoje")).toBeInTheDocument();
+    expect(casa("Casa de ontem")).not.toBeInTheDocument();
+    fireEvent.click(historico.getByRole("button", { name: "Ontem" }));
+    expect(casa("Casa de hoje")).not.toBeInTheDocument();
+    expect(casa("Casa de ontem")).toBeInTheDocument();
+    expect(historico.getByRole("heading", { name: "30/11/2026" })).toBeInTheDocument();
+    fireEvent.click(historico.getByRole("button", { name: "Últimos 7 dias" }));
+    expect(casa("Casa da semana")).toBeInTheDocument();
+    expect(casa("Casa anterior")).not.toBeInTheDocument();
+    fireEvent.click(historico.getByRole("button", { name: "Mês atual" }));
+    expect(casa("Casa de hoje")).toBeInTheDocument();
+    expect(casa("Casa de ontem")).not.toBeInTheDocument();
+    fireEvent.click(historico.getByRole("button", { name: "Escolher data" }));
+    fireEvent.change(historico.getByLabelText("Data escolhida"), { target: { value: "2026-11-24" } });
+    fireEvent.click(historico.getByRole("button", { name: "Aplicar data" }));
+    expect(casa("Casa anterior")).toBeInTheDocument();
+    expect(casa("Casa da semana")).not.toBeInTheDocument();
+    fireEvent.click(historico.getByRole("button", { name: "Escolher período" }));
+    fireEvent.change(historico.getByLabelText("Data inicial"), { target: { value: "2026-11-30" } });
+    fireEvent.change(historico.getByLabelText("Data final"), { target: { value: "2026-11-25" } });
+    fireEvent.click(historico.getByRole("button", { name: "Aplicar período" }));
+    expect(historico.getByRole("alert")).toHaveTextContent("A data final não pode ser anterior à inicial.");
+    expect(casa("Casa anterior")).toBeInTheDocument();
+    fireEvent.change(historico.getByLabelText("Data inicial"), { target: { value: "2026-11-25" } });
+    fireEvent.change(historico.getByLabelText("Data final"), { target: { value: "2026-11-30" } });
+    fireEvent.click(historico.getByRole("button", { name: "Aplicar período" }));
+    expect(casa("Casa de ontem")).toBeInTheDocument();
+    expect(casa("Casa da semana")).toBeInTheDocument();
+    expect(casa("Casa de hoje")).not.toBeInTheDocument();
+    expect(totais.getByText("25/11/2026 a 30/11/2026")).toBeInTheDocument();
+    expect(totais.getByText(/-R\$\s*3,00/)).toBeInTheDocument();
+    fireEvent.change(historico.getByRole("combobox", { name: "Tipo" }), { target: { value: "dep" } });
+    expect(casa("Casa de ontem")).toBeInTheDocument();
+    expect(casa("Casa da semana")).not.toBeInTheDocument();
+    expect(totais.getByText(/-R\$\s*3,00/)).toBeInTheDocument();
+    fireEvent.click(historico.getByRole("button", { name: "Limpar filtros" }));
+    expect(casa("Casa de hoje")).toBeInTheDocument();
+    expect(casa("Casa anterior")).toBeInTheDocument();
+  } finally { vi.useRealTimers(); }
+});
+
+it("comemora uma nova receita confirmada no diário sem comemorar prejuízo ou falha", async () => {
+  const evento = vi.fn();
+  window.addEventListener("cpa-celebrar", evento);
+  try {
+    dados.criarReceita.mockRejectedValueOnce(new Error("Servidor indisponível"));
+    render(<BlogueirosBonus />);
+    fireEvent.click(screen.getByRole("button", { name: "Ontem" }));
+    fireEvent.click(screen.getByRole("button", { name: "Adicionar receita" }));
+    const receita = within(screen.getByRole("dialog", { name: "Adicionar receita" }));
+    fireEvent.change(receita.getByLabelText("Valor (R$)"), { target: { value: "75,00" } });
+    fireEvent.click(receita.getByRole("button", { name: "Adicionar receita" }));
+    expect(await receita.findByRole("alert")).toHaveTextContent("Servidor indisponível");
+    expect(evento).not.toHaveBeenCalled();
+    fireEvent.click(receita.getByRole("button", { name: "Adicionar receita" }));
+    await waitFor(() => expect(evento).toHaveBeenCalledTimes(1));
+    expect(evento.mock.calls[0][0].detail).toEqual({ valor: 75, mensagem: "Receita adicionada!" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "Ontem" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Registrar prejuízo" }));
+    const perda = within(screen.getByRole("dialog", { name: "Registrar prejuízo" }));
+    fireEvent.change(perda.getByLabelText("Valor (R$)"), { target: { value: "30" } });
+    fireEvent.click(perda.getByRole("button", { name: "Registrar prejuízo" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(evento).toHaveBeenCalledTimes(1);
+  } finally { window.removeEventListener("cpa-celebrar", evento); }
+});
+
 it("reinicia a meta diária na virada de Brasília com o painel aberto, sem mudar o alvo", () => {
   vi.setSystemTime(new Date("2026-12-04T02:59:59Z"));
   try {

@@ -71,7 +71,7 @@ export default function MobileNav({
           />
 
           {/* Menu Panel */}
-          <div className="fixed left-0 right-0 top-0 z-50 md:hidden overflow-y-auto max-h-screen"
+          <div className="prime-mobile-panel fixed left-0 right-0 top-0 z-50 max-h-screen overflow-y-auto md:hidden"
             style={{
               background: "linear-gradient(180deg, #070e20, #0a1628)",
               borderBottom: "2px solid rgba(212,160,23,0.35)",

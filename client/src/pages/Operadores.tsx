@@ -80,7 +80,7 @@ export default function Operadores({ gestor }: { gestor: boolean }) {
       <header className={painel + (gestor ? " border-[#d4a017]/35 bg-gradient-to-r from-[#101e38] to-[#0a1223] text-white" : " border-[#d4a017]/30")}>
         <div className="flex items-center gap-3">
           {gestor ? <Users className="text-[#d4a017]" /> : <ClipboardCheck className="text-[#d4a017]" />}
-          <h2 className="text-2xl font-black">{gestor ? "Operadores" : "Metas recebidas"}</h2>
+          <h2 className="prime-page-heading text-2xl font-black">{gestor ? "Operadores" : "Metas recebidas"}</h2>
           <span className="rounded-full border border-[#d4a017]/40 px-2 py-1 text-xs font-bold text-[#d4a017]">Piloto</span>
         </div>
         <p className={"mt-2 text-sm " + (gestor ? "text-white/75" : "text-muted-foreground")}>

@@ -27,7 +27,8 @@ export function ProgressoFaturamento({ progresso, compacto = false }: { progress
     </div>
     <div role="progressbar" aria-label="Progresso da meta" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, progresso.percentual)}
       className="h-2.5 overflow-hidden rounded-full bg-white/10">
-      <div className="h-full rounded-full bg-gradient-to-r from-[#d4a017] to-[#f3d078] motion-safe:transition-all" style={{ width: Math.min(100, progresso.percentual) + "%" }} />
+      <div className="h-full origin-left rounded-full bg-gradient-to-r from-[#d4a017] to-[#f3d078] motion-safe:transition-transform"
+        style={{ transform: `scaleX(${Math.min(100, Math.max(0, progresso.percentual)) / 100})` }} />
     </div>
     {compacto ? <p className="text-sm text-white/70">{moeda.format(progresso.resultado)} de {moeda.format(progresso.alvo)} · {progresso.percentual.toFixed(1)}%</p> :
       <dl className="grid gap-2 sm:grid-cols-3">

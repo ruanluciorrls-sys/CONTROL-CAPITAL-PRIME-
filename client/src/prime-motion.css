@@ -1,0 +1,89 @@
+:root {
+  --prime-motion-quick: 140ms;
+  --prime-motion-standard: 220ms;
+  --prime-motion-ease: cubic-bezier(.2, .7, .23, 1);
+}
+
+.prime-scroll-progress {
+  position: fixed;
+  z-index: 45;
+  inset: 0 0 auto;
+  height: 2px;
+  background: linear-gradient(90deg, #bf8815, #f3d078);
+  pointer-events: none;
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+.prime-back-top {
+  position: fixed;
+  z-index: 31;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(20px, env(safe-area-inset-bottom));
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid #d4a01770;
+  border-radius: 14px;
+  color: #f3d078;
+  background: #0c1729;
+  box-shadow: 0 8px 24px #04090e65;
+}
+
+.prime-back-top:hover { background: #1c2a43; }
+.prime-back-top:focus-visible,
+.prime-nav-item:focus-visible { outline: 2px solid #f3d078; outline-offset: 2px; }
+
+.prime-nav-item {
+  transition: background-color var(--prime-motion-quick), color var(--prime-motion-quick);
+}
+
+.prime-nav-item:not([aria-current="page"]):hover { background-color: #ffffff0a; }
+
+.prime-nav-rail {
+  transform: translateY(-50%) scaleY(0);
+  transform-origin: center;
+  transition: transform var(--prime-motion-standard) var(--prime-motion-ease), opacity var(--prime-motion-quick);
+  opacity: 0;
+}
+
+.prime-nav-item[aria-current="page"] .prime-nav-rail { transform: translateY(-50%) scaleY(1); opacity: 1; }
+
+@keyframes prime-panel-in {
+  from { opacity: .8; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.prime-mobile-panel { animation: prime-panel-in var(--prime-motion-standard) var(--prime-motion-ease) both; }
+
+.prime-login-emblem img {
+  display: block;
+  border-radius: 9px;
+  box-shadow: 0 2px 0 #956617, 0 4px 16px #d4a01735;
+}
+
+[data-prime-page] h1,
+.prime-page-heading {
+  text-wrap: balance;
+  line-height: 1.18;
+  letter-spacing: -.02em;
+}
+
+[data-prime-page] :is(a, button, input, textarea, select):focus-visible {
+  outline: 2px solid #d4a017;
+  outline-offset: 2px;
+}
+
+@media (max-width: 767px) {
+  .prime-back-top { bottom: max(72px, calc(env(safe-area-inset-bottom) + 56px)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .prime-nav-item, .prime-nav-rail { transition: none; }
+  .prime-mobile-panel, .login-page .login-card, .login-page .login-orb, .dash-shine, .dash-aura,
+  [data-slot="dialog-content"], [data-slot="dialog-overlay"] {
+    animation: none !important;
+    transition: none !important;
+  }
+}

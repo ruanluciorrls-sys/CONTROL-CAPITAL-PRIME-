@@ -7,6 +7,26 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 > 🤖 **Para IAs**: antes de mexer no código, leia o [`AGENTS.md`](AGENTS.md) — ele tem a arquitetura, os conceitos do domínio (meta, ciclo, cooperação, prazo), os **bugs conhecidos / dívida técnica** e o **roadmap priorizado** de melhorias futuras.
 
+## [1.42.0] - 2026-12-05
+
+### Adicionado
+- Indicador de rolagem e botão Voltar ao topo na navegação compartilhada do painel.
+- Entradas curtas no Dashboard e Faturamento, e transição de posição no histórico de Blogueiros / Bônus ao mudar filtros.
+
+### Alterado
+- Menu com indicador da página ativa e foco visível. Títulos das telas usam hierarquia mais consistente e o login usa o emblema oficial.
+- As novas animações respeitam a preferência de movimento reduzido, sem bloquear ações ou substituir a rolagem nativa.
+- Fluxos de negócio, dados, permissões e conteúdo interno de Slots Premium preservados.
+
+## [1.41.0] - 2026-12-05
+
+### Adicionado
+- Blogueiros / Bônus ganha atalhos de data, seleção de uma data ou intervalo, filtro por tipo e opção de limpar filtros.
+- Novas receitas confirmadas mostram a mesma comemoração do Faturamento, sem comemorar prejuízos ou edições.
+
+### Alterado
+- Totais em destaque no topo e histórico de lançamentos agrupado por data. O período e a origem afetam os totais; os demais filtros só alteram a lista.
+
 ## [1.40.0] - 2026-12-04
 
 ### Alterado

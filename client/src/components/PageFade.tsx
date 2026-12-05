@@ -1,5 +1,6 @@
 import { Fragment, useLayoutEffect, useRef } from "react";
 import type { ReactElement, RefObject } from "react";
+import { PRIME_FADE_EASING, PRIME_FADE_MS, PRIME_REDUCED_MOTION } from "@/lib/primeMotion";
 
 interface PageFadeProps {
   target: RefObject<HTMLElement | null>;
@@ -19,12 +20,12 @@ export default function PageFade({ target, tab, refreshKey, children }: PageFade
     if (!previous || previous.tab === tab || previous.page === page) return;
 
     const element = target.current;
-    const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    const reducedMotion = window.matchMedia?.(PRIME_REDUCED_MOTION);
     if (!element?.animate || reducedMotion?.matches) return;
 
     const animation = element.animate(
       [{ opacity: 0.75 }, { opacity: 1 }],
-      { duration: 180, easing: "ease-out" },
+      { duration: PRIME_FADE_MS, easing: PRIME_FADE_EASING },
     );
     const onMotionChange = (event: MediaQueryListEvent) => {
       if (event.matches) animation.cancel();

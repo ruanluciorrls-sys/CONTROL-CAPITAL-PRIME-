@@ -36,18 +36,8 @@ export default function Login() {
       <div className="login-card">
         {/* Logo / Brand */}
         <div className="login-brand">
-          <div className="login-logo">
-            <svg width="36" height="36" viewBox="0 0 36 36" fill="none">
-              <path d="M18 3L33 12V24L18 33L3 24V12L18 3Z" fill="url(#hexGrad)" />
-              <path d="M18 10L26 15V21L18 26L10 21V15L18 10Z" fill="rgba(255,255,255,0.2)" />
-              <path d="M18 13L14 18L18 23L22 18L18 13Z" fill="white" />
-              <defs>
-                <linearGradient id="hexGrad" x1="3" y1="3" x2="33" y2="33">
-                  <stop offset="0%" stopColor="#1a3a8f" />
-                  <stop offset="100%" stopColor="#d4a017" />
-                </linearGradient>
-              </defs>
-            </svg>
+          <div className="login-logo prime-login-emblem">
+            <img src="/icon.svg" alt="" width="44" height="44" />
           </div>
           <div>
             <h1 className="login-title">CAPITAL PRIME</h1>
@@ -57,7 +47,7 @@ export default function Login() {
 
         <p className="login-desc">Acesse sua conta para continuar</p>
 
-        <form onSubmit={handleSubmit} className="login-form">
+        <form onSubmit={handleSubmit} className="login-form" aria-busy={loading}>
           <div className="login-field">
             <label htmlFor="login-email" className="login-label">Email</label>
             <input
@@ -87,7 +77,7 @@ export default function Login() {
           </div>
 
           {error && (
-            <div className="login-error">
+            <div className="login-error" role="alert">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <circle cx="12" cy="12" r="10" />
                 <line x1="15" y1="9" x2="9" y2="15" />

@@ -3,6 +3,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import MobileNav from "@/components/MobileNav";
 import PageFade from "@/components/PageFade";
+import PrimeScroll from "@/components/PrimeScroll";
 import { AppProvider, useApp } from "@/contexts/AppContext";
 import { BlocoNotasProvider } from "@/contexts/BlocoNotasContext";
 import { SupabaseProvider } from "@/contexts/SupabaseContext";
@@ -31,6 +32,7 @@ import Celebracao from "@/components/Celebracao";
 import InstallButton from "@/components/InstallButton";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider, useTheme } from "./contexts/ThemeContext";
+import "./prime-motion.css";
 
 const publicTabs = [
   { id: "dashboard", label: "Dashboard", icon: <LayoutDashboard size={20} /> },
@@ -256,23 +258,19 @@ function AppContent() {
                 key={tab.id}
                 onClick={() => handleTabChange(tab.id)}
                 aria-current={isActive ? "page" : undefined}
-                className={`group relative w-full flex items-center gap-3 pl-3.5 pr-3 py-2.5 rounded-xl font-bold text-[13px] uppercase tracking-wide transition-all duration-300 text-left ${
+                className={`prime-nav-item group relative flex min-h-11 w-full items-center gap-3 rounded-xl py-2.5 pl-3.5 pr-3 text-left text-[13px] font-bold uppercase tracking-wide ${
                   isActive ? "text-[#f3d078]" : "text-white/55 hover:text-white"
                 }`}
                 style={isActive ? {
                   background: "linear-gradient(90deg, rgba(212,160,23,0.16) 0%, rgba(212,160,23,0.04) 60%, transparent 100%)",
                   boxShadow: "inset 0 1px 0 rgba(255,255,255,0.05)",
                 } : undefined}
-                onMouseEnter={(e) => { if (!isActive) e.currentTarget.style.background = "rgba(255,255,255,0.035)"; }}
-                onMouseLeave={(e) => { if (!isActive) e.currentTarget.style.background = "transparent"; }}
               >
                 {/* Barra de destaque (ativo) */}
-                <span className={`absolute left-0 top-1/2 -translate-y-1/2 w-[3px] rounded-full transition-all duration-300 ${
-                  isActive ? "h-6 shadow-[0_0_10px_rgba(212,160,23,0.85)]" : "h-0"
-                }`} style={{ background: isActive ? "linear-gradient(180deg, #f3d078, #d4a017)" : "transparent" }} />
+                <span aria-hidden="true" className="prime-nav-rail absolute left-0 top-1/2 h-6 w-[3px] rounded-full bg-gradient-to-b from-[#f3d078] to-[#d4a017] shadow-[0_0_10px_rgba(212,160,23,0.7)]" />
 
                 {/* Ícone em caixinha */}
-                <span aria-hidden="true" className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-all duration-300 [&>svg]:size-[22px] ${
+                <span aria-hidden="true" className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 [&>svg]:size-[22px] ${
                   isActive ? "text-[#050b18]" : "text-white/45 group-hover:text-white bg-white/[0.04] group-hover:bg-white/[0.09]"
                 }`}
                   style={isActive ? { background: "linear-gradient(135deg, #f3d078, #d4a017)", boxShadow: "0 3px 12px rgba(212,160,23,0.4)" } : undefined}
@@ -378,7 +376,9 @@ function AppContent() {
       <div className="flex-1 flex flex-col min-h-screen overflow-x-hidden relative">
         <main
           ref={pageContainer}
-          className="relative z-10 flex-1 overflow-y-auto p-4 md:p-8 max-w-7xl mx-auto w-full"
+          data-prime-page={activeTab === "slots" ? undefined : ""}
+          tabIndex={-1}
+          className="relative z-10 mx-auto w-full max-w-7xl flex-1 overflow-y-auto p-4 focus:outline-none md:p-8"
         >
           <BlocoNotasProvider key={user.id} contaId={user.id}>
             <Suspense fallback={
@@ -393,6 +393,7 @@ function AppContent() {
           </BlocoNotasProvider>
         </main>
       </div>
+      <PrimeScroll target={pageContainer} tab={activeTab} />
 
       {/* Change Password Modal */}
       {isChangePasswordOpen && (
