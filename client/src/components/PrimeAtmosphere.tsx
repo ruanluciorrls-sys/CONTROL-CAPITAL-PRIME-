@@ -1,13 +1,28 @@
 import type { CSSProperties } from "react";
 
-export function PrimeAtmosphere({ fundo, paused = false }: { fundo?: string | null; paused?: boolean }) {
+export function PrimeAtmosphere({ fundo, paused = false, forceMotion = false }: {
+  fundo?: string | null; paused?: boolean; forceMotion?: boolean;
+}) {
   const personalizado = Boolean(fundo && fundo !== "/fundo.png");
-  return <div aria-hidden="true" className="prime-atmosphere" data-paused={paused} data-custom={personalizado}
+  return <div aria-hidden="true" className="prime-atmosphere" data-paused={paused} data-custom={personalizado} data-force-motion={forceMotion}
     style={personalizado ? { "--prime-custom-bg": `url(${JSON.stringify(fundo)})` } as CSSProperties : undefined}>
     {personalizado && <span className="prime-wallpaper" />}
     <span className="prime-star-drift prime-stars-far" />
     <span className="prime-star-drift prime-stars-near" />
+    <span className="prime-sky-streak" />
   </div>;
+}
+
+export function AmbientControl({ paused, stoppedBySystem, toggle }: {
+  paused: boolean; stoppedBySystem: boolean; toggle: () => void;
+}) {
+  const status = stoppedBySystem ? "Pausada pelo sistema" : paused ? "Pausada" : "Ligada";
+  return <button type="button" className="prime-ambient-control" aria-label="Animação de fundo"
+    aria-pressed={!paused} title={paused ? "Ativar animação neste site" : "Pausar animação"} onClick={toggle}>
+    <span aria-hidden="true" className="prime-ambient-spark">✦</span>
+    <span>Animação de fundo</span>
+    <span className="prime-ambient-state" aria-live="polite">{status}</span>
+  </button>;
 }
 
 export function PrimeEmblem({ className = "" }: { className?: string }) {

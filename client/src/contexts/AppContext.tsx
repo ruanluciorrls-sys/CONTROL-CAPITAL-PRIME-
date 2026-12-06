@@ -125,6 +125,7 @@ export function useAcoesEquipeOperadores() {
     salvar: trpc.operadores.salvar.useMutation({
       onSuccess: confirmarPlanilha,
     }),
+    atualizarPrevia: trpc.operadores.atualizarPrevia.useMutation(),
     pedirEdicao: trpc.operadores.pedirEdicao.useMutation({ onSuccess: confirmarPlanilha }),
     alterarLixeira: trpc.operadores.alterarLixeira.useMutation({
       onSuccess: async meta => {
@@ -138,7 +139,7 @@ export function useAcoesEquipeOperadores() {
       onSuccess: async meta => {
         await utils.operadores.equipe.cancel();
         await utils.operadores.acompanhar.cancel({ id: meta.id });
-        utils.operadores.acompanhar.setData({ id: meta.id }, meta);
+        utils.operadores.acompanhar.setData({ id: meta.id }, { ...meta, previa: null });
         confirmarAcompanhamento(meta);
       },
       onError: (_, { id }) => {
@@ -147,7 +148,7 @@ export function useAcoesEquipeOperadores() {
       },
     }),
     liberarEdicao: trpc.operadores.liberarEdicao.useMutation({ onSuccess: meta => {
-      utils.operadores.acompanhar.setData({ id: meta.id }, meta);
+      utils.operadores.acompanhar.setData({ id: meta.id }, { ...meta, previa: null });
       atualizarEquipe();
       void utils.operadores.resumoEquipe.invalidate();
     } }),

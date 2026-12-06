@@ -20,7 +20,7 @@ import { sdk } from "./_core/sdk";
 import fs from "fs";
 import path from "path";
 import { TRPCError } from "@trpc/server";
-import { alterarLixeiraOperadorInput, editarAcompanhamentoOperadorInput, identificadorMeta, metaOperadorInput, salvarOperacaoInput } from "@shared/operadores";
+import { alterarLixeiraOperadorInput, editarAcompanhamentoOperadorInput, identificadorMeta, metaOperadorInput, salvarOperacaoInput, previaOperadorInput } from "@shared/operadores";
 import { diaEmBrasilia, metaFaturamentoInput } from "@shared/meta-faturamento";
 import { obterMetaFaturamento, salvarMetaFaturamento, registrarAvisoMetaFaturamento } from "./db";
 import { obterBlocoNotas, salvarBlocoNotas } from "./db";
@@ -29,7 +29,7 @@ import {
   acompanharMetaOperador, alterarLixeiraMetaOperador, cadastrarOperador, consultarMetaOperador, desativarOperador, editarAcompanhamentoOperador,
   enviarMetaOperador, iniciarMetaOperador, listarEquipeOperadores, listarMinhasMetasOperador,
   operadorTemAcesso, salvarMetaOperador, pedirEdicaoOperador, liberarEdicaoOperador, resumirEquipeOperadores,
-  obterVisibilidadeOperadores, salvarVisibilidadeOperadores,
+  obterVisibilidadeOperadores, salvarVisibilidadeOperadores, atualizarPreviaOperador,
 } from "./db";
 
 const plataformaInput = z.object({
@@ -173,7 +173,10 @@ export const appRouter = router({
     enviar: primaryAdminProcedure.input(metaOperadorInput)
       .mutation(({ ctx, input }) => enviarMetaOperador(ctx.user.id, input)),
     acompanhar: primaryAdminProcedure.input(z.object({ id: identificadorMeta }))
-      .query(({ ctx, input }) => acompanharMetaOperador(ctx.user.id, input.id)),
+      .query(({ ctx, input }) => {
+        ctx.res.setHeader("Cache-Control", "private, no-store");
+        return acompanharMetaOperador(ctx.user.id, input.id);
+      }),
     editarAcompanhamento: primaryAdminProcedure.input(editarAcompanhamentoOperadorInput)
       .mutation(({ ctx, input }) => editarAcompanhamentoOperador(ctx.user.id, ctx.user.name, input)),
     alterarLixeira: primaryAdminProcedure.input(alterarLixeiraOperadorInput)
@@ -187,6 +190,8 @@ export const appRouter = router({
       .mutation(({ ctx, input }) => iniciarMetaOperador(ctx.gestorId, ctx.user.id, input.id)),
     salvar: operadorProcedure.input(salvarOperacaoInput)
       .mutation(({ ctx, input }) => salvarMetaOperador(ctx.gestorId, ctx.user.id, input)),
+    atualizarPrevia: operadorProcedure.input(previaOperadorInput)
+      .mutation(({ ctx, input }) => atualizarPreviaOperador(ctx.gestorId, ctx.user.id, input)),
     pedirEdicao: operadorProcedure.input(z.object({ id: identificadorMeta, motivo: z.string().trim().max(300).optional() }))
       .mutation(({ ctx, input }) => pedirEdicaoOperador(ctx.gestorId, ctx.user.id, input.id, input.motivo)),
   }),

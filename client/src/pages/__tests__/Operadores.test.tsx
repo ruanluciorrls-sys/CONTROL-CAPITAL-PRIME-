@@ -3,19 +3,21 @@ import { beforeEach, expect, it, vi } from "vitest";
 import Operadores from "../Operadores";
 import { calcularPrazo } from "@/lib/prazo";
 import { diaBrasil } from "@/components/FiltrosMetasOperador";
+import type { LinhaOperador, RascunhoOperador } from "@shared/operadores";
 
 const dados = vi.hoisted(() => {
   const agora = new Date("2026-11-26T15:00:00Z");
   return {
     meta: { id: "m", operadorId: 2, nome: "CPA teste", plataforma: "Rede teste", prazo: "2026-12-01",
-      alvo: 100000, quantidade: 10, salario: 25000, status: "andamento", linhas: [],
+      alvo: 100000, quantidade: 10, salario: 25000, status: "andamento", linhas: [] as LinhaOperador[],
+      previa: null as RascunhoOperador | null,
       depositado: 0, depositos: 0, receita: 0, resultado: 0, revisao: 3, atualizadaEm: agora,
       pedidoEdicaoEm: null as Date | null, motivoEdicao: null as string | null,
       lixeiraEm: null as Date | null, acordo: null,
     },
     extras: [] as { id: string; nome: string; plataforma: string; operadorId: number; status: string; resultado: number }[],
     biaAtiva: true,
-    salvar: vi.fn(), pedir: vi.fn(), liberar: vi.fn(), enviar: vi.fn(), lixeira: vi.fn(), editar: vi.fn(),
+    salvar: vi.fn(), previa: vi.fn(), acompanharQuery: vi.fn(), pedir: vi.fn(), liberar: vi.fn(), enviar: vi.fn(), lixeira: vi.fn(), editar: vi.fn(),
   };
 });
 
@@ -26,7 +28,10 @@ vi.mock("@/lib/trpc", () => ({
         metas: [...(dados.meta.lixeiraEm ? [] : [dados.meta]), ...dados.extras.filter(meta => meta.operadorId === 2).map(meta => ({ ...dados.meta, ...meta }))],
       } }) },
       minhaMeta: { useQuery: () => ({ data: dados.meta }) },
-      acompanhar: { useQuery: () => ({ data: dados.meta }) },
+      acompanhar: { useQuery: (input: unknown, opcoes: unknown) => {
+        dados.acompanharQuery(input, opcoes);
+        return { data: dados.meta, dataUpdatedAt: Date.now() };
+      } },
       equipe: { useQuery: () => ({ data: {
         metas: [dados.meta, ...dados.extras.map(meta => ({ ...dados.meta, ...meta }))],
         pessoas: [
@@ -42,6 +47,7 @@ vi.mock("@/contexts/AppContext", () => ({
   useAcoesEquipeOperadores: () => ({
     iniciar: { isPending: false },
     salvar: { mutateAsync: dados.salvar, isPending: false },
+    atualizarPrevia: { mutateAsync: dados.previa, isPending: false },
     pedirEdicao: { mutateAsync: dados.pedir, isPending: false },
     liberarEdicao: { mutateAsync: dados.liberar, isPending: false },
     alterarLixeira: { mutateAsync: dados.lixeira, isPending: false },
@@ -52,14 +58,24 @@ vi.mock("@/contexts/AppContext", () => ({
   }),
 }));
 vi.mock("@/components/RelatorioSpreadsheet", () => ({
-  default: ({ onAddRow }: { onAddRow: (linha: object) => void }) => <button onClick={() =>
-    onAddRow({ numero: 1, deposito: 20, redeposito: 5, saque: 40, bau: 2, resultado: 0 })
-  }>Adicionar ciclo fictício</button>,
+  default: ({ onAddRow, onRascunhoPendente, onPreviaOperador }: {
+    onAddRow: (linha: object) => void;
+    onRascunhoPendente: (valor: boolean) => void;
+    onPreviaOperador: (valor: RascunhoOperador) => void;
+  }) => <>
+    <button onClick={() => onAddRow({ numero: 1, deposito: 20, redeposito: 5, saque: 40, bau: 2, resultado: 0 })}>Adicionar ciclo fictício</button>
+    <button onClick={() => {
+      onRascunhoPendente(true);
+      onPreviaOperador({ edicao: null, nova: { deposito: 0, redeposito: 0, saque: 0, bau: 15.25 }, receita: null });
+    }}>Digitar baú na próxima linha</button>
+  </>,
 }));
 
 beforeEach(() => {
   dados.meta.status = "andamento";
   dados.meta.resultado = 0;
+  dados.meta.linhas = [];
+  dados.meta.previa = null;
   dados.meta.lixeiraEm = null;
   dados.meta.revisao = 3;
   dados.meta.prazo = "2026-12-01";
@@ -69,6 +85,7 @@ beforeEach(() => {
   dados.meta.motivoEdicao = null;
   vi.resetAllMocks();
   dados.salvar.mockImplementation(async entrada => ({ ...dados.meta, ...entrada, revisao: entrada.revisao + 1 }));
+  dados.previa.mockResolvedValue({ atualizado: true });
   dados.enviar.mockResolvedValue({ id: "m" });
   dados.pedir.mockResolvedValue(dados.meta);
   dados.liberar.mockResolvedValue(dados.meta);
@@ -93,6 +110,42 @@ it("salva ciclos automaticamente e exige a confirmacao do bau para finalizar", a
   expect(dados.salvar).toHaveBeenCalledTimes(1);
   fireEvent.click(screen.getAllByRole("button", { name: "Finalizar relatório" }).at(-1)!);
   await waitFor(() => expect(dados.salvar.mock.calls[1][0]).toMatchObject({ id: "m", revisao: 4, bauConfirmado: true }));
+});
+
+it("sincroniza o bau da linha confirmada mesmo enquanto o operador ja digita a proxima", async () => {
+  render(<Operadores gestor={false} />);
+  fireEvent.click(screen.getByRole("button", { name: "Abrir planilha" }));
+  fireEvent.click(screen.getByRole("button", { name: "Digitar baú na próxima linha" }));
+  await waitFor(() => expect(dados.previa).toHaveBeenCalledWith({
+    id: "m", revisao: 3, rascunho: { edicao: null, nova: { deposito: 0, redeposito: 0, saque: 0, bau: 15.25 }, receita: null },
+  }));
+  expect(dados.salvar).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Adicionar ciclo fictício" }));
+  await waitFor(() => expect(dados.salvar).toHaveBeenCalledWith(expect.objectContaining({
+    revisao: 3, linhas: [expect.objectContaining({ bau: 2, resultado: 17 })],
+  })), { timeout: 2500 });
+  await waitFor(() => expect(dados.previa).toHaveBeenLastCalledWith(expect.objectContaining({ revisao: 4 })));
+  expect(screen.getByRole("button", { name: "Finalizar relatório" })).toBeDisabled();
+});
+
+it("mostra o bau em tempo de digitação sem somar a prévia e mantém o detalhe após a meta finalizar", () => {
+  dados.meta.linhas = [{ numero: 1, deposito: 20, redeposito: 5, saque: 40, bau: 2, resultado: 17 }];
+  dados.meta.previa = { edicao: null, nova: { deposito: 0, redeposito: 0, saque: 0, bau: 15.25 }, receita: null };
+  const view = render(<Operadores gestor />);
+  fireEvent.click(screen.getByRole("button", { name: /^Em andamento/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Acompanhar relatório" }));
+  const detalhe = within(screen.getByRole("region", { name: "Relatório do operador" }));
+  const previa = within(detalhe.getByRole("region", { name: "Prévia da digitação" }));
+  expect(previa.getAllByText(/R\$\s*15,25/)).toHaveLength(2);
+  const tabela = within(detalhe.getByRole("table", { name: "Lançamentos confirmados" }));
+  expect(tabela.queryByText(/R\$\s*15,25/)).not.toBeInTheDocument();
+  expect(within(tabela.getByRole("row", { name: /^Totais/ })).getByText(/R\$\s*2,00/)).toBeInTheDocument();
+  expect(dados.acompanharQuery.mock.lastCall?.[1].refetchInterval({ state: { data: dados.meta } })).toBe(2000);
+  dados.meta.status = "finalizada";
+  dados.meta.previa = null;
+  view.rerender(<Operadores gestor />);
+  expect(screen.getByRole("region", { name: "Relatório do operador" })).toBeInTheDocument();
+  expect(screen.queryByRole("region", { name: "Prévia da digitação" })).not.toBeInTheDocument();
 });
 
 it("mostra o relatorio finalizado e o salario combinado sem acoes de pagamento", () => {

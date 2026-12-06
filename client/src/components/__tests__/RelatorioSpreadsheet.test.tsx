@@ -22,6 +22,21 @@ function propriedades() {
 afterEach(() => vi.useRealTimers());
 
 describe("leitura e acoes da planilha", () => {
+  it("emite a previa opt-in do bau durante a digitacao sem confirmar a linha", () => {
+    const props = propriedades();
+    const onPreviaOperador = vi.fn();
+    render(<RelatorioSpreadsheet {...props} onPreviaOperador={onPreviaOperador} />);
+    fireEvent.click(screen.getByRole("button", { name: "Editar linha 1" }));
+    fireEvent.change(screen.getByRole("spinbutton", { name: "Editar bau da linha 1" }), { target: { value: "12.50" } });
+    expect(props.onUpdateRow).not.toHaveBeenCalled();
+    expect(onPreviaOperador).toHaveBeenLastCalledWith(expect.objectContaining({ edicao: expect.objectContaining({ numero: 1, bau: 12.5 }) }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar edição" }));
+    expect(onPreviaOperador).toHaveBeenLastCalledWith(null);
+    fireEvent.change(screen.getByRole("spinbutton", { name: "Novo bau" }), { target: { value: "8.70" } });
+    expect(props.onAddRow).not.toHaveBeenCalled();
+    expect(onPreviaOperador).toHaveBeenLastCalledWith({ edicao: null, receita: null, nova: { deposito: 0, redeposito: 0, saque: 0, bau: 8.7 } });
+  });
+
   it("mantem os alvos de tipografia e a edicao das linhas com os mesmos calculos", () => {
     const props = propriedades();
     const { container } = render(<RelatorioSpreadsheet {...props} />);

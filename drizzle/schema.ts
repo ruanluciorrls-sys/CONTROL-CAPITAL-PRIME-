@@ -1,7 +1,7 @@
 import { integer, pgEnum, pgTable, serial, text, timestamp, varchar, decimal, jsonb, date, boolean } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 import { index, primaryKey, foreignKey, bigint } from "drizzle-orm/pg-core";
-import type { AcordoOperador, EventoGestaoOperador, LinhaOperador } from "../shared/operadores";
+import type { AcordoOperador, EventoGestaoOperador, LinhaOperador, PreviaOperador } from "../shared/operadores";
 import type { MetaFaturamento } from "../shared/meta-faturamento";
 import type { OrigemReceita, TipoReceitaManual } from "../shared/receitas-manuais";
 
@@ -78,6 +78,7 @@ export const operadoresMetas = pgTable("operadores_metas", {
   depositos: integer("depositos").notNull().default(0),
   status: text("status").$type<"enviada" | "andamento" | "finalizada">().notNull().default("enviada"),
   linhas: jsonb("linhas").$type<LinhaOperador[]>().notNull().default([]),
+  previa: jsonb("previa").$type<PreviaOperador>(),
   revisao: integer("revisao").notNull().default(0),
   pedidoEdicaoEm: timestamp("pedido_edicao_em"),
   motivoEdicao: text("motivo_edicao"),

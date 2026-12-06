@@ -2,11 +2,11 @@
 
 > **Leia este arquivo inteiro antes de mexer no código.** Ele existe para que qualquer IA (Claude, GPT, Gemini, etc.) consiga continuar o trabalho sem quebrar nada e sem precisar redescobrir tudo. Mantenha-o atualizado quando fizer mudanças estruturais.
 
-Última atualização: **2026-12-05** · Versão do app: **1.43.1** (ver [`CHANGELOG.md`](CHANGELOG.md)).
+Última atualização: **2026-12-06** · Versão do app: **1.44.0** (ver [`CHANGELOG.md`](CHANGELOG.md)).
 
 O layout comum mantém a rolagem nativa e a transição de rota em `PageFade`. As cenas GSAP ficam restritas às páginas carregadas sob demanda e respeitam movimento reduzido. Não esconda conteúdo aguardando animação nem condicione ações ou salvamento a ela.
 
-`PrimeNavigation` compartilha ícones e grupos entre desktop e mobile, depois da filtragem de acesso em `App`. `PrimeAtmosphere` mantém o papel de parede do servidor e anima as estrelas acima dele. A preferência de pausa é visual e fica no navegador, não nos dados da conta.
+`PrimeNavigation` compartilha ícones e grupos entre desktop e mobile, depois da filtragem de acesso em `App`. `PrimeAtmosphere` mantém o papel de parede do servidor e anima as estrelas acima dele. `usePrimeAmbient` segue a preferência de movimento do sistema por padrão e só permite ativação explícita do fundo neste navegador; não muda dados da conta nem reativa as outras animações.
 
 ---
 
@@ -85,6 +85,7 @@ todo.md          → histórico de tarefas (legado, quase tudo concluído)
 16. Blogueiros / Bônus mostra todo o histórico da mesma tabela de receitas manuais da conta, com filtro de origem. Somente os registros dessa origem admitem valores negativos e anotações do diário; novos lançamentos usam a data atual de Brasília. Cada linha entra uma vez nos totais; quantidade de DEPs e montante de referência não alteram valores.
 17. A meta diária reutiliza o alvo e considera apenas o dia corrente de Brasília. Sua comemoração é registrada por dia sem alterar as vigências dos outros tipos.
 18. A preferência privada de visibilidade de Operadores do gestor principal afeta apenas seu menu e o resumo no Dashboard, nunca os vínculos, o histórico ou o acesso da equipe.
+19. A prévia de Operadores é separada das linhas confirmadas, pertence à meta e à revisão corrente e expira em um minuto. Só o operador responsável com vínculo ativo pode publicar, e só o gestor principal pode ler. Nunca use a prévia em cálculos de saldo, participação, fechamento ou Faturamento. Salvar ou arquivar a meta limpa a prévia.
 
 ## 4. Convenções (siga para manter consistência)
 

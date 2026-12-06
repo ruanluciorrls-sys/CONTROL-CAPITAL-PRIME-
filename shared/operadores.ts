@@ -34,6 +34,17 @@ export const salvarOperacaoInput = z.object({
   bauConfirmado: z.literal(true).optional(),
 });
 
+export const rascunhoOperador = z.object({
+  edicao: valoresLinha.extend({ numero: z.number().int().min(1).max(500) }).nullable(),
+  nova: valoresLinha.nullable(),
+  receita: centavosOperador.nullable(),
+}).refine(({ edicao, nova, receita }) => edicao !== null || nova !== null || receita !== null);
+export type RascunhoOperador = z.infer<typeof rascunhoOperador>;
+export type PreviaOperador = { rascunho: RascunhoOperador; revisao: number; expiraEm: number };
+export const previaOperadorInput = salvarOperacaoInput.pick({ id: true, revisao: true }).extend({
+  rascunho: rascunhoOperador.nullable(),
+});
+
 export const alterarLixeiraOperadorInput = salvarOperacaoInput.pick({ id: true, revisao: true }).extend({
   naLixeira: z.boolean(),
 });

@@ -4,7 +4,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import MobileNav from "@/components/MobileNav";
 import PageFade from "@/components/PageFade";
 import PrimeScroll from "@/components/PrimeScroll";
-import { PrimeAtmosphere, PrimeEmblem } from "@/components/PrimeAtmosphere";
+import { AmbientControl, PrimeAtmosphere, PrimeEmblem } from "@/components/PrimeAtmosphere";
 import { PrimeIcon, PrimeNavigation, type PrimeTab } from "@/components/PrimeNavigation";
 import { AppProvider, useApp } from "@/contexts/AppContext";
 import { BlocoNotasProvider } from "@/contexts/BlocoNotasContext";
@@ -14,6 +14,7 @@ import { Ellipsis, Moon, Sun, LogOut, Crown, Key, RefreshCw, X } from "lucide-re
 import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { toast } from "sonner";
 import { useAuth } from "@/_core/hooks/useAuth";
+import { usePrimeAmbient } from "@/hooks/usePrimeAmbient";
 import { trpc } from "@/lib/trpc";
 import { setNavigateFn } from "@/lib/navigate";
 import NotificationCenter from "@/components/NotificationCenter";
@@ -53,16 +54,6 @@ const publicTabs: PrimeTab[] = [
 const adminTab: PrimeTab = { id: "admin", label: "Painel Admin", group: "Gestão", icon: <PrimeIcon nome="admin" /> };
 const operadoresTab: PrimeTab = { id: "operadores", label: "Operadores", group: "Gestão", icon: <PrimeIcon nome="operadores" /> };
 const metasRecebidasTab: PrimeTab = { id: "metas-recebidas", label: "Metas recebidas", group: "Operações", icon: <PrimeIcon nome="metas" /> };
-const preferenciaMovimento = "prime-ambient-pause";
-
-function AmbientControl({ paused, onToggle }: { paused: boolean; onToggle: () => void }) {
-  return <button type="button" className="prime-ambient-control" aria-label="Pausar movimento ambiente"
-    aria-pressed={paused} onClick={onToggle}>
-    <span aria-hidden="true" className="prime-ambient-spark">✦</span>
-    <span>Movimento ambiente</span>
-    <span aria-hidden="true" className="prime-ambient-state">{paused ? "Pausado" : "Ligado"}</span>
-  </button>;
-}
 
 function AppContent() {
   const { state } = useApp();
@@ -113,12 +104,7 @@ function AppContent() {
 
   // Tabs visíveis para este usuário
   const canUseAdmin = user?.isPrimaryAdmin ?? user?.role === "admin";
-  const [ambientPaused, setAmbientPaused] = useState(() => localStorage.getItem(preferenciaMovimento) === "1");
-  const toggleAmbient = () => {
-    const next = !ambientPaused;
-    setAmbientPaused(next);
-    localStorage.setItem(preferenciaMovimento, next ? "1" : "0");
-  };
+  const ambient = usePrimeAmbient();
   const podeGerirOperadores = user?.isPrimaryAdmin === true && user.operadoresVisiveis !== false;
   const podeUsarAreaOperador = user?.podeUsarAreaOperador === true;
   const tabs = [
@@ -183,8 +169,8 @@ function AppContent() {
   if (!isAuthenticated || !user) return null;
 
   return (
-    <div className="prime-shell relative min-h-screen bg-background flex flex-col md:flex-row w-full" data-ambient-paused={ambientPaused}>
-      <PrimeAtmosphere fundo={state.fundoUrl} paused={ambientPaused} />
+    <div className="prime-shell relative min-h-screen bg-background flex flex-col md:flex-row w-full" data-ambient-paused={ambient.paused}>
+      <PrimeAtmosphere fundo={state.fundoUrl} paused={ambient.paused} forceMotion={ambient.forceMotion} />
       <Celebracao />
 
       {/* ── MOBILE HEADER (ONLY VISIBLE ON MOBILE SCREENS) ── */}
@@ -197,7 +183,7 @@ function AppContent() {
           onRefresh={handleRefreshSite}
           isRefreshing={isRefreshing}
           onChangePasswordClick={() => setIsChangePasswordOpen(true)}
-          ambientControl={<AmbientControl paused={ambientPaused} onToggle={toggleAmbient} />}
+          ambientControl={<AmbientControl {...ambient} />}
         />
       </div>
 
@@ -304,7 +290,7 @@ function AppContent() {
             </button>
           </div>
 
-          <AmbientControl paused={ambientPaused} onToggle={toggleAmbient} />
+          <AmbientControl {...ambient} />
           {/* status: online + atualizações globais automáticas */}
           <div className="flex items-center justify-center gap-1.5 pt-0.5">
             <span className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: "#22c55e", boxShadow: "0 0 6px rgba(34,197,94,0.9)" }} />

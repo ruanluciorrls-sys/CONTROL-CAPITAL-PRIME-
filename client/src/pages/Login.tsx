@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { trpc } from "@/lib/trpc";
-import { PrimeAtmosphere, PrimeEmblem } from "@/components/PrimeAtmosphere";
+import { AmbientControl, PrimeAtmosphere, PrimeEmblem } from "@/components/PrimeAtmosphere";
+import { usePrimeAmbient } from "@/hooks/usePrimeAmbient";
 
 export default function Login() {
+  const ambient = usePrimeAmbient();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -27,7 +29,7 @@ export default function Login() {
 
   return (
     <div className="login-page">
-      <PrimeAtmosphere paused />
+      <PrimeAtmosphere paused={ambient.paused} forceMotion={ambient.forceMotion} />
 
       <div className="login-card">
         {/* Logo / Brand */}
@@ -97,6 +99,10 @@ export default function Login() {
             )}
           </button>
         </form>
+
+        <div className="prime-login-ambient">
+          <AmbientControl {...ambient} />
+        </div>
 
         <p className="login-footer">
           Capital Prime Control © {new Date().getFullYear()}

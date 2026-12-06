@@ -3,6 +3,7 @@ import { Plus, Trash2, Edit2, Check, X, ExternalLink, Copy, TrendingUp, Trending
 import { setEditingActive } from "@/lib/syncLock";
 import AvisoRede from "@/components/AvisoRede";
 import { montanteDaOperacao } from "@shared/recarga";
+import { centavos, rascunhoOperador, type RascunhoOperador } from "@shared/operadores";
 import type { SalvamentoRelatorio } from "@/lib/salvamentoRelatorios";
 import { progressoRecarga } from "@/lib/visaoRelatorios";
 import "./RelatorioSpreadsheet.css";
@@ -35,6 +36,7 @@ interface RelatorioSpreadsheetProps {
   /** Jogos da última vez nesta rede — lembrete fixo enquanto faz o relatório */
   jogosUltimaVez?: string;
   onRascunhoPendente?: (pendente: boolean) => void;
+  onPreviaOperador?: (rascunho: RascunhoOperador | null) => void;
   /** Rede da casa (VOY, EK...) — para o aviso compartilhado */
   rede?: string;
   rows: RelatorioRow[];
@@ -58,7 +60,7 @@ export default function RelatorioSpreadsheet({
   casaNome, agente, prazo, login, cooperacao, onCooperacaoChange,
   linkContaFilha, media = 0, meta = 0, metaRecarga, jogosUltimaVez = "", rede = "", rows, onAddRow, onDeleteRow, onUpdateRow, onRestoreRows, onRascunhoPendente,
   salvamento, ocultarValores = false,
-  rotuloCooperacao,
+  rotuloCooperacao, onPreviaOperador,
 }: RelatorioSpreadsheetProps) {
   const [newRow, setNewRow] = useState<RelatorioRow>({ numero: rows.length + 1, deposito: 0, redeposito: 0, saque: 0, bau: 0, resultado: 0 });
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -194,6 +196,19 @@ export default function RelatorioSpreadsheet({
     onRascunhoPendente?.(edicaoLocal);
     return () => onRascunhoPendente?.(false);
   }, [edicaoLocal, onRascunhoPendente]);
+  useEffect(() => {
+    if (!onPreviaOperador) return;
+    if (ocultarValores) {
+      onPreviaOperador(null);
+      return;
+    }
+    const alteracao = rascunhoOperador.safeParse({
+      edicao: editRow && linhaEmEdicao && camposValores.some(campo => editRow[campo] !== linhaEmEdicao[campo]) ? editRow : null,
+      nova: camposValores.some(campo => newRow[campo] !== 0) ? newRow : null,
+      receita: cooperacaoPendente ? centavos(valorCooperacao) : null,
+    });
+    onPreviaOperador(alteracao.success ? alteracao.data : null);
+  }, [cooperacaoPendente, editRow, linhaEmEdicao, newRow, ocultarValores, onPreviaOperador, valorCooperacao]);
   const rotuloEdicaoLocal = ocultarValores ? "Edição local pausada" :
     cooperacaoPendente ? "Aguardando envio..." : "Alterações locais não enviadas";
   const prazoFmt = prazo ? new Date(prazo + "T00:00:00").toLocaleDateString("pt-BR") : null;

@@ -7,6 +7,21 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 > 🤖 **Para IAs**: antes de mexer no código, leia o [`AGENTS.md`](AGENTS.md) — ele tem a arquitetura, os conceitos do domínio (meta, ciclo, cooperação, prazo), os **bugs conhecidos / dívida técnica** e o **roadmap priorizado** de melhorias futuras.
 
+## [1.44.0] - 2026-12-06
+
+### Adicionado
+- O gestor pode acompanhar a prévia de depósito, redepósito, saque, baú e receita durante a digitação. A prévia é temporária, aparece separada dos lançamentos confirmados e nunca entra nos totais.
+- O detalhe em andamento atualiza a cada dois segundos com a tela aberta e mostra os totais por coluna, incluindo Baú.
+
+### Corrigido
+- A digitação na linha seguinte não bloqueia o salvamento da linha já confirmada nem faz a planilha perder o foco. O relatório em acompanhamento permanece aberto ao finalizar.
+
+## [1.43.2] - 2026-12-05
+
+### Corrigido
+- O controle de animação do fundo mostra quando a preferência do sistema mantém o efeito parado. Pode-se ativar apenas o fundo neste site, sem mudar a preferência do sistema nem as outras animações.
+- Movimento das estrelas mais perceptível e controle de pausa no login e no painel, sem trocar o papel de parede configurado.
+
 ## [1.43.1] - 2026-12-05
 
 ### Corrigido

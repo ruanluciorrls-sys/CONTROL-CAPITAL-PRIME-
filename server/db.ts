@@ -15,7 +15,7 @@ import type { salvarBlocoNotasInput } from "@shared/bloco-notas";
 import type { MetaFaturamento } from "@shared/meta-faturamento";
 import type { casaDaReceitaInput } from "@shared/receitas-manuais";
 import { exigeOrigemBlogueiros } from "@shared/receitas-manuais";
-import { alterarLixeiraOperadorInput, calcularLinhasOperador, centavos, editarAcompanhamentoOperadorInput, metaOperadorInput, salvarOperacaoInput } from "@shared/operadores";
+import { alterarLixeiraOperadorInput, calcularLinhasOperador, centavos, editarAcompanhamentoOperadorInput, metaOperadorInput, salvarOperacaoInput, previaOperadorInput } from "@shared/operadores";
 import type { EventoGestaoOperador } from "@shared/operadores";
 import type { z } from "zod";
 import { nanoid } from "nanoid";
@@ -223,6 +223,7 @@ export async function ensureOperadoresSchema() {
       ADD COLUMN IF NOT EXISTS edicao_liberada_em timestamp,
       ADD COLUMN IF NOT EXISTS lixeira_em timestamp,
       ADD COLUMN IF NOT EXISTS acordo jsonb,
+      ADD COLUMN IF NOT EXISTS previa jsonb,
       ADD COLUMN IF NOT EXISTS historico_gestao jsonb NOT NULL DEFAULT '[]'::jsonb`);
     await tx.execute(sql`ALTER TABLE operadores_vinculos ENABLE ROW LEVEL SECURITY`);
     await tx.execute(sql`ALTER TABLE operadores_metas ENABLE ROW LEVEL SECURITY`);
@@ -304,7 +305,11 @@ export async function cadastrarOperador(gestorId: number, email: string) {
 
 export async function desativarOperador(gestorId: number, operadorId: number) {
   const db = await ensureOperadoresSchema();
-  await db.update(ov).set({ ativo: false }).where(vinculoOperador(gestorId, operadorId));
+  await db.transaction(async tx => {
+    await tx.update(ov).set({ ativo: false }).where(vinculoOperador(gestorId, operadorId));
+    await tx.update(om).set({ previa: null })
+      .where(and(eq(om.gestorId, gestorId), eq(om.operadorId, operadorId), isNotNull(om.previa)));
+  });
 }
 
 export async function listarEquipeOperadores(gestorId: number) {
@@ -335,6 +340,7 @@ export async function alterarLixeiraMetaOperador(gestorId: number, autor: string
   const agora = new Date();
   const [meta] = await db.update(om).set({
     lixeiraEm: input.naLixeira ? agora : null,
+    previa: null,
     atualizadaEm: agora,
     revisao: sql`${om.revisao} + 1`,
     historicoGestao: registrarGestaoOperador(input.naLixeira ? "Movida para a lixeira" : "Restaurada", autor, agora),
@@ -356,7 +362,7 @@ export async function editarAcompanhamentoOperador(gestorId: number, autor: stri
   ]::text[], NULL)`;
   const [meta] = await db.update(om).set({
     ...(dados && { nome: dados.nome, prazo: dados.prazo, link: dados.link || null }),
-    acordo, atualizadaEm: agora, revisao: sql`${om.revisao} + 1`,
+    acordo, previa: null, atualizadaEm: agora, revisao: sql`${om.revisao} + 1`,
     historicoGestao: sql`CASE WHEN cardinality(${campos}) > 0 THEN
       ${registrarGestaoOperador("Acompanhamento editado", autor, agora, campos)} ELSE ${om.historicoGestao} END`,
   }).where(and(eq(om.gestorId, gestorId), eq(om.id, input.id), eq(om.revisao, input.revisao),
@@ -392,9 +398,24 @@ export async function consultarMetaOperador(gestorId: number, id: string, operad
 
 export async function acompanharMetaOperador(gestorId: number, id: string) {
   const db = await ensureOperadoresSchema();
-  const [meta] = await db.select(detalheGestorOperador).from(om).where(and(eq(om.id, id), eq(om.gestorId, gestorId)));
+  const [meta] = await db.select({ ...detalheGestorOperador, previa: om.previa, vinculoAtivo: ov.ativo })
+    .from(om).leftJoin(ov, and(eq(ov.gestorId, om.gestorId), eq(ov.operadorId, om.operadorId)))
+    .where(and(eq(om.id, id), eq(om.gestorId, gestorId)));
   if (!meta) throw metaNaoEncontrada();
-  return meta;
+  const { previa, vinculoAtivo, ...confirmada } = meta;
+  return { ...confirmada, previa: vinculoAtivo && !meta.lixeiraEm && meta.status === "andamento" &&
+    previa && previa.revisao === meta.revisao && previa.expiraEm > Date.now() ? previa.rascunho : null };
+}
+
+export async function atualizarPreviaOperador(gestorId: number, operadorId: number, input: z.infer<typeof previaOperadorInput>) {
+  return comOperadorAtivo(gestorId, operadorId, async tx => {
+    const [meta] = await tx.update(om).set({
+      previa: input.rascunho ? { rascunho: input.rascunho, revisao: input.revisao, expiraEm: Date.now() + 60_000 } : null,
+    }).where(and(eq(om.id, input.id), eq(om.gestorId, gestorId), eq(om.operadorId, operadorId),
+      eq(om.status, "andamento"), eq(om.revisao, input.revisao), isNull(om.lixeiraEm))).returning({ id: om.id });
+    if (!meta) throw operacaoMudou();
+    return { atualizado: true };
+  });
 }
 
 export async function iniciarMetaOperador(gestorId: number, operadorId: number, id: string) {
@@ -414,7 +435,8 @@ export async function salvarMetaOperador(gestorId: number, operadorId: number, i
   const depositos = linhas.filter(linha => linha.deposito > 0).length;
   return comOperadorAtivo(gestorId, operadorId, async tx => {
     const [meta] = await tx.update(om).set({
-      linhas, resultado, depositado, depositos, receita: input.receita, status: input.bauConfirmado ? "finalizada" : "andamento",
+      linhas, resultado, depositado, depositos, receita: input.receita, previa: null,
+      status: input.bauConfirmado ? "finalizada" : "andamento",
       atualizadaEm: new Date(), revisao: sql`${om.revisao} + 1`,
     }).where(and(eq(om.id, input.id), eq(om.gestorId, gestorId), eq(om.operadorId, operadorId),
       eq(om.status, "andamento"), eq(om.revisao, input.revisao), isNull(om.lixeiraEm))).returning(detalheOperador);

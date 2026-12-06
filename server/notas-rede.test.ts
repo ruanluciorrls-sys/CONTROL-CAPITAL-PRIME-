@@ -364,8 +364,29 @@ describe.skipIf(!pglitePath)("feed de rede e reembolso em Postgres local", () =>
     await expect(ana.operadores.iniciar({ id })).rejects.toMatchObject({ code: "CONFLICT" });
     const linhas = [{ deposito: 80, redeposito: 20, saque: 140, bau: 10.50, numero: 99, resultado: 123456 }];
     const dados = { id, revisao: inicio.revisao, linhas, receita: 2500 };
+    const rascunho = { edicao: null, nova: { deposito: 80, redeposito: 20, saque: 140, bau: 10.50 }, receita: 2500 };
+    const previa = { id, revisao: inicio.revisao, rascunho };
+    await expect(outro.operadores.atualizarPrevia(previa)).rejects.toMatchObject({ code: "CONFLICT" });
+    await expect(outroAdmin.operadores.acompanhar({ id })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(ana.operadores.acompanhar({ id })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(await ana.operadores.atualizarPrevia(previa)).toEqual({ atualizado: true });
+    expect(await gestor.operadores.acompanhar({ id })).toMatchObject({
+      previa: rascunho, linhas: [], resultado: 0, receita: 0, revisao: inicio.revisao,
+    });
+    expect(await ana.operadores.minhaMeta({ id })).not.toHaveProperty("previa");
+    expect((await gestor.operadores.equipe()).metas.find(meta => meta.id === id)).not.toHaveProperty("previa");
+    await ana.operadores.atualizarPrevia({ ...previa, rascunho: null });
+    expect(await gestor.operadores.acompanhar({ id })).toMatchObject({ previa: null });
+    await ana.operadores.atualizarPrevia(previa);
+    await local.client!.query("UPDATE operadores_metas SET previa = jsonb_set(previa, '{expiraEm}', '0') WHERE id = $1", [id]);
+    expect(await gestor.operadores.acompanhar({ id })).toMatchObject({ previa: null });
+    await ana.operadores.atualizarPrevia(previa);
     const salvo = await ana.operadores.salvar(dados);
     expect(salvo).toMatchObject({ resultado: 7550, depositado: 8000, depositos: 1, salario: 25000, linhas: [{ numero: 1, resultado: 50.50 }] });
+    expect(await gestor.operadores.acompanhar({ id })).toMatchObject({
+      previa: null, status: "andamento", linhas: [{ bau: 10.50, resultado: 50.50 }], resultado: 7550,
+    });
+    await expect(ana.operadores.atualizarPrevia(previa)).rejects.toMatchObject({ code: "CONFLICT" });
     expect(await gestor.operadores.resumoEquipe()).toEqual({ resultado: 0, participacao: 0, finalizadas: 0 });
     await expect(outro.operadores.salvar({ ...dados, revisao: salvo.revisao })).rejects.toMatchObject({ code: "CONFLICT" });
     await expect(ana.operadores.salvar(dados)).rejects.toMatchObject({ code: "CONFLICT" });

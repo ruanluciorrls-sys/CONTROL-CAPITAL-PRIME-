@@ -85,6 +85,7 @@ describe("fade global de paginas", () => {
     fixtures.role = "user";
     localStorage.removeItem("lastActiveTab");
     localStorage.removeItem("prime-ambient-pause");
+    localStorage.removeItem("prime-ambient-mode");
     motion = Object.assign(new EventTarget(), { matches: false });
     vi.stubGlobal("matchMedia", vi.fn(() => motion));
     Object.defineProperty(Element.prototype, "animate", {
@@ -100,13 +101,39 @@ describe("fade global de paginas", () => {
     expect(within(nav.getByRole("group", { name: "Visão geral" })).getByRole("button", { name: "Faturamento" })).toBeInTheDocument();
     expect(within(nav.getByRole("group", { name: "Operações" })).getByRole("button", { name: "Minhas Operações" })).toBeInTheDocument();
     expect(nav.queryByRole("group", { name: "Gestão" })).not.toBeInTheDocument();
-    const toggle = screen.getByRole("button", { name: "Pausar movimento ambiente" });
+    const toggle = screen.getByRole("button", { name: "Animação de fundo" });
     fireEvent.click(toggle);
-    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
     expect(document.querySelector(".prime-atmosphere")).toHaveAttribute("data-paused", "true");
     view.unmount();
     render(<App />);
-    expect(screen.getByRole("button", { name: "Pausar movimento ambiente" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Animação de fundo" })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("mostra a pausa do sistema e permite ligar so neste site", async () => {
+    const view = render(<App />);
+    await screen.findByRole("heading", { name: "Saldo: 10" });
+    const toggle = screen.getByRole("button", { name: "Animação de fundo" });
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    act(() => {
+      motion.matches = true;
+      motion.dispatchEvent(new Event("change"));
+    });
+    expect(toggle).toHaveTextContent("Pausada pelo sistema");
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    expect(document.querySelector(".prime-atmosphere")).toHaveAttribute("data-force-motion", "true");
+    view.unmount();
+    render(<App />);
+    expect(screen.getByRole("button", { name: "Animação de fundo" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("conserva a pausa que ja estava gravada pela versao anterior", () => {
+    localStorage.setItem("prime-ambient-pause", "1");
+    render(<App />);
+    expect(screen.getByRole("button", { name: "Animação de fundo" })).toHaveAttribute("aria-pressed", "false");
+    expect(document.querySelector(".prime-atmosphere")).toHaveAttribute("data-paused", "true");
   });
 
   it("oculta Operadores do menu e do Dashboard quando o admin desliga a visualização", async () => {
@@ -281,7 +308,7 @@ describe("fade global de paginas", () => {
     expect(animate).toHaveBeenCalledTimes(1);
 
     motion.matches = true;
-    motion.dispatchEvent(Object.assign(new Event("change"), { matches: true }));
+    act(() => motion.dispatchEvent(Object.assign(new Event("change"), { matches: true })));
     expect(animate.mock.results[0].value.cancel).toHaveBeenCalledTimes(1);
   });
 
