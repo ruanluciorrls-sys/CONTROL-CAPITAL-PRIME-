@@ -1,6 +1,6 @@
 import React, { lazy, Suspense, useState, useEffect, useRef } from "react";
 import PrimeEntrada from "@/components/PrimeEntrada";
-import { valorRecebidoDoReembolso } from "@shared/reembolso";
+import { apurarMovimentosPorDia, diaDoRelatorioFinanceiro, lucroEmCentavos, resultadoDoRelatorioCentavos, totaisNoPeriodo } from "@shared/faturamento-diario";
 import { trpc } from "@/lib/trpc";
 import { celebrar } from "@/lib/celebrar";
 import { toast } from "sonner";
@@ -26,9 +26,10 @@ import {
   Percent,
 } from "lucide-react";
 import { useApp, useMetaFaturamento, useAcoesReceitasManuais } from "@/contexts/AppContext";
-import { dataFinanceira, metaParaDia, progressoDaMeta, somarDias } from "@shared/meta-faturamento";
+import { dataFinanceira, diaEmBrasilia, metaParaDia, progressoDaMeta, somarDias } from "@shared/meta-faturamento";
 import { resumirReceitasManuais, tiposReceitaManual } from "@shared/receitas-manuais";
 import FaturamentoMeta, { ProgressoFaturamento } from "./FaturamentoMeta";
+import FaturamentoDiario from "./FaturamentoDiario";
 import { FormularioReceita, DetalhesReceita, dataDaReceita, formatarLancamentoManual, textoBuscaLancamento, type DadosReceitaManual, type ReceitaManual } from "./FaturamentoReceitas";
 const GraficoResultado = lazy(() => import("./FaturamentoGraficos").then(mod => ({ default: mod.GraficoResultado })));
 const GraficoComparativo = lazy(() => import("./FaturamentoGraficos").then(mod => ({ default: mod.GraficoComparativo })));
@@ -39,7 +40,7 @@ function CarregandoGrafico({ altura }: { altura: number }) {
 }
 
 const HISTORICO_KEY = "faturamento-historico-v1";
-const rotulosPeriodo = { hoje: "Hoje", "7dias": "Últimos 7 dias", mes: "Mês atual", total: "Histórico" };
+const rotulosPeriodo = { hoje: "Hoje", ontem: "Ontem", "7dias": "Últimos 7 dias", mes: "Mês atual", total: "Histórico" };
 
 interface HistoricoMes {
   mes: string; // "2026-06"
@@ -58,16 +59,12 @@ function getMesLabel(mesKey: string): string {
 }
 
 function getMesAtual(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  return diaEmBrasilia().slice(0, 7);
 }
 
-function startOfDay(date: Date): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
-}
-
-function endOfDay(date: Date): Date {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate(), 23, 59, 59, 999);
+function fimDoMes(chave: string) {
+  const [ano, mes] = chave.split("-").map(Number);
+  return new Date(Date.UTC(ano, mes, 0)).toISOString().slice(0, 10);
 }
 
 function parseLocalDate(value?: string | Date | null): Date | null {
@@ -83,7 +80,8 @@ function parseLocalDate(value?: string | Date | null): Date | null {
 export default function Faturamento() {
   const { state, isLoading, relatoriosSincronizadosEm } = useApp();
   const acoesMeta = useMetaFaturamento();
-  const { data: gastosProxyList = [] } = trpc.gastosProxy.list.useQuery();
+  const consultaGastos = trpc.gastosProxy.list.useQuery();
+  const gastosProxyList = consultaGastos.data ?? [];
   const consultaReceitas = trpc.receitas.list.useQuery();
   const receitasList = consultaReceitas.data ?? [];
   const acoesReceita = useAcoesReceitasManuais();
@@ -114,14 +112,8 @@ export default function Faturamento() {
   const [showAddMes, setShowAddMes] = useState(false);
   // Abre no MÊS ATUAL por padrão (separa tudo por mês). "Todos" mostra o histórico completo.
   const [financeFilterQuick, setFinanceFilterQuick] = useState<"hoje" | "ontem" | "7dias" | "30dias" | "todos" | "custom">("custom");
-  const [financeStartDate, setFinanceStartDate] = useState(() => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
-  });
-  const [financeEndDate, setFinanceEndDate] = useState(() => {
-    const last = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0);
-    return `${last.getFullYear()}-${String(last.getMonth() + 1).padStart(2, "0")}-${String(last.getDate()).padStart(2, "0")}`;
-  });
+  const [financeStartManual, setFinanceStartDate] = useState(() => getMesAtual() + "-01");
+  const [financeEndManual, setFinanceEndDate] = useState(() => fimDoMes(getMesAtual()));
   const [financeMonthSel, setFinanceMonthSel] = useState<string>(getMesAtual()); // mês escolhido no seletor ("" = personalizado/todos)
   const [financeOperator, setFinanceOperator] = useState("todos");
   const [financeNetwork, setFinanceNetwork] = useState("todos");
@@ -131,15 +123,19 @@ export default function Faturamento() {
   // Calcular lucros do sistema
   const relatoriosFinalizados = state.relatorios.filter((r) => r.status === "finalizado");
 
-  const resultadoRelatorio = (rel: typeof relatoriosFinalizados[number]) =>
-    rel.rows.reduce((s, r) => s + (Number(r.resultado) || 0), 0)
-    + (Number(rel.cooperacao) || 0) + valorRecebidoDoReembolso(rel);
-  const calcLucro = (relatorios: typeof relatoriosFinalizados) =>
-    relatorios.reduce((total, rel) => total + resultadoRelatorio(rel), 0);
-
   const diaHoje = useDiaEmBrasilia();
+  const diaOntem = somarDias(diaHoje, -1);
   const inicio7Dias = somarDias(diaHoje, -6);
   const inicioMes = diaHoje.slice(0, 7) + "-01";
+  const datasRapidas = {
+    hoje: [diaHoje, diaHoje],
+    ontem: [diaOntem, diaOntem],
+    "7dias": [inicio7Dias, diaHoje],
+    "30dias": [somarDias(diaHoje, -29), diaHoje],
+    todos: ["", ""],
+    custom: [financeStartManual, financeEndManual],
+  };
+  const [financeStartDate, financeEndDate] = datasRapidas[financeFilterQuick];
 
   const getDataFaturamento = (relatorio: typeof relatoriosFinalizados[number]) => {
     return (
@@ -149,8 +145,7 @@ export default function Faturamento() {
     );
   };
 
-  const diasPorRelatorio = new Map(relatoriosFinalizados.map(rel => [rel.id,
-    dataFinanceira(rel.finalizadoEm) ?? dataFinanceira(rel.atualizadoEm) ?? dataFinanceira(rel.criadoEm)]));
+  const diasPorRelatorio = new Map(relatoriosFinalizados.map(rel => [rel.id, diaDoRelatorioFinanceiro(rel)]));
   const diaDoRelatorio = (rel: typeof relatoriosFinalizados[number]) => diasPorRelatorio.get(rel.id) ?? null;
   const dentroDoPeriodo = (data: string | null, inicio: string, fim = diaHoje) =>
     data !== null && data >= inicio && data <= fim;
@@ -158,29 +153,33 @@ export default function Faturamento() {
   // Meses com movimento (para o seletor de mês)
   const mesesFinance = (() => {
     const set = new Set<string>();
-    const add = (d: Date | null) => { if (d && !isNaN(d.getTime())) set.add(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`); };
-    relatoriosFinalizados.forEach((r) => add(getDataFaturamento(r)));
-    (receitasList as any[]).forEach((r) => add(parseLocalDate(r.data)));
-    (gastosProxyList as any[]).forEach((g) => add(parseLocalDate(g.data)));
-    set.add(getMesAtual());
+    const add = (dia: string | null) => { if (dia) set.add(dia.slice(0, 7)); };
+    relatoriosFinalizados.forEach((r) => add(diaDoRelatorio(r)));
+    receitasList.forEach((r) => add(dataFinanceira(r.data)));
+    gastosProxyList.forEach((g) => add(dataFinanceira(g.data)));
+    add(diaHoje);
     return Array.from(set).sort().reverse();
   })();
 
   const relHoje = relatoriosFinalizados.filter(r => dentroDoPeriodo(diaDoRelatorio(r), diaHoje));
+  const relOntem = relatoriosFinalizados.filter(r => dentroDoPeriodo(diaDoRelatorio(r), diaOntem, diaOntem));
   const rel7Dias = relatoriosFinalizados.filter(r => dentroDoPeriodo(diaDoRelatorio(r), inicio7Dias));
   const relMes = relatoriosFinalizados.filter(r => dentroDoPeriodo(diaDoRelatorio(r), inicioMes));
   const relAteHoje = relatoriosFinalizados.filter(r => dentroDoPeriodo(diaDoRelatorio(r), ""));
 
-  // Receitas e prejuizos manuais compartilham o mesmo extrato.
-  const lancamentosManuais = receitasList.map(r => ({ data: dataFinanceira(r.data), valor: Number(r.valor) || 0 }));
-  const sumReceitas = (inicio: string, fim = diaHoje) =>
-    resumirReceitasManuais(lancamentosManuais.filter(r => dentroDoPeriodo(r.data, inicio, fim))).saldo;
-  const receitasTotal = sumReceitas("");
-
-  const lucroHoje = calcLucro(relHoje) + sumReceitas(diaHoje);
-  const lucro7Dias = calcLucro(rel7Dias) + sumReceitas(inicio7Dias);
-  const lucroMes = calcLucro(relMes) + sumReceitas(inicioMes);
-  const lucroTotal = calcLucro(relAteHoje) + receitasTotal;
+  const movimentos = apurarMovimentosPorDia(relatoriosFinalizados, receitasList, gastosProxyList);
+  const totaisHoje = totaisNoPeriodo(movimentos, diaHoje, diaHoje);
+  const totaisOntem = totaisNoPeriodo(movimentos, diaOntem, diaOntem);
+  const totais7Dias = totaisNoPeriodo(movimentos, inicio7Dias, diaHoje);
+  const totaisMes = totaisNoPeriodo(movimentos, inicioMes, diaHoje);
+  const totais = {
+    hoje: totaisHoje, ontem: totaisOntem, "7dias": totais7Dias, mes: totaisMes,
+    total: totaisNoPeriodo(movimentos, "", diaHoje),
+  };
+  const lucroHoje = totaisHoje.lucro / 100;
+  const lucro7Dias = totais7Dias.lucro / 100;
+  const lucroMes = totaisMes.lucro / 100;
+  const lucroTotal = totais.total.lucro / 100;
 
   async function salvarReceita(dados: DadosReceitaManual) {
     if (editorReceita?.receita) {
@@ -201,21 +200,18 @@ export default function Faturamento() {
     catch { toast.error("Não foi possível excluir o lançamento."); }
   }
 
-  const lucroExibido =
-    period === "hoje" ? lucroHoje :
-    period === "7dias" ? lucro7Dias :
-    period === "mes" ? lucroMes : lucroTotal;
+  const lucroExibido = totais[period].lucro / 100;
 
   const relExibidos =
     period === "hoje" ? relHoje :
+    period === "ontem" ? relOntem :
     period === "7dias" ? rel7Dias :
     period === "mes" ? relMes : relAteHoje;
 
   const meta = acoesMeta.consulta.data;
-  const progresso = meta ? progressoDaMeta(meta, [
-    ...relatoriosFinalizados.map(r => ({ data: diaDoRelatorio(r), valor: resultadoRelatorio(r) })),
-    ...lancamentosManuais,
-  ], diaHoje) : null;
+  const progresso = meta ? progressoDaMeta(meta, Array.from(movimentos, ([data, dia]) => ({
+    data, valor: lucroEmCentavos(dia) / 100,
+  })), diaHoje) : null;
   const { mutateAsync: registrarAviso } = acoesMeta.registrarAviso;
   const resultadoDaMeta = progresso?.atingida ? progresso.resultado : null;
   useEffect(() => {
@@ -232,9 +228,7 @@ export default function Faturamento() {
   // Comparação: mês atual vs mês anterior (tendência)
   const fimMesAnterior = somarDias(inicioMes, -1);
   const inicioMesAnterior = fimMesAnterior.slice(0, 7) + "-01";
-  const relMesAnterior = relatoriosFinalizados.filter(r => dentroDoPeriodo(diaDoRelatorio(r), inicioMesAnterior, fimMesAnterior));
-  const receitasMesAnterior = sumReceitas(inicioMesAnterior, fimMesAnterior);
-  const lucroMesAnterior = calcLucro(relMesAnterior) + receitasMesAnterior;
+  const lucroMesAnterior = totaisNoPeriodo(movimentos, inicioMesAnterior, fimMesAnterior).lucro / 100;
   const variacaoMes = lucroMesAnterior !== 0
     ? ((lucroMes - lucroMesAnterior) / Math.abs(lucroMesAnterior)) * 100
     : null;
@@ -266,10 +260,8 @@ export default function Faturamento() {
   const corLucro = lucroExibido >= 0 ? "#4ade80" : "#f87171";
 
   // Gastos proxy filtrados pelo período
-  const limiteGastos = period === "hoje" ? diaHoje : period === "7dias" ? inicio7Dias : period === "mes" ? inicioMes : "";
-  const gastosNoPeriodo = gastosProxyList.reduce((sum, g) =>
-    sum + (dentroDoPeriodo(dataFinanceira(g.data), limiteGastos) ? Number(g.valor) || 0 : 0), 0);
-  const lucroRealPeriodo = lucroExibido - gastosNoPeriodo;
+  const gastosNoPeriodo = totais[period].despesas / 100;
+  const lucroRealPeriodo = totais[period].liquido / 100;
 
   const operacoesAbertas = state.relatorios.filter(r => r.status === "ativo" && r.reembolso !== "pendente");
   const casasPorId = new Map(state.casas.map(casa => [casa.id, casa]));
@@ -291,52 +283,34 @@ export default function Faturamento() {
   const formatCurrency = (value: number) =>
     `R$ ${value.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-  const formatDateInput = (date: Date) => {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const day = String(date.getDate()).padStart(2, "0");
-    return `${year}-${month}-${day}`;
-  };
-
   const getCasaNome = (casaId: string) => state.casas.find((casa) => casa.id === casaId)?.nome || "Sem casa";
   const getRede = (casaNome: string) => casaNome.trim().split(/\s+/)[0]?.replace(/[-_]/g, "").toUpperCase() || "GERAL";
 
   const setQuickFinanceFilter = (quick: typeof financeFilterQuick) => {
     setFinanceFilterQuick(quick);
     setFinanceMonthSel(""); // saiu do modo "mês selecionado"
-    if (quick === "custom") return;
-
-    const today = startOfDay(new Date());
-    const yesterday = startOfDay(new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1));
-    const presets = {
-      hoje: [today, today],
-      ontem: [yesterday, yesterday],
-      "7dias": [startOfDay(new Date(today.getFullYear(), today.getMonth(), today.getDate() - 6)), today],
-      "30dias": [startOfDay(new Date(today.getFullYear(), today.getMonth(), today.getDate() - 29)), today],
-      todos: ["", ""],
-      custom: ["", ""],
-    } as const;
-
-    const [start, end] = presets[quick];
-    setFinanceStartDate(start instanceof Date ? formatDateInput(start) : "");
-    setFinanceEndDate(end instanceof Date ? formatDateInput(end) : "");
   };
 
   // Seletor de MÊS: escolhe um mês inteiro (ou "" = Todos)
   const selecionarMesFinance = (key: string) => {
     setFinanceMonthSel(key);
     if (!key) { setFinanceFilterQuick("todos"); setFinanceStartDate(""); setFinanceEndDate(""); return; }
-    const [a, m] = key.split("-").map(Number);
     setFinanceFilterQuick("custom");
-    setFinanceStartDate(formatDateInput(new Date(a, m - 1, 1)));
-    setFinanceEndDate(formatDateInput(new Date(a, m, 0)));
+    setFinanceStartDate(key + "-01");
+    setFinanceEndDate(fimDoMes(key));
   };
-
-  const financeStart = financeStartDate ? startOfDay(parseLocalDate(financeStartDate) || new Date(0)) : null;
-  const financeEnd = financeEndDate ? endOfDay(parseLocalDate(financeEndDate) || new Date()) : null;
+  const definirDatasFinanceiras = (inicio: string, fim: string) => {
+    setFinanceStartDate(inicio);
+    setFinanceEndDate(fim);
+    setFinanceFilterQuick("custom");
+    setFinanceMonthSel("");
+  };
+  const noFiltroFinanceiro = (dia: string | null) => Boolean(dia &&
+    (!financeStartDate || dia >= financeStartDate) && (!financeEndDate || dia <= financeEndDate));
 
   const financialEntries = relatoriosFinalizados.flatMap((relatorio) => {
     const data = getDataFaturamento(relatorio);
+    const dia = diaDoRelatorio(relatorio);
     const casaNome = getCasaNome(relatorio.casaId);
     const rede = getRede(casaNome);
     const operador = relatorio.agente || "Sem operador";
@@ -352,6 +326,7 @@ export default function Faturamento() {
         id: `${relatorio.id}-${row.numero}`,
         relatorioId: relatorio.id,
         data,
+        dia,
         operador,
         rede,
         plataforma: casaNome,
@@ -364,9 +339,7 @@ export default function Faturamento() {
   });
 
   const filteredFinancialEntries = financialEntries.filter((entry) => {
-    if (!entry.data) return false;
-    if (financeStart && entry.data < financeStart) return false;
-    if (financeEnd && entry.data > financeEnd) return false;
+    if (!noFiltroFinanceiro(entry.dia)) return false;
     if (financeOperator !== "todos" && entry.operador !== financeOperator) return false;
     if (financeNetwork !== "todos" && entry.rede !== financeNetwork) return false;
     if (financeResultType === "lucro" && entry.resultado <= 0) return false;
@@ -377,28 +350,25 @@ export default function Faturamento() {
   const operadoresDisponiveis = Array.from(new Set(financialEntries.map((entry) => entry.operador))).sort();
   const redesDisponiveis = Array.from(new Set(financialEntries.map((entry) => entry.rede))).sort();
 
-  const getGroupKey = (date: Date) => {
-    if (financeGranularity === "mensal") {
-      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
-    }
+  const getGroupKey = (dia: string) => {
+    if (financeGranularity === "mensal") return dia.slice(0, 7);
     if (financeGranularity === "semanal") {
-      const weekStart = startOfDay(new Date(date.getFullYear(), date.getMonth(), date.getDate() - date.getDay()));
-      return formatDateInput(weekStart);
+      const semana = new Date(dia + "T00:00:00Z").getUTCDay();
+      return somarDias(dia, -semana);
     }
-    return formatDateInput(date);
+    return dia;
   };
 
   const getGroupLabel = (key: string) => {
     if (financeGranularity === "mensal") return getMesLabel(key);
-    const date = parseLocalDate(key);
-    return date ? date.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" }) : key;
+    return key.slice(8, 10) + "/" + key.slice(5, 7);
   };
 
   const evolutionData = activeTab === "evolucao" ? Object.values(
     filteredFinancialEntries.reduce<Record<string, { key: string; label: string; lucro: number; prejuizo: number; resultado: number }>>(
       (acc, entry) => {
-        if (!entry.data) return acc;
-        const key = getGroupKey(entry.data);
+        if (!entry.dia) return acc;
+        const key = getGroupKey(entry.dia);
         if (!acc[key]) acc[key] = { key, label: getGroupLabel(key), lucro: 0, prejuizo: 0, resultado: 0 };
         if (entry.resultado >= 0) acc[key].lucro += entry.resultado;
         if (entry.resultado < 0) acc[key].prejuizo += Math.abs(entry.resultado);
@@ -412,8 +382,8 @@ export default function Faturamento() {
   const monthlySummary = Object.values(
     filteredFinancialEntries.reduce<Record<string, { key: string; label: string; lucro: number; prejuizo: number; resultado: number; operacoes: number; deposito: number; saque: number; acertos: number }>>(
       (acc, entry) => {
-        if (!entry.data) return acc;
-        const key = `${entry.data.getFullYear()}-${String(entry.data.getMonth() + 1).padStart(2, "0")}`;
+        if (!entry.dia) return acc;
+        const key = entry.dia.slice(0, 7);
         if (!acc[key]) acc[key] = { key, label: getMesLabel(key), lucro: 0, prejuizo: 0, resultado: 0, operacoes: 0, deposito: 0, saque: 0, acertos: 0 };
         if (entry.resultado >= 0) acc[key].lucro += entry.resultado;
         if (entry.resultado < 0) acc[key].prejuizo += Math.abs(entry.resultado);
@@ -449,6 +419,7 @@ export default function Faturamento() {
   const casasResumo = relatoriosFinalizados
     .map((rel) => {
       const data = getDataFaturamento(rel);
+      const dia = diaDoRelatorio(rel);
       const casaNome = getCasaNome(rel.casaId);
       const rede = getRede(casaNome);
       const operador = rel.agente || "Sem operador";
@@ -456,17 +427,15 @@ export default function Faturamento() {
       const saque = rel.rows.reduce((s, r) => s + (Number(r.saque) || 0), 0);
       const bau = rel.rows.reduce((s, r) => s + (Number(r.bau) || 0), 0);
       const cooperacao = Number(rel.cooperacao) || 0;
-      const lucroReal = rel.rows.reduce((s, r) => s + (Number(r.resultado) || 0), 0) + cooperacao + valorRecebidoDoReembolso(rel);
+      const lucroReal = resultadoDoRelatorioCentavos(rel) / 100;
       return {
         id: rel.id,
         nome: `${casaNome.replace(/[\s-]+$/, "").trim()}${rel.agente ? `-${rel.agente}` : ""}`,
-        rede, operador, data, deposito, saque, bau, cooperacao, lucroReal, ciclos: rel.rows.length,
+        rede, operador, data, dia, deposito, saque, bau, cooperacao, lucroReal, ciclos: rel.rows.length,
       };
     })
     .filter((c) => {
-      if (!c.data) return false;
-      if (financeStart && c.data < financeStart) return false;
-      if (financeEnd && c.data > financeEnd) return false;
+      if (!noFiltroFinanceiro(c.dia)) return false;
       if (financeOperator !== "todos" && c.operador !== financeOperator) return false;
       if (financeNetwork !== "todos" && c.rede !== financeNetwork) return false;
       return true;
@@ -474,13 +443,7 @@ export default function Faturamento() {
     .sort((a, b) => (b.data?.getTime() || 0) - (a.data?.getTime() || 0));
 
   // Receitas dentro do período filtrado
-  const receitasNoPeriodo = receitasList.filter((r) => {
-    const d = parseLocalDate(r.data);
-    if (!d) return false;
-    if (financeStart && d < financeStart) return false;
-    if (financeEnd && d > financeEnd) return false;
-    return true;
-  });
+  const receitasNoPeriodo = receitasList.filter(r => noFiltroFinanceiro(dataFinanceira(r.data)));
   const totalReceitasPeriodo = resumirReceitasManuais(receitasNoPeriodo).saldo;
   const buscaReceitasNormalizada = normalizarBuscaRelatorio(buscaReceita.trim());
   const receitasVisiveis = buscaReceitasNormalizada ? receitasNoPeriodo.filter(r =>
@@ -581,6 +544,7 @@ export default function Faturamento() {
             >
               {([
                 { id: "hoje", label: "Hoje" },
+                { id: "ontem", label: "Ontem" },
                 { id: "7dias", label: "7 dias" },
                 { id: "mes", label: "Mês Atual" },
                 { id: "total", label: "Total" },
@@ -628,6 +592,7 @@ export default function Faturamento() {
                     <div className="w-1 h-4 rounded-full" style={{ background: "#d4a017" }} />
                     <span className="text-[10px] font-bold tracking-widest text-white/40 uppercase">
                       {period === "hoje" ? "Lucro de Hoje" :
+                       period === "ontem" ? "Lucro de Ontem" :
                        period === "7dias" ? "Lucro — Últimos 7 Dias" :
                        period === "mes" ? "Lucro do Mês Atual" : "Lucro Total"}
                     </span>
@@ -708,6 +673,11 @@ export default function Faturamento() {
               </div>
             </div>
 
+            <FaturamentoDiario hoje={{ dia: diaHoje, totais: totaisHoje }} ontem={{ dia: diaOntem, totais: totaisOntem }}
+              meta={meta?.tipo === "hoje" ? progresso : null}
+              consultaPendente={Boolean(isLoading || consultaReceitas.isPending || consultaGastos.isPending)}
+              erro={Boolean(consultaReceitas.isError || consultaGastos.isError)} />
+
             {/* Comparação: mês atual vs mês anterior */}
             <div className="rounded-2xl border border-white/8 p-5"
               style={{ background: "linear-gradient(145deg, #070e20, #0c1524)" }}
@@ -742,7 +712,8 @@ export default function Faturamento() {
             </div>
 
             <div className="grid items-start gap-4 lg:grid-cols-2">
-              <FaturamentoMeta acoes={acoesMeta} progresso={progresso} hoje={diaHoje} periodo={period === "total" ? "acumulada" : period} />
+              <FaturamentoMeta acoes={acoesMeta} progresso={progresso} hoje={diaHoje}
+                periodo={period === "total" ? "acumulada" : period === "ontem" ? "hoje" : period} />
               <section data-prime-entrada="rolagem" aria-label="Performance da Operação" className="min-w-0 space-y-4 rounded-3xl border border-white/10 bg-gradient-to-br from-[#0c1524] to-[#070e20] p-5">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
@@ -790,8 +761,8 @@ export default function Faturamento() {
               mesSelecionado={financeMonthSel}
               onMonthChange={selecionarMesFinance}
               onQuickChange={setQuickFinanceFilter}
-              onStartDateChange={(value) => { setFinanceStartDate(value); setFinanceFilterQuick("custom"); setFinanceMonthSel(""); }}
-              onEndDateChange={(value) => { setFinanceEndDate(value); setFinanceFilterQuick("custom"); setFinanceMonthSel(""); }}
+              onStartDateChange={value => definirDatasFinanceiras(value, financeEndDate)}
+              onEndDateChange={value => definirDatasFinanceiras(financeStartDate, value)}
               onOperatorChange={setFinanceOperator}
               onNetworkChange={setFinanceNetwork}
               onResultTypeChange={setFinanceResultType}
@@ -969,8 +940,8 @@ export default function Faturamento() {
               mesSelecionado={financeMonthSel}
               onMonthChange={selecionarMesFinance}
               onQuickChange={setQuickFinanceFilter}
-              onStartDateChange={(value) => { setFinanceStartDate(value); setFinanceFilterQuick("custom"); setFinanceMonthSel(""); }}
-              onEndDateChange={(value) => { setFinanceEndDate(value); setFinanceFilterQuick("custom"); setFinanceMonthSel(""); }}
+              onStartDateChange={value => definirDatasFinanceiras(value, financeEndDate)}
+              onEndDateChange={value => definirDatasFinanceiras(financeStartDate, value)}
               onOperatorChange={setFinanceOperator}
               onNetworkChange={setFinanceNetwork}
               onResultTypeChange={setFinanceResultType}
@@ -1097,7 +1068,7 @@ export default function Faturamento() {
                             {c.lucroReal >= 0 ? "+" : "-"}{formatCurrency(Math.abs(c.lucroReal))}
                           </td>
                           <td className="px-5 py-4 text-white/45">
-                            {c.data ? c.data.toLocaleDateString("pt-BR") : "-"}
+                            {c.dia ? dataDaReceita(c.dia) : "-"}
                           </td>
                         </tr>
                       ))}

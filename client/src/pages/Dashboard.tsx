@@ -1,8 +1,8 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import PrimeEntrada from "@/components/PrimeEntrada";
 import { PrimeEmblem } from "@/components/PrimeAtmosphere";
-import { valorRecebidoDoReembolso } from "@shared/reembolso";
-import { resumirReceitasManuais } from "@shared/receitas-manuais";
+import { apurarMovimentosPorDia, totaisNoPeriodo } from "@shared/faturamento-diario";
+import { dataFinanceira, diaEmBrasilia, somarDias } from "@shared/meta-faturamento";
 import { useApp } from "@/contexts/AppContext";
 import { trpc } from "@/lib/trpc";
 import { Calendar, Home, FileText, DollarSign, Wallet, TrendingUp, Clock, Zap, ArrowRight } from "lucide-react";
@@ -10,8 +10,14 @@ import DashboardCalendar from "@/components/DashboardCalendar";
 import ResultadoEquipeDashboard from "@/components/ResultadoEquipeDashboard";
 import { navigateToTab } from "@/lib/navigate";
 
+const fusoBrasilia = "America/Sao_Paulo";
+const relogio = new Intl.DateTimeFormat("pt-BR", {
+  timeZone: fusoBrasilia, hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+});
+const moeda = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+
 export default function Dashboard({ mostrarOperadores = false }: { mostrarOperadores?: boolean }) {
-  const { state } = useApp();
+  const { state, isLoading } = useApp();
   const entrada = useRef<HTMLDivElement>(null);
 
   // Relógio ao vivo
@@ -20,14 +26,12 @@ export default function Dashboard({ mostrarOperadores = false }: { mostrarOperad
     const t = setInterval(() => setAgora(new Date()), 1000);
     return () => clearInterval(t);
   }, []);
-  const hh = String(agora.getHours()).padStart(2, "0");
-  const mm = String(agora.getMinutes()).padStart(2, "0");
-  const ss = String(agora.getSeconds()).padStart(2, "0");
-  const dataRelogio = agora.toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long" });
+  const [hh, mm, ss] = relogio.format(agora).split(":");
+  const dataRelogio = agora.toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long", timeZone: fusoBrasilia });
 
-  const { data: gastosProxyList = [] } = trpc.gastosProxy.list.useQuery();
+  const consultaGastos = trpc.gastosProxy.list.useQuery();
   const { data: contasData = [] } = trpc.contas.list.useQuery();
-  const { data: receitasList = [] } = trpc.receitas.list.useQuery();
+  const consultaReceitas = trpc.receitas.list.useQuery();
   const { data: notasRede = [] } = trpc.notasRede.list.useQuery();
 
   const { data: plataformas = [] } = trpc.plataformas.list.useQuery();
@@ -35,40 +39,23 @@ export default function Dashboard({ mostrarOperadores = false }: { mostrarOperad
   // Dados
   const relatoriosFinalizados = state.relatorios.filter((r) => r.status === "finalizado");
 
-  const hoje = new Date();
-  const inicioMes = new Date(hoje.getFullYear(), hoje.getMonth(), 1);
-
-  // Data em que o relatório foi finalizado (com fallback) — pra saber se conta neste mês
-  const dataFinalizacao = (rel: any) => new Date(rel.finalizadoEm || rel.atualizadoEm || rel.criadoEm);
-  const ehDesteMes = (d: Date) => !isNaN(d.getTime()) && d >= inicioMes;
-
-  // Lucro APENAS do mês atual (zera quando o mês vira). O histórico completo fica no Faturamento.
-  const lucroRelatorios = relatoriosFinalizados
-    .filter((rel) => ehDesteMes(dataFinalizacao(rel)))
-    .reduce((total, rel) => {
-      if (!Array.isArray(rel.rows)) return total;
-      const resultado = rel.rows.reduce((s, row) => s + (Number(row.resultado || 0) || 0), 0);
-      const coop = Number(rel.cooperacao || 0);
-      return total + resultado + (isNaN(coop) ? 0 : coop) + valorRecebidoDoReembolso(rel);
-    }, 0);
-  // Receitas manuais (bônus, %, rebate...) deste mês
-  const totalReceitas = resumirReceitasManuais(receitasList
-    .filter(r => ehDesteMes(new Date(String(r.data).length <= 10 ? `${r.data}T12:00:00` : r.data)))).saldo;
-  const lucroCaixa = lucroRelatorios + totalReceitas;
-
-  const gastosDoMes = (gastosProxyList as any[]).reduce((sum, g) => {
-    const d = new Date(g.data + "T12:00:00");
-    if (d >= inicioMes) return sum + parseFloat(g.valor?.toString() || "0");
-    return sum;
-  }, 0);
-  const lucroRealMes = lucroCaixa - gastosDoMes;
-  const nomeMes = hoje.toLocaleString("pt-BR", { month: "long" });
+  const diaHoje = diaEmBrasilia(agora);
+  const diaOntem = somarDias(diaHoje, -1);
+  const inicioMes = diaHoje.slice(0, 7) + "-01";
+  const ehDesteMes = (data: string | null) => data !== null && data >= inicioMes && data <= diaHoje;
+  const movimento = useMemo(() => apurarMovimentosPorDia(state.relatorios, consultaReceitas.data ?? [], consultaGastos.data ?? []),
+    [state.relatorios, consultaReceitas.data, consultaGastos.data]);
+  const totaisMes = totaisNoPeriodo(movimento, inicioMes, diaHoje);
+  const lucroCaixa = totaisMes.lucro / 100;
+  const gastosDoMes = totaisMes.despesas / 100;
+  const lucroRealMes = totaisMes.liquido / 100;
+  const totaisHoje = totaisNoPeriodo(movimento, diaHoje, diaHoje);
+  const totaisOntem = totaisNoPeriodo(movimento, diaOntem, diaOntem);
+  const nomeMes = agora.toLocaleString("pt-BR", { month: "long", timeZone: fusoBrasilia });
 
   const diasSemana = ["DOMINGO","SEGUNDA-FEIRA","TERÇA-FEIRA","QUARTA-FEIRA","QUINTA-FEIRA","SEXTA-FEIRA","SÁBADO"];
-  const diaSemanaHoje = diasSemana[hoje.getDay()];
-  const meses = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
-  const diasF = ["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"];
-  const dataFormatada = `${diasF[hoje.getDay()]}, ${hoje.getDate()} de ${meses[hoje.getMonth()]} de ${hoje.getFullYear()}`;
+  const diaSemanaHoje = diasSemana[new Date(diaHoje + "T00:00:00Z").getUTCDay()];
+  const dataFormatada = agora.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: fusoBrasilia });
 
   const plataformasDeHoje = plataformas
     .filter((p) => p.dia === diaSemanaHoje)
@@ -92,7 +79,7 @@ export default function Dashboard({ mostrarOperadores = false }: { mostrarOperad
     },
     {
       title: "Casas Finalizadas",
-      value: state.casas.filter((c) => c.status === "finalizada" && c.dataFim && ehDesteMes(new Date(String(c.dataFim).length <= 10 ? `${c.dataFim}T12:00:00` : c.dataFim))).length,
+      value: state.casas.filter((c) => c.status === "finalizada" && ehDesteMes(dataFinanceira(c.dataFim))).length,
       icon: TrendingUp,
       color: "#4ade80",
       tab: "gerenciar-casas",
@@ -221,6 +208,20 @@ export default function Dashboard({ mostrarOperadores = false }: { mostrarOperad
           </div>
         </div>
 
+        {!isLoading && !consultaReceitas.isPending && !consultaGastos.isPending && !consultaReceitas.isError && !consultaGastos.isError &&
+          <section aria-label="Lucro confirmado por dia" className="rounded-2xl border border-white/10 bg-[#0b1424]/95 p-4">
+            <p className="text-sm font-bold text-slate-200">Lucro confirmado por dia <span className="font-normal text-white/65">· antes das despesas</span></p>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              {[{ nome: "Hoje", dia: diaHoje, valor: totaisHoje.lucro }, { nome: "Ontem", dia: diaOntem, valor: totaisOntem.lucro }].map(item =>
+                <div key={item.nome} className="rounded-xl bg-white/5 p-2.5">
+                  <p className="text-sm text-white/75">{item.nome} · <time dateTime={item.dia}>{item.dia.slice(8, 10)}/{item.dia.slice(5, 7)}</time></p>
+                  <p className={`break-words font-bold tabular-nums ${item.valor < 0 ? "text-red-300" : "text-emerald-300"}`}>{moeda.format(item.valor / 100)}</p>
+                </div>)}
+            </div>
+            <button type="button" onClick={() => navigateToTab("faturamento")} className="mt-1 min-h-11 text-sm font-bold text-[#f3d078] hover:underline">
+              Conferir bônus, prejuízos e meta
+            </button>
+          </section>}
         {mostrarOperadores && <ResultadoEquipeDashboard />}
 
         {/* Métricas */}

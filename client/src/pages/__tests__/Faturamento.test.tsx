@@ -2,12 +2,14 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { beforeEach, expect, it, vi } from "vitest";
 import Faturamento from "../Faturamento";
 import BlogueirosBonus from "../BlogueirosBonus";
+import Dashboard from "../Dashboard";
 import { diaEmBrasilia, somarDias, type MetaFaturamento } from "@shared/meta-faturamento";
 
 const graficos = vi.hoisted(() => ({ importar: vi.fn() }));
 const dados = vi.hoisted(() => ({
   meta: null as MetaFaturamento | null, extrato: false, salvar: vi.fn(), avisar: vi.fn(),
   finalizadoEm: null as string | null,
+  movimentacaoDiaria: false,
   criarReceita: vi.fn(), editarReceita: vi.fn(), excluirReceita: vi.fn(),
   receitas: [] as { id: string; data: string; valor: string; descricao: string; jogos: string; casaNome: string; casaId: string | null;
     tipoReceita?: "montante" | "dep"; origem?: "manual" | "blogueiros"; blogueiro?: string; quantidadeDeps?: number; proximaNota?: string }[],
@@ -44,7 +46,14 @@ vi.mock("@/contexts/AppContext", () => ({
         id: "rel", casaId: "casa", agente: "Ana", status: "finalizado", cooperacao: 0,
         finalizadoEm: dados.finalizadoEm ?? new Date().toISOString(),
         rows: [{ numero: 1, deposito: 100, redeposito: 0, saque: 135, bau: 0, resultado: 35 }],
-      }, ...(dados.extrato ? [
+      }, ...(dados.movimentacaoDiaria ? [
+        { id: "perda", casaId: "casa", agente: "Ana", status: "finalizado", finalizadoEm: "2026-12-06T03:00:00Z", cooperacao: 0,
+          rows: [{ numero: 1, deposito: 80, redeposito: 0, saque: 20, bau: 0, resultado: -60 }] },
+        { id: "ganho", casaId: "casa", agente: "Ana", status: "finalizado", finalizadoEm: "2026-12-06T03:00:00Z", cooperacao: 10,
+          rows: [{ numero: 1, deposito: 10, redeposito: 0, saque: 20, bau: 10, resultado: 20 }] },
+        { id: "pendente", casaId: "casa", agente: "Ana", status: "ativo", reembolso: "pendente", valorReembolso: 90,
+          rows: [{ numero: 1, deposito: 500, redeposito: 0, saque: 0, bau: 0, resultado: -500 }] },
+      ] : []), ...(dados.extrato ? [
         { id: "passado", status: "finalizado", casaId: "casa", agente: "Ana", finalizadoEm: somarDias(diaEmBrasilia(), -10),
           rows: [{ resultado: 500 }], cooperacao: 0 },
         { id: "aberto", status: "ativo", casaId: "casa", agente: "Ana", prazo: diaEmBrasilia(),
@@ -56,7 +65,9 @@ vi.mock("@/contexts/AppContext", () => ({
 vi.mock("@/lib/trpc", () => ({
   trpc: {
     useUtils: () => ({}),
-    gastosProxy: { list: { useQuery: () => ({ data: [] }) } },
+    gastosProxy: { list: { useQuery: () => ({ data: dados.movimentacaoDiaria ? [{ data: "2026-12-06", valor: "5.00" }] : [] }) } },
+    contas: { list: { useQuery: () => ({ data: [] }) } },
+    notasRede: { list: { useQuery: () => ({ data: [] }) } },
     plataformas: { list: { useQuery: () => ({ data: [
       { id: "game", nome: "GAME" }, { id: "game-sab", nome: "GAME" }, { id: "manga", nome: "MANGA" },
     ] }) } },
@@ -76,6 +87,7 @@ beforeEach(() => {
   dados.meta = null;
   dados.extrato = false;
   dados.finalizadoEm = null;
+  dados.movimentacaoDiaria = false;
   dados.receitas = [];
   vi.resetAllMocks();
   dados.salvar.mockResolvedValue(null);
@@ -329,6 +341,52 @@ it("reinicia a meta diária na virada de Brasília com o painel aberto, sem muda
     expect(meta.getByText(/04\/12\/2026/)).toBeInTheDocument();
     expect(meta.queryByText(/R\$\s*265,00/)).not.toBeInTheDocument();
     expect(meta.getAllByText(/R\$\s*300,00/)).toHaveLength(2);
+  } finally { vi.useRealTimers(); }
+});
+
+it("reconcilia hoje e ontem incluindo bonus, prejuizos confirmados e despesas no fuso de Brasilia", () => {
+  vi.setSystemTime(new Date("2026-12-06T03:00:00Z"));
+  try {
+    dados.movimentacaoDiaria = true;
+    dados.finalizadoEm = "2026-12-06T02:59:59Z";
+    dados.meta = { tipo: "hoje", data: "2026-12-05", valorCentavos: 10000 };
+    const base = { casaNome: "", casaId: null, jogos: "" };
+    dados.receitas = [
+      { ...base, id: "ontem", data: "2026-12-05", valor: "100.00", origem: "blogueiros", descricao: "Bônus do dia 5" },
+      { ...base, id: "hoje", data: "2026-12-06", valor: "70.00", origem: "blogueiros", descricao: "Bônus do dia 6" },
+      { ...base, id: "prejuizo", data: "2026-12-06", valor: "-8.00", origem: "blogueiros", descricao: "Perda do dia 6" },
+      { ...base, id: "manual", data: "2026-12-06", valor: "10.00", origem: "manual", descricao: "Outra receita" },
+      { ...base, id: "futuro", data: "2026-12-07", valor: "500.00", origem: "manual", descricao: "Lançamento futuro" },
+    ];
+    const painel = render(<Dashboard />);
+    const dashboard = within(screen.getByRole("region", { name: "Lucro confirmado por dia" }));
+    expect(dashboard.getByText("06/12")).toBeInTheDocument();
+    expect(dashboard.getByText(/^R\$\s*42,00$/)).toBeInTheDocument();
+    expect(dashboard.getByText(/^R\$\s*135,00$/)).toBeInTheDocument();
+    painel.unmount();
+
+    render(<Faturamento />);
+    const hoje = within(screen.getByRole("region", { name: "Fechamento de hoje" }));
+    const ontem = within(screen.getByRole("region", { name: "Fechamento de ontem" }));
+    expect(hoje.getByText("06/12/2026")).toBeInTheDocument();
+    expect(ontem.getByText("05/12/2026")).toBeInTheDocument();
+    expect(hoje.getByText(/^-R\$\s*60,00$/)).toBeInTheDocument();
+    expect(hoje.getByText(/^-R\$\s*8,00$/)).toBeInTheDocument();
+    expect(hoje.getByText(/^R\$\s*42,00$/)).toBeInTheDocument();
+    expect(hoje.getByText(/^R\$\s*37,00$/)).toBeInTheDocument();
+    expect(hoje.getByText(/Faltam R\$\s*58,00 para a meta/)).toBeInTheDocument();
+    expect(ontem.getAllByText(/^R\$\s*135,00$/)).toHaveLength(2);
+    const meta = within(screen.getByRole("region", { name: "Meta de faturamento" }));
+    expect(meta.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "42");
+    fireEvent.click(screen.getByRole("button", { name: "Ontem", exact: true }));
+    expect(screen.getByText("Lucro de Ontem")).toBeInTheDocument();
+    expect(meta.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "42");
+
+    fireEvent.click(screen.getByRole("button", { name: "Histórico", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Ontem", exact: true }));
+    expect(screen.getByRole("button", { name: "Consultar receita: Bônus do dia 5" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Consultar receita: Bônus do dia 6" })).not.toBeInTheDocument();
+    expect(screen.getAllByText("05/12/2026").length).toBeGreaterThanOrEqual(2);
   } finally { vi.useRealTimers(); }
 });
 

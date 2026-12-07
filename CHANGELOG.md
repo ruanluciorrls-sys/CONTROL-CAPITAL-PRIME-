@@ -7,6 +7,14 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 > 🤖 **Para IAs**: antes de mexer no código, leia o [`AGENTS.md`](AGENTS.md) — ele tem a arquitetura, os conceitos do domínio (meta, ciclo, cooperação, prazo), os **bugs conhecidos / dívida técnica** e o **roadmap priorizado** de melhorias futuras.
 
+## [1.45.0] - 2026-12-07
+
+### Adicionado
+- Resumo de Hoje e Ontem no Dashboard e fechamento por dia no Faturamento, com ganhos e prejuízos de operações finalizadas, bônus, lançamentos manuais, despesas e distância da meta diária.
+
+### Corrigido
+- Dashboard, Faturamento, meta diária e filtros do histórico usam o dia de Brasília. A apuração em centavos mantém os lançamentos futuros fora do lucro confirmado, preserva os prejuízos e conta cada receita ou bônus uma vez.
+
 ## [1.44.0] - 2026-12-06
 
 ### Adicionado
