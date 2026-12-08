@@ -31,6 +31,8 @@ type MovimentosEmCentavos = ReturnType<typeof comecar>;
 export type TotaisFinanceiros = MovimentosEmCentavos & { lucro: number; liquido: number };
 export const lucroEmCentavos = (movimentos: MovimentosEmCentavos) =>
   movimentos.ganhosOperacoes + movimentos.perdasOperacoes + movimentos.outrasReceitas + movimentos.bonus + movimentos.perdasBlogueiros;
+export const saldoAposDespesasEmCentavos = (movimentos: MovimentosEmCentavos) =>
+  lucroEmCentavos(movimentos) - movimentos.despesas;
 
 export function apurarMovimentosPorDia(
   relatorios: readonly RelatorioFinanceiro[],
@@ -74,5 +76,5 @@ export function totaisNoPeriodo(
     totais.despesas += movimentos.despesas;
   }
   const lucro = lucroEmCentavos(totais);
-  return { ...totais, lucro, liquido: lucro - totais.despesas };
+  return { ...totais, lucro, liquido: saldoAposDespesasEmCentavos(totais) };
 }

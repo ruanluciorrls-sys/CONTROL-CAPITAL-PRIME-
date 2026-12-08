@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import type { TrpcContext } from "./_core/context";
 import { LIMITE_BLOCO_NOTAS } from "@shared/bloco-notas";
 import { diaEmBrasilia } from "@shared/meta-faturamento";
+import { apurarMovimentosPorDia, totaisNoPeriodo } from "@shared/faturamento-diario";
 
 // The integration cases use a disposable in-memory Postgres, never DATABASE_URL.
 type ExecutorSql = {
@@ -266,6 +267,38 @@ describe.skipIf(!pglitePath)("feed de rede e reembolso em Postgres local", () =>
     const { rows } = await local.client!.query("SELECT status FROM relatorios WHERE id IN ('falha-meta', 'falha-feed')");
     expect(rows).toEqual([{ status: "ativo" }, { status: "ativo" }]);
     expect((await local.client!.query("SELECT status FROM casas WHERE id IN ('b', 'sem-rede')")).rows).toEqual([{ status: "ativa" }, { status: "ativa" }]);
+  });
+
+  it("mantem o primeiro fechamento ao reabrir, corrigir e finalizar de novo em outro dia", async () => {
+    await local.client!.exec(`
+      INSERT INTO casas (id, "userId", nome, status) VALUES ('meta-revisada', 1, 'META REVISADA', 'ativa');
+      INSERT INTO relatorios (id, "userId", "casaId", status, rows, cooperacao) VALUES
+        ('relatorio-revisado', 1, 'meta-revisada', 'ativo', '[{"resultado":100}]', 0);
+    `);
+    const id = "relatorio-revisado";
+    const ana = caller(1);
+    const original = new Date("2026-12-07T02:30:00Z");
+    const revisao = new Date("2026-12-07T15:00:00Z");
+    vi.setSystemTime(original);
+    try {
+      await expect(ana.relatorios.update({ id, status: "finalizado", finalizarMeta: true })).resolves.toMatchObject({
+        finalizacao: { finalizadoEm: original, dataFimMeta: "2026-12-06" },
+      });
+      vi.setSystemTime(revisao);
+      await ana.relatorios.update({ id, status: "ativo" });
+      expect((await ana.relatorios.list()).find(rel => rel.id === id)).toMatchObject({ status: "ativo", finalizadoEm: original });
+      await ana.relatorios.update({ id, rows: [{ resultado: 104 }] });
+      await expect(ana.relatorios.update({ id, status: "finalizado", jogos: "" })).resolves.toMatchObject({
+        finalizacao: { finalizadoEm: original, atualizadoEm: revisao },
+      });
+      const rels = (await ana.relatorios.list()).filter(rel => rel.id === id);
+      expect(rels).toHaveLength(1);
+      const movimentos = apurarMovimentosPorDia(rels, [], []);
+      expect(totaisNoPeriodo(movimentos, "2026-12-06", "2026-12-06").lucro).toBe(10400);
+      expect(totaisNoPeriodo(movimentos, "2026-12-07", "2026-12-07").lucro).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("nao deixa o feed exposto pela API direta do banco", async () => {

@@ -2,7 +2,7 @@
 
 > **Leia este arquivo inteiro antes de mexer no código.** Ele existe para que qualquer IA (Claude, GPT, Gemini, etc.) consiga continuar o trabalho sem quebrar nada e sem precisar redescobrir tudo. Mantenha-o atualizado quando fizer mudanças estruturais.
 
-Última atualização: **2026-12-07** · Versão do app: **1.45.0** (ver [`CHANGELOG.md`](CHANGELOG.md)).
+Última atualização: **2026-12-07** · Versão do app: **1.45.1** (ver [`CHANGELOG.md`](CHANGELOG.md)).
 
 O layout comum mantém a rolagem nativa e a transição de rota em `PageFade`. As cenas GSAP ficam restritas às páginas carregadas sob demanda e respeitam movimento reduzido. Não esconda conteúdo aguardando animação nem condicione ações ou salvamento a ela.
 
@@ -76,7 +76,7 @@ todo.md          → histórico de tarefas (legado, quase tudo concluído)
 7. O piloto de Operadores usa tabelas próprias (`operadores_vinculos`, `operadores_metas`) com RLS e filtro no servidor por gestor e operador. Não autorize outros administradores só pela UI. As gravações usam revisão para proteger contra sobrescrita entre abas. Salário não compõe o resultado da planilha.
 8. O salário combinado do operador é informativo. A área não cadastra chaves Pix nem solicita ou registra pagamentos.
 9. Relatório finalizado de Operadores é somente leitura. Um pedido não altera status ou valores; só o gestor principal pode aprovar e reabrir, avançando a revisão. Os resultados da equipe não são lançados automaticamente no Faturamento.
-10. A Meta Global de Faturamento é privada por conta (`metas_faturamento`) e tem vigência própria em dias de Brasília. O filtro de Visão Geral não muda a vigência da meta.
+10. A Meta Global de Faturamento é privada por conta (`metas_faturamento`) e usa o saldo confirmado, após prejuízos e despesas, na própria vigência em dias de Brasília. O filtro de Visão Geral não muda a vigência da meta.
 11. O resumo de Operadores soma resultados positivos e negativos somente de metas finalizadas. Filtros não alteram os totais. O Dashboard do admin principal consulta o agregado sem baixar as planilhas e o exibe separado do lucro pessoal.
 12. Receitas manuais mantêm uma cópia do nome da casa para o Histórico; uma casa vinculada precisa ser da mesma conta. Descrição e jogos da receita são privados e não vão para o feed de plataformas. A comemoração da Meta Global tem um registro único para a configuração atual da conta.
 13. O formulário de receita oferece o catálogo da aba Plataformas, preservando os vínculos antigos com casas e a entrada manual. Montante e DEP classificam a receita sem mudar seu valor. Os atalhos de jogos são derivados das receitas salvas da própria conta.
@@ -86,7 +86,8 @@ todo.md          → histórico de tarefas (legado, quase tudo concluído)
 17. A meta diária reutiliza o alvo e considera apenas o dia corrente de Brasília. Sua comemoração é registrada por dia sem alterar as vigências dos outros tipos.
 18. A preferência privada de visibilidade de Operadores do gestor principal afeta apenas seu menu e o resumo no Dashboard, nunca os vínculos, o histórico ou o acesso da equipe.
 19. A prévia de Operadores é separada das linhas confirmadas, pertence à meta e à revisão corrente e expira em um minuto. Só o operador responsável com vínculo ativo pode publicar, e só o gestor principal pode ler. Nunca use a prévia em cálculos de saldo, participação, fechamento ou Faturamento. Salvar ou arquivar a meta limpa a prévia.
-20. `shared/faturamento-diario.ts` é a apuração em centavos usada por Dashboard, Faturamento e Meta Global: resultados de relatórios finalizados na data de fechamento em Brasília, mais as receitas manuais da conta, incluindo bônus e prejuízos do diário de blogueiros na data gravada. Despesas só reduzem o total após despesas; a meta usa o valor antes delas. Os filtros de Hoje/Ontem do histórico também seguem Brasília.
+20. `shared/faturamento-diario.ts` é a apuração em centavos usada por Dashboard, Faturamento e Meta Global: resultados de relatórios finalizados na data de fechamento em Brasília, mais as receitas manuais da conta, incluindo bônus e prejuízos do diário de blogueiros na data gravada. A meta usa o saldo após despesas, separado do lucro antes delas. Os filtros de Hoje/Ontem do histórico também seguem Brasília.
+21. `finalizadoEm` é a data original do relatório e não se apaga na reabertura. A correção atualiza `atualizadoEm` e, ao fechar de novo, altera o saldo do dia original sem gerar um novo lançamento ou novo aviso de fechamento. Não deduza uma data original já perdida a partir da data da revisão.
 
 ## 4. Convenções (siga para manter consistência)
 

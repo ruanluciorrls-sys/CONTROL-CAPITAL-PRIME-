@@ -1,6 +1,6 @@
 import React, { lazy, Suspense, useState, useEffect, useRef } from "react";
 import PrimeEntrada from "@/components/PrimeEntrada";
-import { apurarMovimentosPorDia, diaDoRelatorioFinanceiro, lucroEmCentavos, resultadoDoRelatorioCentavos, totaisNoPeriodo } from "@shared/faturamento-diario";
+import { apurarMovimentosPorDia, diaDoRelatorioFinanceiro, saldoAposDespesasEmCentavos, resultadoDoRelatorioCentavos, totaisNoPeriodo } from "@shared/faturamento-diario";
 import { trpc } from "@/lib/trpc";
 import { celebrar } from "@/lib/celebrar";
 import { toast } from "sonner";
@@ -90,6 +90,7 @@ export default function Faturamento() {
   const [buscaReceita, setBuscaReceita] = useState("");
   const { confirm, confirmEl } = useConfirm();
   const avisoTentado = useRef<string | null>(null);
+  const avisoElegivel = useRef<{ chave: string; saldo: number } | null>(null);
   const abrirNovaReceita = () => setEditorReceita({ receita: null });
   const abrirEditarReceita = (receita: ReceitaManual) => {
     setConsultandoReceita(null);
@@ -209,21 +210,29 @@ export default function Faturamento() {
     period === "mes" ? relMes : relAteHoje;
 
   const meta = acoesMeta.consulta.data;
-  const progresso = meta ? progressoDaMeta(meta, Array.from(movimentos, ([data, dia]) => ({
-    data, valor: lucroEmCentavos(dia) / 100,
+  const saldoConfirmado = !isLoading && relatoriosSincronizadosEm && consultaReceitas.isSuccess && consultaGastos.isSuccess;
+  const progresso = meta && saldoConfirmado ? progressoDaMeta(meta, Array.from(movimentos, ([data, dia]) => ({
+    data, valor: saldoAposDespesasEmCentavos(dia) / 100,
   })), diaHoje) : null;
   const { mutateAsync: registrarAviso } = acoesMeta.registrarAviso;
   const resultadoDaMeta = progresso?.atingida ? progresso.resultado : null;
   useEffect(() => {
-    if (!meta || resultadoDaMeta === null || isLoading || !consultaReceitas.isSuccess || !relatoriosSincronizadosEm) return;
+    avisoElegivel.current = null;
+    if (!meta || resultadoDaMeta === null || isLoading || !consultaReceitas.isSuccess || !consultaGastos.isSuccess ||
+      consultaReceitas.isFetching || consultaGastos.isFetching || !relatoriosSincronizadosEm) return;
     const vigente = metaParaDia(meta, diaHoje);
     const chave = JSON.stringify([vigente.tipo, vigente.data, vigente.valorCentavos]);
-    if (avisoTentado.current === chave) return;
-    avisoTentado.current = chave;
-    void registrarAviso(vigente).then(({ exibir }) => {
-      if (exibir) celebrar({ tipo: "meta", mensagem: "Meta Global atingida!", valor: resultadoDaMeta });
-    }).catch(() => { if (avisoTentado.current === chave) avisoTentado.current = null; });
-  }, [consultaReceitas.isSuccess, diaHoje, isLoading, meta, registrarAviso, relatoriosSincronizadosEm, resultadoDaMeta]);
+    avisoElegivel.current = { chave, saldo: resultadoDaMeta };
+    if (avisoTentado.current !== chave) {
+      avisoTentado.current = chave;
+      void registrarAviso(vigente).then(({ exibir }) => {
+        const elegivel = avisoElegivel.current;
+        if (exibir && elegivel?.chave === chave) celebrar({ tipo: "meta", mensagem: "Meta Global atingida!", valor: elegivel.saldo });
+      }).catch(() => { if (avisoTentado.current === chave) avisoTentado.current = null; });
+    }
+    return () => { avisoElegivel.current = null; };
+  }, [consultaGastos.isFetching, consultaGastos.isSuccess, consultaReceitas.isFetching, consultaReceitas.isSuccess,
+    diaHoje, isLoading, meta, registrarAviso, relatoriosSincronizadosEm, resultadoDaMeta]);
 
   // Comparação: mês atual vs mês anterior (tendência)
   const fimMesAnterior = somarDias(inicioMes, -1);

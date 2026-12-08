@@ -384,7 +384,7 @@ export const appRouter = router({
         jogos: z.string().optional(),
         compartilharJogos: z.object({ texto: z.string().trim().max(500) }).optional(),
         finalizarMeta: z.boolean().optional(),
-        finalizadoEm: z.string().optional(), // usado na migração do localStorage
+        finalizadoEm: z.string().refine(data => Number.isFinite(Date.parse(data))).optional(), // migração do localStorage
         valorReembolso: z.number().min(0).max(99999999.99).refine(n => n === Number(n.toFixed(2))).optional(),
         concluirReembolso: z.boolean().optional(),
         rows: z.array(z.record(z.string(), z.any())).optional(),
@@ -408,7 +408,7 @@ export const appRouter = router({
           const concluido = input.concluirReembolso ? await concluirReembolsoRelatorio(input.id, ctx.user.id, valor) : null;
           const ok = input.concluirReembolso ? Boolean(concluido) : await salvarValorReembolso(input.id, ctx.user.id, valor);
           if (!ok) throw new TRPCError({ code: "CONFLICT", message: "O reembolso já mudou. Recarregue os dados." });
-          if (concluido) {
+          if (concluido && !antes.finalizadoEm) {
             try {
               const nome = await nomeDaMeta(concluido.userId, concluido.casaId, concluido.agente);
               const lucro = concluido.rows.reduce((s, r) => s + (Number(r.resultado) || 0), 0)
@@ -432,20 +432,15 @@ export const appRouter = router({
         if (input.status !== undefined) updateData.status = input.status;
         if (input.reembolso !== undefined) (updateData as any).reembolso = input.reembolso || null;
         if (input.reembolsadoEm !== undefined) (updateData as any).reembolsadoEm = input.reembolsadoEm ? new Date(input.reembolsadoEm) : null;
-        // finalizadoEm: registra ao finalizar; limpa ao reutilizar; ou define o da migração
-        if (input.status === "finalizado" && antes?.status !== "finalizado") {
-          (updateData as any).finalizadoEm = new Date();
-        } else if (input.status === "ativo") {
-          (updateData as any).finalizadoEm = null;
-        } else if (input.finalizadoEm !== undefined && !(antes as any)?.finalizadoEm) {
-          (updateData as any).finalizadoEm = new Date(input.finalizadoEm);
+        if (input.finalizadoEm !== undefined && input.status === undefined && !antes.finalizadoEm) {
+          updateData.finalizadoEm = new Date(input.finalizadoEm);
         }
         const salvo = await updateRelatorio(input.id, ctx.user.id, updateData, {
           compartilharJogos: input.compartilharJogos, finalizarMeta: input.finalizarMeta,
         });
 
         // Push (no servidor — confiável, independe do cache do celular)
-        if (antes) {
+        if (antes.status !== "finalizado" && !antes.finalizadoEm) {
           try {
             let nomePromise: Promise<string> | undefined;
             const buscarNome = () => nomePromise ??= nomeDaMeta(antes.userId, antes.casaId, antes.agente);
@@ -488,7 +483,7 @@ export const appRouter = router({
             }
 
             // 2) Meta finalizada -> lucro total (soma dos ciclos + cooperação)
-            if (input.status === "finalizado" && antes.status !== "finalizado") {
+            if (input.status === "finalizado") {
               const rowsFinais = (input.rows as any[]) ?? (antes.rows as any[]) ?? [];
               const somaCiclos = rowsFinais.reduce((s, r) => s + (Number(r?.resultado) || 0), 0);
               const coop = Number(input.cooperacao ?? antes.cooperacao) || 0;

@@ -3,7 +3,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { AppProvider, useApp } from "./AppContext";
 
 const api = vi.hoisted(() => ({
-  relatorios: { data: [{ id: "r", casaId: "c", status: "ativo", rows: [] }], refetch: vi.fn() },
+  relatorios: { data: [{ id: "r", casaId: "c", status: "ativo", rows: [] as { resultado: number }[], finalizadoEm: null as Date | null }], refetch: vi.fn() },
   casas: { data: [{ id: "c", status: "ativa" }], refetch: vi.fn() },
   gravar: vi.fn(), gravarCasa: vi.fn(), relCache: vi.fn(), casaCache: vi.fn(), invalidarFeed: vi.fn(),
 }));
@@ -28,6 +28,8 @@ vi.mock("@/lib/trpc", () => {
 beforeEach(() => {
   localStorage.clear();
   vi.clearAllMocks();
+  api.relatorios.data[0].finalizadoEm = null;
+  api.relatorios.data[0].rows = [];
 });
 
 it("atualiza relatorio e meta confirmados sem pedir listas inteiras nem gravar duas vezes", async () => {
@@ -58,4 +60,29 @@ it("atualiza relatorio e meta confirmados sem pedir listas inteiras nem gravar d
   expect(api.gravarCasa).not.toHaveBeenCalled();
   expect(api.relatorios.refetch).not.toHaveBeenCalled();
   expect(api.casas.refetch).not.toHaveBeenCalled();
+});
+
+it("na finalização em lote não registra uma data nova nem celebra o mesmo relatório", async () => {
+  const original = new Date("2026-12-06T18:00:00Z");
+  api.relatorios.data[0].finalizadoEm = original;
+  api.relatorios.data[0].rows = [{ resultado: 103 }];
+  const evento = vi.fn();
+  window.addEventListener("cpa-celebrar", evento);
+  const novoSalvamento = new Date("2026-12-07T15:00:00Z");
+  api.gravar.mockResolvedValueOnce({ success: true, finalizacao: {
+    casaId: "c", finalizadoEm: original, atualizadoEm: novoSalvamento, dataFimMeta: null,
+  } });
+  try {
+    const { result } = renderHook(useApp, { wrapper: AppProvider });
+    await waitFor(() => expect(result.current.state.relatorios[0]?.finalizadoEm).toBe(original.toISOString()));
+    act(() => result.current.finalizarRelatorio("r"));
+    await waitFor(() => expect(result.current.state.relatorios[0]?.status).toBe("finalizado"));
+    expect(api.gravar.mock.calls[0][0].finalizadoEm).toBeUndefined();
+    expect(result.current.state.relatorios[0]).toMatchObject({
+      finalizadoEm: original.toISOString(), atualizadoEm: novoSalvamento.toISOString(),
+    });
+    expect(evento).not.toHaveBeenCalled();
+  } finally {
+    window.removeEventListener("cpa-celebrar", evento);
+  }
 });

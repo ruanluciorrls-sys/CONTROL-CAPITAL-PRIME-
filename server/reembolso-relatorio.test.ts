@@ -125,4 +125,15 @@ describe("notificações ao editar o relatório", () => {
     await expect(caller.relatorios.update({ id: "r", status: "finalizado" })).rejects.toThrow("falha de gravacao");
     expect(sendPushToUser).not.toHaveBeenCalled();
   });
+
+  it("não anuncia lucro novo nem ajusta o resumo de hoje ao corrigir um fechamento antigo", async () => {
+    db.getRelatorioById.mockResolvedValueOnce({
+      id: "r", userId: 7, casaId: "c", agente: "Ana", rows: [ciclo],
+      status: "ativo", finalizadoEm: new Date("2026-12-05T17:00:00Z"),
+    });
+    await caller.relatorios.update({ id: "r", status: "finalizado", rows: [{ ...ciclo, saque: 110, resultado: 60 }] });
+    expect(db.updateRelatorio).toHaveBeenCalledWith("r", 7, expect.not.objectContaining({ finalizadoEm: expect.anything() }), expect.anything());
+    expect(sendPushToUser).not.toHaveBeenCalled();
+    expect(db.acumularCicloDia).not.toHaveBeenCalled();
+  });
 });

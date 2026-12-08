@@ -69,7 +69,7 @@ export default function FaturamentoMeta({ acoes, progresso, hoje, periodo }: {
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div>
         <h3 className="flex items-center gap-2 text-xl font-extrabold tracking-tight"><Target size={20} className="text-[#f3d078]" aria-hidden="true" /> Meta Global</h3>
-        <p className="text-sm text-white/65">{meta ? nomes[meta.tipo] + " · Resultado confirmado antes das despesas" : "Defina o valor e o período da sua meta."}</p>
+        <p className="text-sm text-white/65">{meta ? nomes[meta.tipo] + " · Saldo confirmado após prejuízos e despesas" : "Defina o valor e o período da sua meta."}</p>
       </div>
       {!rascunho && !acoes.consulta.isPending && !acoes.consulta.isError && <button type="button"
         className="min-h-11 rounded-xl bg-[#d4a017] px-4 text-sm font-bold text-[#050b18]"
@@ -79,6 +79,7 @@ export default function FaturamentoMeta({ acoes, progresso, hoje, periodo }: {
     </div>
     {acoes.consulta.isPending && <p role="status" className="text-sm text-white/70">Carregando meta...</p>}
     {acoes.consulta.isError && <p role="alert" className="text-sm text-red-300">Não foi possível carregar a meta. <button className="underline" onClick={() => void acoes.consulta.refetch()}>Tentar novamente</button></p>}
+    {meta && !progresso && !acoes.consulta.isError && <p role="status" className="text-sm text-white/70">O progresso aparece quando o saldo for confirmado.</p>}
     {rascunho && <form className="space-y-3" onSubmit={salvar}>
       <fieldset className="grid min-w-0 gap-3 sm:grid-cols-2" disabled={acoes.salvar.isPending}>
         <label className="grid gap-1 text-sm">Período da meta<select className={campo} value={rascunho.tipo} onChange={e =>

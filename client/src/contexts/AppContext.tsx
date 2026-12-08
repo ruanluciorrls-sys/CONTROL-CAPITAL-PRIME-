@@ -576,36 +576,44 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
-  const finalizarRelatorio = async (id: string) => {
-    try {
-      const finalizadoEm = new Date().toISOString();
-      // 🎉 Comemora se o relatório deu lucro
-      try {
-        const rel = state.relatorios.find((r) => r.id === id);
-        if (rel) {
-          const lucro = (rel.rows || []).reduce((s, row) => s + (Number(row.resultado) || 0), 0) + (Number(rel.cooperacao) || 0);
-          if (lucro > 0) celebrar({ valor: lucro });
-        }
-      } catch {}
-      try {
-        const finalizadosEm = JSON.parse(localStorage.getItem(RELATORIOS_FINALIZADOS_EM_KEY) || "{}");
-        finalizadosEm[id] = finalizadoEm;
-        localStorage.setItem(RELATORIOS_FINALIZADOS_EM_KEY, JSON.stringify(finalizadosEm));
-      } catch {}
+  const finalizarRelatorioComJogos = async (id: string, jogos?: string, compartilharJogos?: { texto: string }, finalizarMeta?: boolean) => {
+    type Resposta = Awaited<ReturnType<typeof updateRelatorioMutation.mutateAsync>>;
+    let finalizacao: Resposta["finalizacao"];
+    const salvo = await filaSalvamentoRelatorios.enfileirar({ id, status: "finalizado", jogos, compartilharJogos, finalizarMeta }, async patch => {
+      const resposta = await updateRelatorioMutation.mutateAsync(patch);
+      finalizacao = resposta.finalizacao;
+      return resposta;
+    });
+    if (!salvo) return false;
+    const rel = state.relatorios.find(r => r.id === id);
+    if (finalizacao) {
+      const patch = {
+        status: "finalizado" as const,
+        ...(jogos !== undefined && { jogos: jogos || null }),
+        finalizadoEm: finalizacao.finalizadoEm,
+        atualizadoEm: finalizacao.atualizadoEm,
+      };
       void utils.relatorios.list.cancel();
-      // ATUALIZAÇÃO OTIMISTA: marca como finalizado na hora
-      setState((prev) => ({
-        ...prev,
-        relatorios: prev.relatorios.map((r) =>
-          r.id === id ? { ...r, status: "finalizado", finalizadoEm } : r
-        ),
-      }));
-      patchRelCache(id, { status: "finalizado", finalizadoEm: new Date(finalizadoEm) });
-      // Sincroniza em segundo plano — envia a data de finalização pra ela sempre ficar salva no banco
-      void gravarRelatorio({ id, status: "finalizado", finalizadoEm });
-    } catch (error) {
-      console.error("Erro ao finalizar relatório:", error);
+      patchRelCache(id, patch);
+      setState(prev => ({ ...prev, relatorios: prev.relatorios.map(r => r.id === id ? {
+        ...r, ...patch, jogos: jogos === undefined ? r.jogos : jogos || undefined,
+        finalizadoEm: patch.finalizadoEm?.toISOString(), atualizadoEm: patch.atualizadoEm.toISOString(),
+      } : r) }));
+      if (finalizacao.dataFimMeta) {
+        void utils.casas.list.cancel();
+        setCasaStatusOtimista(finalizacao.casaId, "finalizada", { dataFim: finalizacao.dataFimMeta });
+      }
+    } else {
+      // Compatibilidade durante o deploy, enquanto uma instancia antiga ainda serve a API.
+      await relatoriosQuery.refetch();
+      if (finalizarMeta && rel) finalizarCasa(rel.casaId);
     }
+    if (compartilharJogos) void utils.notasRede.invalidate();
+    if (rel && rel.status !== "finalizado" && !rel.finalizadoEm) {
+      const lucro = rel.rows.reduce((s, row) => s + (Number(row.resultado) || 0), 0) + (Number(rel.cooperacao) || 0);
+      if (lucro > 0) celebrar({ valor: lucro });
+    }
+    return true;
   };
 
   const reutilizarRelatorio = async (id: string) => {
@@ -743,41 +751,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         },
         salvamentoRelatorios,
         deleteRelatorio,
-        finalizarRelatorio,
-        finalizarRelatorioComJogos: async (id, jogos, compartilharJogos, finalizarMeta) => {
-          type Resposta = Awaited<ReturnType<typeof updateRelatorioMutation.mutateAsync>>;
-          let finalizacao: Resposta["finalizacao"];
-          const salvo = await filaSalvamentoRelatorios.enfileirar({ id, status: "finalizado", jogos, compartilharJogos, finalizarMeta }, async patch => {
-            const resposta = await updateRelatorioMutation.mutateAsync(patch);
-            finalizacao = resposta.finalizacao;
-            return resposta;
-          });
-          if (!salvo) return false;
-          const rel = state.relatorios.find(r => r.id === id);
-          if (finalizacao) {
-            const patch = { status: "finalizado" as const, jogos: jogos || null, finalizadoEm: finalizacao.finalizadoEm, atualizadoEm: finalizacao.atualizadoEm };
-            void utils.relatorios.list.cancel();
-            patchRelCache(id, patch);
-            setState(prev => ({ ...prev, relatorios: prev.relatorios.map(r => r.id === id ? {
-              ...r, ...patch, jogos: jogos || undefined,
-              finalizadoEm: patch.finalizadoEm?.toISOString(), atualizadoEm: patch.atualizadoEm.toISOString(),
-            } : r) }));
-            if (finalizacao.dataFimMeta) {
-              void utils.casas.list.cancel();
-              setCasaStatusOtimista(finalizacao.casaId, "finalizada", { dataFim: finalizacao.dataFimMeta });
-            }
-          } else {
-            // Compatibilidade durante o deploy, enquanto uma instancia antiga ainda serve a API.
-            await relatoriosQuery.refetch();
-            if (finalizarMeta && rel) finalizarCasa(rel.casaId);
-          }
-          if (compartilharJogos) void utils.notasRede.invalidate();
-          if (rel) {
-            const lucro = rel.rows.reduce((s, row) => s + (Number(row.resultado) || 0), 0) + (Number(rel.cooperacao) || 0);
-            if (lucro > 0) celebrar({ valor: lucro });
-          }
-          return true;
-        },
+        finalizarRelatorio: id => { void finalizarRelatorioComJogos(id); },
+        finalizarRelatorioComJogos,
         reutilizarRelatorio,
         duplicarRelatorio,
         ordemRelatorios: ordemRelatoriosQuery.data,

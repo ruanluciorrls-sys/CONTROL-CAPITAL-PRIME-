@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import Faturamento from "../Faturamento";
 import BlogueirosBonus from "../BlogueirosBonus";
@@ -10,6 +10,8 @@ const dados = vi.hoisted(() => ({
   meta: null as MetaFaturamento | null, extrato: false, salvar: vi.fn(), avisar: vi.fn(),
   finalizadoEm: null as string | null,
   movimentacaoDiaria: false,
+  despesas: [] as { data: string; valor: string }[],
+  carregandoDespesas: false,
   criarReceita: vi.fn(), editarReceita: vi.fn(), excluirReceita: vi.fn(),
   receitas: [] as { id: string; data: string; valor: string; descricao: string; jogos: string; casaNome: string; casaId: string | null;
     tipoReceita?: "montante" | "dep"; origem?: "manual" | "blogueiros"; blogueiro?: string; quantidadeDeps?: number; proximaNota?: string }[],
@@ -65,7 +67,10 @@ vi.mock("@/contexts/AppContext", () => ({
 vi.mock("@/lib/trpc", () => ({
   trpc: {
     useUtils: () => ({}),
-    gastosProxy: { list: { useQuery: () => ({ data: dados.movimentacaoDiaria ? [{ data: "2026-12-06", valor: "5.00" }] : [] }) } },
+    gastosProxy: { list: { useQuery: () => ({
+      isSuccess: !dados.carregandoDespesas, isPending: dados.carregandoDespesas,
+      data: dados.movimentacaoDiaria ? [{ data: "2026-12-06", valor: "5.00" }] : dados.despesas,
+    }) } },
     contas: { list: { useQuery: () => ({ data: [] }) } },
     notasRede: { list: { useQuery: () => ({ data: [] }) } },
     plataformas: { list: { useQuery: () => ({ data: [
@@ -88,6 +93,8 @@ beforeEach(() => {
   dados.extrato = false;
   dados.finalizadoEm = null;
   dados.movimentacaoDiaria = false;
+  dados.despesas = [];
+  dados.carregandoDespesas = false;
   dados.receitas = [];
   vi.resetAllMocks();
   dados.salvar.mockResolvedValue(null);
@@ -374,13 +381,13 @@ it("reconcilia hoje e ontem incluindo bonus, prejuizos confirmados e despesas no
     expect(hoje.getByText(/^-R\$\s*8,00$/)).toBeInTheDocument();
     expect(hoje.getByText(/^R\$\s*42,00$/)).toBeInTheDocument();
     expect(hoje.getByText(/^R\$\s*37,00$/)).toBeInTheDocument();
-    expect(hoje.getByText(/Faltam R\$\s*58,00 para a meta/)).toBeInTheDocument();
+    expect(hoje.getByText(/Faltam R\$\s*63,00 para a meta/)).toBeInTheDocument();
     expect(ontem.getAllByText(/^R\$\s*135,00$/)).toHaveLength(2);
     const meta = within(screen.getByRole("region", { name: "Meta de faturamento" }));
-    expect(meta.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "42");
+    expect(meta.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "37");
     fireEvent.click(screen.getByRole("button", { name: "Ontem", exact: true }));
     expect(screen.getByText("Lucro de Ontem")).toBeInTheDocument();
-    expect(meta.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "42");
+    expect(meta.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "37");
 
     fireEvent.click(screen.getByRole("button", { name: "Histórico", exact: true }));
     fireEvent.click(screen.getByRole("button", { name: "Ontem", exact: true }));
@@ -404,6 +411,44 @@ it("celebra a Meta Global só uma vez após o servidor confirmar o aviso", async
     expect(evento.mock.calls[0][0].detail).toEqual({ tipo: "meta", mensagem: "Meta Global atingida!", valor: 45 });
     tela.rerender(<Faturamento />);
     expect(dados.avisar).toHaveBeenCalledTimes(1);
+  } finally { window.removeEventListener("cpa-celebrar", evento); }
+});
+
+it("deduz perdas e despesas do saldo da meta e não celebra se o saldo cair antes da resposta", async () => {
+  const evento = vi.fn();
+  window.addEventListener("cpa-celebrar", evento);
+  try {
+    const hoje = diaEmBrasilia();
+    dados.meta = { tipo: "hoje", data: hoje, valorCentavos: 100000 };
+    dados.finalizadoEm = somarDias(hoje, -1);
+    const base = { data: hoje, casaNome: "", casaId: null, jogos: "", descricao: "Teste", origem: "blogueiros" as const };
+    const ganho = { ...base, id: "receita", valor: "1000.00" };
+    const perda = { ...base, id: "perda", valor: "-500.00" };
+    dados.receitas = [ganho, perda];
+    const tela = render(<Faturamento />);
+    const meta = within(screen.getByRole("region", { name: "Meta de faturamento" }));
+    expect(meta.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "50");
+    expect(dados.avisar).not.toHaveBeenCalled();
+    dados.receitas = [ganho];
+    dados.despesas = [{ data: hoje, valor: "500.00" }];
+    tela.rerender(<Faturamento />);
+    expect(meta.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "50");
+    expect(dados.avisar).not.toHaveBeenCalled();
+    dados.despesas = [];
+    dados.carregandoDespesas = true;
+    tela.rerender(<Faturamento />);
+    expect(meta.queryByRole("progressbar")).not.toBeInTheDocument();
+    expect(dados.avisar).not.toHaveBeenCalled();
+    let confirmar!: (retorno: { exibir: boolean }) => void;
+    dados.avisar.mockReturnValueOnce(new Promise(resolve => { confirmar = resolve; }));
+    dados.carregandoDespesas = false;
+    tela.rerender(<Faturamento />);
+    expect(dados.avisar).toHaveBeenCalledTimes(1);
+    dados.receitas = [ganho, perda];
+    tela.rerender(<Faturamento />);
+    await act(async () => { confirmar({ exibir: true }); });
+    expect(meta.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "50");
+    expect(evento).not.toHaveBeenCalled();
   } finally { window.removeEventListener("cpa-celebrar", evento); }
 });
 

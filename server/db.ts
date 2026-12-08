@@ -762,7 +762,17 @@ export async function updateRelatorio(
 ) {
   const match = and(eq(relatorios.id, id), eq(relatorios.userId, userId));
   const agora = new Date();
-  const atualizacao = { ...data, atualizadoEm: agora };
+  const { finalizadoEm: dataLegada, ...dados } = data;
+  const fechamentoLegado = sql`case when ${relatorios.status} = 'finalizado' then ${relatorios.atualizadoEm} end`;
+  const primeiraData = data.status === "finalizado"
+    ? sql`coalesce(${fechamentoLegado}, ${agora.toISOString()}::timestamp)`
+    : data.status === "ativo" ? fechamentoLegado
+      : dataLegada ? sql`${dataLegada.toISOString()}::timestamp` : null;
+  const atualizacao = {
+    ...dados,
+    atualizadoEm: agora,
+    ...(primeiraData && { finalizadoEm: sql`coalesce(${relatorios.finalizadoEm}, ${primeiraData})` }),
+  };
   const campos = { casaId: relatorios.casaId, finalizadoEm: relatorios.finalizadoEm, atualizadoEm: relatorios.atualizadoEm };
   const compartilhamento = options?.compartilharJogos;
   const jogos = data.jogos?.trim() ?? "";
@@ -785,7 +795,7 @@ export async function updateRelatorio(
       }
       let dataFimMeta: string | null = null;
       if (options?.finalizarMeta) {
-        const dia = agora.toISOString().slice(0, 10);
+        const dia = diaEmBrasilia(relatorio.finalizadoEm ?? agora);
         const [casa] = await tx.update(casas).set({
           status: "finalizada", atualizadoEm: agora,
           dataFim: sql`case when ${casas.status} = 'finalizada' then coalesce(${casas.dataFim}, ${dia}::date) else ${dia}::date end`,
@@ -813,14 +823,14 @@ export async function concluirReembolsoRelatorio(id: string, userId: number, val
   const db = await getDb();
   if (!db) throw new Error("Banco indisponível.");
   const agora = new Date();
-  const dia = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Sao_Paulo" }).format(agora);
   return db.transaction(async tx => {
     const [rel] = await tx.update(relatorios).set({
       valorReembolso: valor.toFixed(2), reembolso: "concluido", status: "finalizado",
-      reembolsadoEm: agora, finalizadoEm: agora, atualizadoEm: agora,
+      reembolsadoEm: agora, finalizadoEm: sql`coalesce(${relatorios.finalizadoEm}, ${agora.toISOString()}::timestamp)`, atualizadoEm: agora,
     }).where(and(eq(relatorios.id, id), eq(relatorios.userId, userId),
       eq(relatorios.status, "ativo"), eq(relatorios.reembolso, "pendente"))).returning();
     if (!rel) return null;
+    const dia = diaEmBrasilia(rel.finalizadoEm ?? agora);
     const [casa] = await tx.update(casas).set({
       status: "finalizada", dataFim: sql`case when ${casas.status} = 'finalizada' then coalesce(${casas.dataFim}, ${dia}::date) else ${dia}::date end`,
       reembolso: "concluido", reembolsadoEm: agora, atualizadoEm: agora,

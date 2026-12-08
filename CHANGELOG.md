@@ -7,6 +7,12 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 > 🤖 **Para IAs**: antes de mexer no código, leia o [`AGENTS.md`](AGENTS.md) — ele tem a arquitetura, os conceitos do domínio (meta, ciclo, cooperação, prazo), os **bugs conhecidos / dívida técnica** e o **roadmap priorizado** de melhorias futuras.
 
+## [1.45.1] - 2026-12-07
+
+### Corrigido
+- A Meta Global considera o saldo após prejuízos e despesas, sem mudar o alvo configurado. Um aviso ainda pendente não gera comemoração se o saldo cair abaixo do alvo.
+- Reabrir, corrigir e finalizar novamente um relatório mantém o primeiro fechamento no histórico, inclusive em lote e em reembolsos. A revisão não entra no resultado de hoje como um novo fechamento.
+
 ## [1.45.0] - 2026-12-07
 
 ### Adicionado
