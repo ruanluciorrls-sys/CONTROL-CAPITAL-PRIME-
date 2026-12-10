@@ -654,4 +654,31 @@ describe.skipIf(!pglitePath)("feed de rede e reembolso em Postgres local", () =>
     await ana.delete({ id: perda.id });
     expect(await getReceitasPeriodo(1, data, data)).toBe(120.25);
   });
+
+  it("grava somente o saldo da operação calculada e atualiza a mesma linha, sem compartilhar a composição", async () => {
+    const ana = caller(10).receitas, bruno = caller(11).receitas;
+    const data = diaEmBrasilia();
+    const composicao = { deposito: "500.00", saque: "464.00", pagamento: "100.00" };
+    const entrada = { data, origem: "blogueiros" as const, composicao };
+    await expect(ana.create({ ...entrada, origem: "manual" })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    await expect(ana.create({ ...entrada, valor: "999.00" })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    await expect(ana.create({ ...entrada, composicao: { ...composicao, saque: "-464.00" } })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    await expect(ana.create({ ...entrada, composicao: { deposito: "0", saque: "99999999.99", pagamento: "0.01" } }))
+      .rejects.toMatchObject({ code: "BAD_REQUEST" });
+    const calculada = await ana.create(entrada);
+    expect(calculada).toMatchObject({ data, valor: "64.00", composicao });
+    expect(await getReceitasPeriodo(10, data, data)).toBe(64);
+    expect(await bruno.list()).toEqual([]);
+    await expect(bruno.update({ id: calculada.id, composicao })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(ana.update({ id: calculada.id, valor: "999.00" })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    const perda = await ana.update({ id: calculada.id, composicao: { ...composicao, pagamento: "0" } });
+    expect(perda.receita).toMatchObject({ id: calculada.id, data, valor: "-36.00" });
+    const bonus = await ana.create({ data, valor: "10.01", origem: "blogueiros" });
+    expect(bonus).toMatchObject({ valor: "10.01", composicao: null });
+    expect(await getReceitasPeriodo(10, data, data)).toBe(-25.99);
+    const empate = await ana.update({ id: calculada.id, composicao: { ...composicao, pagamento: "36.00" } });
+    expect(empate.receita).toMatchObject({ id: calculada.id, data, valor: "0.00" });
+    expect(await ana.list()).toHaveLength(2);
+    expect(await getReceitasPeriodo(10, data, data)).toBe(10.01);
+  });
 });

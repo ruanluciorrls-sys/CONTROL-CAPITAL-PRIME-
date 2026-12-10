@@ -971,7 +971,7 @@ async function ensureReceitasSchema() {
       ADD COLUMN IF NOT EXISTS plataforma_id text, ADD COLUMN IF NOT EXISTS tipo_receita text,
       ADD COLUMN IF NOT EXISTS origem text NOT NULL DEFAULT 'manual', ADD COLUMN IF NOT EXISTS blogueiro text,
       ADD COLUMN IF NOT EXISTS quantidade_deps integer, ADD COLUMN IF NOT EXISTS proxima_nota text,
-      ADD COLUMN IF NOT EXISTS montante_alvo numeric(10,2)`);
+      ADD COLUMN IF NOT EXISTS montante_alvo numeric(10,2), ADD COLUMN IF NOT EXISTS composicao jsonb`);
     await tx.execute(sql`ALTER TABLE receitas ENABLE ROW LEVEL SECURITY`);
   }).catch(error => { receitasReady = undefined; throw error; });
   await receitasReady;
@@ -1018,7 +1018,11 @@ const receitaDoUsuario = (id: string, userId: number) => and(eq(receitas.id, id)
 
 export async function updateReceita(id: string, userId: number, data: Partial<Omit<InsertReceita, "id" | "userId" | "origem">>): Promise<Receita> {
   const db = await ensureReceitasSchema();
-  const filtro = and(receitaDoUsuario(id, userId), exigeOrigemBlogueiros(data) ? eq(receitas.origem, "blogueiros") : undefined);
+  const filtro = and(
+    receitaDoUsuario(id, userId),
+    exigeOrigemBlogueiros(data) ? eq(receitas.origem, "blogueiros") : undefined,
+    data.valor !== undefined && !data.composicao ? isNull(receitas.composicao) : undefined,
+  );
   const [salva] = Object.keys(data).length
     ? await db.update(receitas).set(data).where(filtro).returning(camposReceita)
     : await db.select(camposReceita).from(receitas).where(filtro);

@@ -4,6 +4,7 @@ import Faturamento from "../Faturamento";
 import BlogueirosBonus from "../BlogueirosBonus";
 import Dashboard from "../Dashboard";
 import { diaEmBrasilia, somarDias, type MetaFaturamento } from "@shared/meta-faturamento";
+import { calcularComposicaoReceita, type ComposicaoReceita } from "@shared/receitas-manuais";
 
 const graficos = vi.hoisted(() => ({ importar: vi.fn() }));
 const dados = vi.hoisted(() => ({
@@ -14,7 +15,8 @@ const dados = vi.hoisted(() => ({
   carregandoDespesas: false,
   criarReceita: vi.fn(), editarReceita: vi.fn(), excluirReceita: vi.fn(),
   receitas: [] as { id: string; data: string; valor: string; descricao: string; jogos: string; casaNome: string; casaId: string | null;
-    tipoReceita?: "montante" | "dep"; origem?: "manual" | "blogueiros"; blogueiro?: string; quantidadeDeps?: number; proximaNota?: string }[],
+    tipoReceita?: "montante" | "dep"; origem?: "manual" | "blogueiros"; blogueiro?: string; quantidadeDeps?: number;
+    proximaNota?: string; composicao?: ComposicaoReceita }[],
 }));
 
 vi.mock("recharts", () => {
@@ -99,7 +101,9 @@ beforeEach(() => {
   vi.resetAllMocks();
   dados.salvar.mockResolvedValue(null);
   dados.avisar.mockResolvedValue({ exibir: true });
-  dados.criarReceita.mockResolvedValue(undefined);
+  dados.criarReceita.mockImplementation(async (entrada: { valor?: string; composicao?: ComposicaoReceita }) => ({
+    valor: entrada.composicao ? calcularComposicaoReceita(entrada.composicao).valor : entrada.valor,
+  }));
   dados.editarReceita.mockResolvedValue(undefined);
 });
 
@@ -159,7 +163,9 @@ it("consulta e edita o lançamento encontrado pelos jogos no Histórico", async 
 
 it("oferece jogos usados em receitas salvas e inclui ou remove do lançamento com um clique", async () => {
   dados.criarReceita.mockImplementationOnce(async entrada => {
-    dados.receitas = [{ id: "r-salva", casaNome: "", casaId: null, descricao: "", ...entrada }];
+    const salva = { id: "r-salva", casaNome: "", casaId: null, descricao: "", ...entrada };
+    dados.receitas = [salva];
+    return salva;
   });
   render(<Faturamento />);
   fireEvent.click(screen.getByRole("button", { name: /\+ Receita/ }));
@@ -242,6 +248,7 @@ it("registra montante de referência opcional sem somá-lo ao valor da receita",
   render(<BlogueirosBonus />);
   fireEvent.click(screen.getByRole("button", { name: "Adicionar receita" }));
   const form = within(screen.getByRole("dialog", { name: "Adicionar receita" }));
+  fireEvent.click(form.getByRole("button", { name: "Valor manual / Bônus" }));
   expect(form.queryByLabelText(/Montante de referência/)).not.toBeInTheDocument();
   fireEvent.change(form.getByLabelText("Tipo de lançamento"), { target: { value: "montante" } });
   fireEvent.change(form.getByLabelText("Montante de referência (R$, opcional)"), { target: { value: "2000,50" } });
@@ -250,6 +257,47 @@ it("registra montante de referência opcional sem somá-lo ao valor da receita",
   await waitFor(() => expect(dados.criarReceita).toHaveBeenCalledWith(expect.objectContaining({
     tipoReceita: "montante", montanteAlvo: "2000.50", valor: "75", quantidadeDeps: null,
   })));
+});
+
+it("calcula o lucro de Blogueiros ao digitar e envia apenas a composição para gravar", async () => {
+  render(<BlogueirosBonus />);
+  fireEvent.click(screen.getByRole("button", { name: "Adicionar receita" }));
+  const form = within(screen.getByRole("dialog", { name: "Adicionar receita" }));
+  expect(form.getByRole("button", { name: "Calcular operação" })).toHaveAttribute("aria-pressed", "true");
+  expect(form.queryByLabelText("Valor (R$)")).not.toBeInTheDocument();
+  fireEvent.change(form.getByLabelText("Depositei (R$)"), { target: { value: "500" } });
+  fireEvent.change(form.getByLabelText("Saquei (R$)"), { target: { value: "464" } });
+  expect(form.getByRole("status")).toHaveTextContent(/Prejuízo líquido.*-R\$\s*36,00/);
+  fireEvent.change(form.getByLabelText("Recebi do blogueiro (R$)"), { target: { value: "100,00" } });
+  expect(form.getByRole("status")).toHaveTextContent(/Lucro líquido.*\+R\$\s*64,00/);
+  fireEvent.click(form.getByRole("button", { name: "Adicionar receita" }));
+  await waitFor(() => expect(dados.criarReceita).toHaveBeenCalledTimes(1));
+  const [envio] = dados.criarReceita.mock.calls[0];
+  expect(envio).toMatchObject({ origem: "blogueiros", data: diaEmBrasilia(), composicao: { deposito: "500", saque: "464", pagamento: "100.00" } });
+  expect(envio).not.toHaveProperty("valor");
+});
+
+it("mostra a composição no Faturamento e permite editar a operação na mesma data", async () => {
+  const data = somarDias(diaEmBrasilia(), -1);
+  dados.receitas = [{ id: "calculada", data, valor: "64.00", origem: "blogueiros", descricao: "", jogos: "",
+    casaNome: "CASA TESTE", casaId: null, composicao: { deposito: "500.00", saque: "464.00", pagamento: "100.00" } }];
+  render(<Faturamento />);
+  fireEvent.click(screen.getByRole("button", { name: "Histórico" }));
+  fireEvent.click(screen.getByRole("button", { name: "Consultar receita: CASA TESTE" }));
+  const detalhes = within(screen.getByRole("dialog", { name: "Detalhes do lançamento" }));
+  expect(detalhes.getByText("Depositado")).toBeInTheDocument();
+  expect(detalhes.getByText("Sacado")).toBeInTheDocument();
+  expect(detalhes.getByText("Pagamento do blogueiro")).toBeInTheDocument();
+  fireEvent.click(detalhes.getByRole("button", { name: "Editar lançamento" }));
+  const form = within(screen.getByRole("dialog", { name: "Editar lançamento" }));
+  expect(form.getByLabelText("Depositei (R$)")).toHaveValue("500.00");
+  fireEvent.change(form.getByLabelText("Recebi do blogueiro (R$)"), { target: { value: "36" } });
+  expect(form.getByRole("status")).toHaveTextContent(/Resultado líquido.*R\$\s*0,00/);
+  fireEvent.click(form.getByRole("button", { name: "Salvar alterações" }));
+  await waitFor(() => expect(dados.editarReceita).toHaveBeenCalledWith(expect.objectContaining({
+    id: "calculada", data, composicao: { deposito: "500.00", saque: "464.00", pagamento: "36" },
+  })));
+  expect(dados.criarReceita).not.toHaveBeenCalled();
 });
 
 it("combina atalhos e datas personalizadas com os filtros do histórico de Blogueiros", () => {
@@ -317,6 +365,7 @@ it("comemora uma nova receita confirmada no diário sem comemorar prejuízo ou f
     fireEvent.click(screen.getByRole("button", { name: "Ontem" }));
     fireEvent.click(screen.getByRole("button", { name: "Adicionar receita" }));
     const receita = within(screen.getByRole("dialog", { name: "Adicionar receita" }));
+    fireEvent.click(receita.getByRole("button", { name: "Valor manual / Bônus" }));
     fireEvent.change(receita.getByLabelText("Valor (R$)"), { target: { value: "75,00" } });
     fireEvent.click(receita.getByRole("button", { name: "Adicionar receita" }));
     expect(await receita.findByRole("alert")).toHaveTextContent("Servidor indisponível");

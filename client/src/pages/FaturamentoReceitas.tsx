@@ -8,23 +8,32 @@ import { normalizarBuscaRelatorio } from "@/lib/visaoRelatorios";
 import { trpc } from "@/lib/trpc";
 import { useDiaEmBrasilia } from "@/hooks/useDiaEmBrasilia";
 import { dataFinanceira, diaEmBrasilia } from "@shared/meta-faturamento";
-import { receitaManualInput, tiposReceitaManual, valorAbsolutoReceita } from "@shared/receitas-manuais";
+import {
+  calcularComposicaoReceita, composicaoReceitaInput, normalizarValorDaOperacao, receitaManualInput,
+  tiposReceitaManual, valorAbsolutoReceita, type ComposicaoReceita,
+} from "@shared/receitas-manuais";
 
 export type ReceitaManual = inferRouterOutputs<AppRouter>["receitas"]["list"][number];
 export type DadosReceitaManual = z.infer<typeof receitaManualInput>;
 export type MovimentoBlogueiros = "receita" | "prejuizo";
 const moeda = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 export const formatarLancamentoManual = (valor: number) => (valor < 0 ? "-" : valor > 0 ? "+" : "") + moeda.format(Math.abs(valor));
+export const descricaoMovimentoReceita = (valor: number) => valor < 0 ? "Prejuízo" : valor > 0 ? "Receita" : "Sem lucro ou prejuízo";
 export const textoBuscaLancamento = (r: ReceitaManual) => normalizarBuscaRelatorio([
   r.casaNome, r.tipoReceita && tiposReceitaManual[r.tipoReceita], r.descricao, r.jogos, r.blogueiro,
   r.proximaNota, r.origem === "blogueiros" ? "Blogueiros / Bônus" : "",
-  Number(r.valor) < 0 ? "Prejuízo" : "Receita",
+  r.composicao && "Cálculo automático", descricaoMovimentoReceita(Number(r.valor)),
 ].filter(Boolean).join(" "));
 
 const campo = "min-h-11 w-full min-w-0 rounded-xl border border-white/20 bg-[#070e20] px-3 py-2 text-base text-white";
 const botao = "min-h-11 rounded-xl border border-white/20 px-4 text-sm font-semibold";
 const acao = "min-h-11 rounded-xl bg-[#d4a017] px-4 text-sm font-bold text-[#050b18] disabled:opacity-50";
 const modal = "max-h-[90dvh] overflow-y-auto border-[#d4a017]/25 bg-[#0c1529] text-white sm:max-w-lg";
+const camposOperacao = [
+  ["deposito", "Depositei (R$)", "Ex.: 500,00"],
+  ["saque", "Saquei (R$)", "Ex.: 464,00"],
+  ["pagamento", "Recebi do blogueiro (R$)", "Ex.: 100,00"],
+] as const;
 
 export function dataDaReceita(data: ReceitaManual["data"]) {
   return dataFinanceira(data)?.split("-").reverse().join("/") ?? "Data não informada";
@@ -67,7 +76,17 @@ export function FormularioReceita({ receita, receitasSalvas, salvando, onFechar,
   const [montanteAlvo, setMontanteAlvo] = useState(receita?.montanteAlvo ?? "");
   const [movimento, setMovimento] = useState<MovimentoBlogueiros>(() =>
     receita ? Number(receita.valor) < 0 ? "prejuizo" : "receita" : movimentoInicial ?? "receita");
-  const perda = blogueiros && movimento === "prejuizo";
+  const escolherModo = blogueiros && !receita && movimentoInicial === "receita";
+  const [automatico, setAutomatico] = useState(() => Boolean(receita?.composicao) || escolherModo);
+  const [valorManual, setValorManual] = useState(receita?.valor?.replace(/^-/, "") ?? "");
+  const [operacao, setOperacao] = useState<ComposicaoReceita>(() => receita?.composicao ?? { deposito: "", saque: "", pagamento: "" });
+  const composicao = automatico ? composicaoReceitaInput.safeParse({
+    deposito: normalizarValorDaOperacao(operacao.deposito),
+    saque: normalizarValorDaOperacao(operacao.saque),
+    pagamento: normalizarValorDaOperacao(operacao.pagamento) || "0",
+  }) : null;
+  const previa = composicao?.success ? calcularComposicaoReceita(composicao.data) : null;
+  const perda = blogueiros && !automatico && movimento === "prejuizo";
   const tituloNovo = perda ? "Registrar prejuízo" : "Adicionar receita";
   const [jogos, setJogos] = useState(receita?.jogos ?? "");
   const [mostrarMaisJogos, setMostrarMaisJogos] = useState(false);
@@ -107,13 +126,19 @@ export function FormularioReceita({ receita, receitasSalvas, salvando, onFechar,
       : origemVinculada && selecao === casaInicial ? undefined
       : selecao === "manual" ? { tipo: "manual", nome: manual }
         : selecao.startsWith("plataforma:") ? { tipo: "plataforma", id: selecao.slice("plataforma:".length) } : null;
-    const valor = String(form.get("valor") ?? "").trim().replace(",", ".");
-    if (!valorAbsolutoReceita.test(valor) || Number(valor) <= 0) {
+    const valor = normalizarValorDaOperacao(valorManual);
+    if (composicao && !composicao.success) {
+      setFalha(composicao.error.issues[0]?.path.length
+        ? "Confira o depósito, o saque e o pagamento. Use valores sem sinal e até duas casas decimais."
+        : composicao.error.issues[0]?.message ?? "Confira os valores da operação.");
+      return;
+    }
+    if (!automatico && (!valorAbsolutoReceita.test(valor) || Number(valor) <= 0)) {
       setFalha("Digite um valor maior que zero, sem sinal.");
       return;
     }
     const dados = receitaManualInput.safeParse({
-      valor: perda ? "-" + valor : valor,
+      ...(composicao?.success ? { composicao: composicao.data } : { valor: perda ? "-" + valor : valor }),
       descricao: String(form.get("descricao") ?? "").trim() || null,
       tipoReceita: tipo || null,
       jogos: jogos.trim() || null,
@@ -144,14 +169,42 @@ export function FormularioReceita({ receita, receitasSalvas, salvando, onFechar,
       </DialogHeader>
       <form className="space-y-4" onSubmit={enviar}>
         <fieldset disabled={salvando} className="grid min-w-0 gap-3 sm:grid-cols-2">
-          {blogueiros && receita && <label className="grid gap-1 text-sm font-semibold sm:col-span-2">Movimento
+          {escolherModo && <div role="group" aria-label="Forma de lançamento" className="grid grid-cols-2 gap-1 rounded-xl border border-white/15 bg-[#070e20] p-1 sm:col-span-2">
+            {([[true, "Calcular operação"], [false, "Valor manual / Bônus"]] as const).map(([modo, texto]) => <button
+              type="button" key={String(modo)} aria-pressed={automatico === modo}
+              className={"min-h-11 rounded-lg px-2 py-1 text-sm font-bold " + (automatico === modo
+                ? "bg-[#d4a017]/20 text-[#f3d078]" : "text-slate-300 hover:bg-white/5")}
+              onClick={() => { setAutomatico(modo); setFalha(""); }}>{texto}
+            </button>)}
+          </div>}
+          {blogueiros && receita && !automatico && <label className="grid gap-1 text-sm font-semibold sm:col-span-2">Movimento
             <select value={movimento} onChange={e => setMovimento(e.target.value === "prejuizo" ? "prejuizo" : "receita")} className={campo}>
               <option value="receita">Receita</option><option value="prejuizo">Prejuízo</option>
             </select>
           </label>}
-          <label className="grid gap-1 text-sm font-semibold">Valor (R$)<input name="valor" required type="text" inputMode="decimal"
-            defaultValue={receita?.valor?.replace(/^-/, "") ?? ""} placeholder="Ex.: 200,00" className={campo} /></label>
-          {formularioSimples ? <div className="grid gap-1 text-sm font-semibold">
+          {automatico ? <div className="grid min-w-0 gap-3 rounded-xl border border-[#d4a017]/25 bg-[#070e20]/70 p-3 sm:col-span-2">
+            <div className="grid gap-2 sm:grid-cols-3">
+              {camposOperacao.map(([chave, rotulo, exemplo]) => <label key={chave} className="grid min-w-0 content-start gap-1 text-sm font-semibold">
+                {rotulo}<input required={chave !== "pagamento"} type="text" inputMode="decimal" maxLength={13}
+                  value={operacao[chave]} placeholder={exemplo} className={campo}
+                  onChange={e => setOperacao(atual => ({ ...atual, [chave]: e.target.value }))} />
+              </label>)}
+            </div>
+            <p className="text-xs text-slate-300">Informe só o que já recebeu. Se o pagamento vier depois, você pode editar este lançamento ou registrar um bônus separado, sem somar nos dois.</p>
+            <div role="status" className="rounded-lg border border-white/10 bg-white/5 px-3 py-2">
+              {previa && <p className="text-xs text-slate-300">Saldo antes do pagamento: {formatarLancamentoManual(previa.saldoOperacao / 100)}</p>}
+              <p className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 font-semibold">
+                <span>{!previa || previa.liquido === 0 ? "Resultado líquido" : previa.liquido > 0 ? "Lucro líquido" : "Prejuízo líquido"}</span>
+                <strong className={"text-xl font-black tabular-nums " + (previa && previa.liquido !== 0
+                  ? previa.liquido > 0 ? "text-emerald-300" : "text-red-300" : "text-slate-200")}>
+                  {previa ? formatarLancamentoManual(previa.liquido / 100) : "—"}
+                </strong>
+              </p>
+              <p className="text-xs text-slate-300">Saque + pagamento − depósito. Só o resultado vai para o Faturamento.</p>
+            </div>
+          </div> : <label className="grid gap-1 text-sm font-semibold">Valor (R$)<input name="valor" required type="text" inputMode="decimal"
+            value={valorManual} onChange={e => setValorManual(e.target.value)} placeholder="Ex.: 200,00" className={campo} /></label>}
+          {formularioSimples ? <div className={"grid gap-1 text-sm font-semibold" + (automatico ? " sm:col-span-2" : "")}>
             <span>Data do lançamento</span><p className="flex min-h-11 items-center rounded-xl border border-white/15 bg-white/5 px-3 text-white/80">
               {receita ? dataDaReceita(data) : "Hoje · " + dataDaReceita(hoje)}
             </p>
@@ -227,15 +280,21 @@ export function FormularioReceita({ receita, receitasSalvas, salvando, onFechar,
 export function DetalhesReceita({ receita, onFechar, onEditar }: { receita: ReceitaManual; onFechar: () => void; onEditar: () => void }) {
   const blogueiros = receita.origem === "blogueiros";
   const valor = Number(receita.valor);
+  const composicao = receita.composicao;
   return <Dialog open onOpenChange={aberto => { if (!aberto) onFechar(); }}>
     <DialogContent className={modal}>
       <DialogHeader>
         <DialogTitle>{blogueiros ? "Detalhes do lançamento" : "Detalhes da receita"}</DialogTitle>
         <DialogDescription className="text-white/70">{blogueiros ? "Blogueiros / Bônus" : "Lançamento manual"} · {dataDaReceita(receita.data)}.</DialogDescription>
       </DialogHeader>
-      <p className={"text-2xl font-black " + (valor < 0 ? "text-red-300" : "text-emerald-300")}>{formatarLancamentoManual(valor)}</p>
+      <p className={"text-2xl font-black " + (valor < 0 ? "text-red-300" : valor > 0 ? "text-emerald-300" : "text-slate-200")}>{formatarLancamentoManual(valor)}</p>
       <dl className="space-y-3">
         {[
+          ...(composicao ? [
+            ["Depositado", moeda.format(Number(composicao.deposito))],
+            ["Sacado", moeda.format(Number(composicao.saque))],
+            ["Pagamento do blogueiro", moeda.format(Number(composicao.pagamento))],
+          ] : []),
           ["Casa", receita.casaNome || "Sem casa vinculada"],
           [blogueiros ? "Tipo de lançamento" : "Tipo de receita", receita.tipoReceita ? tiposReceitaManual[receita.tipoReceita] : "Sem tipo"],
           ...(receita.blogueiro ? [["Blogueiro ou campanha", receita.blogueiro]] : []),

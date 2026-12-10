@@ -7,6 +7,12 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 > 🤖 **Para IAs**: antes de mexer no código, leia o [`AGENTS.md`](AGENTS.md) — ele tem a arquitetura, os conceitos do domínio (meta, ciclo, cooperação, prazo), os **bugs conhecidos / dívida técnica** e o **roadmap priorizado** de melhorias futuras.
 
+## [1.46.0] - 2026-12-09
+
+### Adicionado
+- Em Blogueiros / Bônus, informe depósito, saque e pagamento recebido para calcular o resultado na hora. O Faturamento conta só o saldo líquido, uma vez, e o histórico permite consultar e corrigir os três valores.
+- Bônus avulsos e prejuízos manuais continuam disponíveis. Operações com resultado zero ficam no histórico sem alterar o saldo.
+
 ## [1.45.1] - 2026-12-07
 
 ### Corrigido

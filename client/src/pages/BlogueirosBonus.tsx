@@ -13,7 +13,7 @@ import { normalizarBuscaRelatorio } from "@/lib/visaoRelatorios";
 import { dataFinanceira } from "@shared/meta-faturamento";
 import { resumirReceitasManuais, tiposReceitaManual, type TipoReceitaManual } from "@shared/receitas-manuais";
 import {
-  dataDaReceita, DetalhesReceita, formatarLancamentoManual, FormularioReceita, textoBuscaLancamento,
+  dataDaReceita, descricaoMovimentoReceita, DetalhesReceita, formatarLancamentoManual, FormularioReceita, textoBuscaLancamento,
   type DadosReceitaManual, type MovimentoBlogueiros, type ReceitaManual,
 } from "./FaturamentoReceitas";
 import { descreverPeriodoBlogueiros, intervaloBlogueiros, SeletorPeriodoBlogueiros, type PeriodoBlogueiros } from "./BlogueirosPeriodo";
@@ -29,7 +29,7 @@ export default function BlogueirosBonus() {
   const { confirm, confirmEl } = useConfirm();
   const [periodo, setPeriodo] = useState<PeriodoBlogueiros>({ tipo: "todos" });
   const [origem, setOrigem] = useState<"todos" | "manual" | "blogueiros">("todos");
-  const [movimento, setMovimento] = useState<"todos" | MovimentoBlogueiros>("todos");
+  const [movimento, setMovimento] = useState<"todos" | MovimentoBlogueiros | "equilibrio">("todos");
   const [tipo, setTipo] = useState<"todos" | TipoReceitaManual | "sem-tipo">("todos");
   const [busca, setBusca] = useState("");
   const [limite, setLimite] = useState(lote);
@@ -50,7 +50,7 @@ export default function BlogueirosBonus() {
   const totais = resumirReceitasManuais(noPeriodo);
   const termo = normalizarBuscaRelatorio(busca.trim());
   const filtrados = noPeriodo.filter(item =>
-    (movimento === "todos" || (Number(item.valor) < 0 ? movimento === "prejuizo" : movimento === "receita"))
+    (movimento === "todos" || movimento === (Number(item.valor) < 0 ? "prejuizo" : Number(item.valor) > 0 ? "receita" : "equilibrio"))
     && (tipo === "todos" || tipo === (item.tipoReceita ?? "sem-tipo"))
     && (!termo || textoBuscaLancamento(item).includes(termo)));
   const porDia = new Map<string, ReceitaManual[]>();
@@ -75,10 +75,10 @@ export default function BlogueirosBonus() {
 
   async function salvar(dados: DadosReceitaManual) {
     const editando = editor?.receita;
+    const criada = !editando ? await acoes.criar.mutateAsync(dados) : null;
     if (editando) await acoes.editar.mutateAsync({ ...dados, id: editando.id });
-    else await acoes.criar.mutateAsync(dados);
     setEditor(null);
-    if (!editando && Number(dados.valor) > 0) celebrar({ valor: Number(dados.valor), mensagem: "Receita adicionada!" });
+    if (criada && Number(criada.valor) > 0) celebrar({ valor: Number(criada.valor), mensagem: "Receita adicionada!" });
     else toast.success("Lançamento salvo também no Faturamento.");
   }
 
@@ -161,7 +161,8 @@ export default function BlogueirosBonus() {
           </label>
           <label className="grid gap-1 text-sm font-semibold">Movimento
             <select aria-label="Filtrar por movimento" className={campo} value={movimento} onChange={e => { moverHistorico(); setMovimento(e.target.value as typeof movimento); setLimite(lote); }}>
-              <option value="todos">Receitas e prejuízos</option><option value="receita">Só receitas</option><option value="prejuizo">Só prejuízos</option>
+              <option value="todos">Todos os movimentos</option><option value="receita">Só receitas</option><option value="prejuizo">Só prejuízos</option>
+              <option value="equilibrio">Sem lucro ou prejuízo</option>
             </select>
           </label>
           <label className="grid gap-1 text-sm font-semibold">Tipo
@@ -186,8 +187,7 @@ export default function BlogueirosBonus() {
           <div className="divide-y divide-border">
             {itens.map(item => {
               const valor = Number(item.valor);
-              const perda = valor < 0;
-              const nome = item.casaNome || item.blogueiro || item.descricao || (perda ? "Prejuízo" : "Receita");
+              const nome = item.casaNome || item.blogueiro || item.descricao || descricaoMovimentoReceita(valor);
               return <article key={item.id} data-flip-id={item.id} className="flex gap-1 bg-background/55 p-1.5 sm:gap-2 sm:p-2">
                 <button type="button" onClick={() => setDetalheId(item.id)} aria-label={"Consultar lançamento: " + nome}
                   className="grid min-h-11 min-w-0 flex-1 gap-1 rounded-lg p-2 text-left hover:bg-muted/40 sm:grid-cols-[minmax(0,1fr)_auto]">
@@ -197,13 +197,14 @@ export default function BlogueirosBonus() {
                     </span>
                     <span className="block break-words text-xs text-muted-foreground">
                       {item.origem === "blogueiros" ? "Blogueiros / Bônus" : "Receita manual"}
+                      {item.composicao && " · Cálculo automático"}
                       {item.blogueiro && item.casaNome && " · " + item.blogueiro}{item.quantidadeDeps != null && " · " + item.quantidadeDeps + " DEPs"}
                     </span>
                     {(item.jogos || item.descricao && item.descricao !== nome) && <span className="mt-1 block line-clamp-2 whitespace-pre-line break-words text-sm text-muted-foreground">
                       {item.jogos ? "Jogos: " + item.jogos : item.descricao}
                     </span>}
                   </span>
-                  <strong className={"text-sm tabular-nums sm:text-base " + (perda ? "text-red-400" : "text-emerald-500")}>{formatarLancamentoManual(valor)}</strong>
+                  <strong className={"text-sm tabular-nums sm:text-base " + (valor < 0 ? "text-red-400" : valor > 0 ? "text-emerald-500" : "text-muted-foreground")}>{formatarLancamentoManual(valor)}</strong>
                 </button>
                 <button type="button" onClick={() => void excluir(item)} disabled={acoes.excluir.isPending}
                   className="grid size-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-red-400/10 hover:text-red-400 disabled:opacity-50"

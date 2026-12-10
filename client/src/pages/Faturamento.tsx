@@ -30,7 +30,7 @@ import { dataFinanceira, diaEmBrasilia, metaParaDia, progressoDaMeta, somarDias 
 import { resumirReceitasManuais, tiposReceitaManual } from "@shared/receitas-manuais";
 import FaturamentoMeta, { ProgressoFaturamento } from "./FaturamentoMeta";
 import FaturamentoDiario from "./FaturamentoDiario";
-import { FormularioReceita, DetalhesReceita, dataDaReceita, formatarLancamentoManual, textoBuscaLancamento, type DadosReceitaManual, type ReceitaManual } from "./FaturamentoReceitas";
+import { FormularioReceita, DetalhesReceita, dataDaReceita, descricaoMovimentoReceita, formatarLancamentoManual, textoBuscaLancamento, type DadosReceitaManual, type ReceitaManual } from "./FaturamentoReceitas";
 const GraficoResultado = lazy(() => import("./FaturamentoGraficos").then(mod => ({ default: mod.GraficoResultado })));
 const GraficoComparativo = lazy(() => import("./FaturamentoGraficos").then(mod => ({ default: mod.GraficoComparativo })));
 const GraficoLucroHistorico = lazy(() => import("./FaturamentoGraficos").then(mod => ({ default: mod.GraficoLucroHistorico })));
@@ -187,8 +187,8 @@ export default function Faturamento() {
       await acoesReceita.editar.mutateAsync({ ...dados, id: editorReceita.receita.id });
       toast.success(editorReceita.receita.origem === "blogueiros" ? "Lançamento atualizado." : "Receita atualizada.");
     } else {
-      await acoesReceita.criar.mutateAsync(dados);
-      celebrar({ valor: Number(dados.valor), mensagem: "Receita adicionada!" });
+      const criada = await acoesReceita.criar.mutateAsync(dados);
+      celebrar({ valor: Number(criada.valor), mensagem: "Receita adicionada!" });
     }
     setEditorReceita(null);
   }
@@ -1021,12 +1021,13 @@ export default function Faturamento() {
                 {receitasVisiveis.length === 0 && <p className="text-sm text-white/70">Nenhuma receita corresponde à busca.</p>}
                 <div className="space-y-2">
                   {receitasVisiveis.map(r => {
-                    const perda = Number(r.valor) < 0;
-                    const titulo = r.casaNome || r.blogueiro || r.descricao || (perda ? "Prejuízo" : "Receita");
+                    const valor = Number(r.valor);
+                    const movimento = valor < 0 ? "prejuízo" : valor > 0 ? "receita" : "lançamento";
+                    const titulo = r.casaNome || r.blogueiro || r.descricao || descricaoMovimentoReceita(valor);
                     return (
                     <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white/5 p-2 text-sm">
                       <button type="button" onClick={() => setConsultandoReceita(r)}
-                        className="min-h-11 min-w-0 flex-1 rounded-lg px-2 text-left hover:bg-white/5" aria-label={`Consultar ${perda ? "prejuízo" : "receita"}: ${titulo}`}>
+                        className="min-h-11 min-w-0 flex-1 rounded-lg px-2 text-left hover:bg-white/5" aria-label={`Consultar ${movimento}: ${titulo}`}>
                         <span className="flex min-w-0 flex-wrap items-baseline gap-2">
                           <span className="truncate font-bold text-white/90">{titulo}</span>
                           {r.origem === "blogueiros" && <span className="rounded bg-white/10 px-1.5 text-xs font-semibold">Blogueiros / Bônus</span>}
@@ -1035,11 +1036,11 @@ export default function Faturamento() {
                         <span className="block truncate text-xs text-white/65">{dataDaReceita(r.data)}{r.casaNome && r.descricao && " · " + r.descricao}</span>
                       </button>
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className={"font-mono font-black " + (perda ? "text-red-300" : "text-emerald-300")}>{formatarLancamentoManual(Number(r.valor))}</span>
-                        <button type="button" onClick={() => abrirEditarReceita(r)} className="grid size-11 place-items-center rounded-lg text-white/60 hover:bg-white/5 hover:text-[#f3d078]" aria-label={perda ? "Editar prejuízo" : "Editar receita"}>
+                        <span className={"font-mono font-black " + (valor < 0 ? "text-red-300" : valor > 0 ? "text-emerald-300" : "text-slate-200")}>{formatarLancamentoManual(valor)}</span>
+                        <button type="button" onClick={() => abrirEditarReceita(r)} className="grid size-11 place-items-center rounded-lg text-white/60 hover:bg-white/5 hover:text-[#f3d078]" aria-label={"Editar " + movimento}>
                           <Edit3 size={14} />
                         </button>
-                        <button type="button" onClick={() => void excluirReceita(r)} className="grid size-11 place-items-center rounded-lg text-red-300 hover:bg-red-400/10" aria-label={perda ? "Excluir prejuízo" : "Excluir receita"}>
+                        <button type="button" onClick={() => void excluirReceita(r)} className="grid size-11 place-items-center rounded-lg text-red-300 hover:bg-red-400/10" aria-label={"Excluir " + movimento}>
                           <X size={14} />
                         </button>
                       </div>

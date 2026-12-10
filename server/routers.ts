@@ -10,7 +10,7 @@ import { getCasasByUserId, createCasa, updateCasa, deleteCasa, getRelatoriosByUs
 import { getJogosDaRede, getRedeNotas, publicarAvisoDaRede } from "./db";
 import { savePushSubscription, deletePushSubscription, acumularCicloDia, getPushSoCelular, setPushSoCelular, logPush, getPushLog, getPlataformasPessoais, importarPlataformasCompartilhadas } from "./db";
 import { getReceitasByUserId, createReceita, updateReceita, deleteReceita, resolverCasaDaReceita } from "./db";
-import { criarReceitaManualInput, receitaManualInput } from "@shared/receitas-manuais";
+import { calcularComposicaoReceita, criarReceitaManualInput, editarReceitaManualInput } from "@shared/receitas-manuais";
 import { getIdsRelatoriosReordenaveis, getOrdemRelatorios, salvarOrdemRelatorios } from "./db";
 import { getPushPublicKey, sendPushToUser, fmtBRL, nomeDaMeta, enviarResumoDiaTeste, enviarLancamentosTeste, enviarPlataformasTeste } from "./push";
 import { supabaseUploadJSON } from "./storage";
@@ -659,6 +659,7 @@ export const appRouter = router({
         const { casa, ...dados } = input;
         return createReceita({
           ...dados,
+          valor: dados.composicao ? calcularComposicaoReceita(dados.composicao).valor : dados.valor!,
           ...(input.origem === "blogueiros" && { data: diaEmBrasilia() }),
           ...await resolverCasaDaReceita(ctx.user.id, casa),
           id: nanoid(),
@@ -666,10 +667,14 @@ export const appRouter = router({
         });
       }),
     update: protectedProcedure
-      .input(receitaManualInput.omit({ origem: true }).partial().extend({ id: z.string().min(1).max(64) }))
+      .input(editarReceitaManualInput)
       .mutation(async ({ ctx, input }) => {
         const { id, casa, ...dados } = input;
-        const receita = await updateReceita(id, ctx.user.id, { ...dados, ...await resolverCasaDaReceita(ctx.user.id, casa) });
+        const receita = await updateReceita(id, ctx.user.id, {
+          ...dados,
+          ...(dados.composicao && { valor: calcularComposicaoReceita(dados.composicao).valor }),
+          ...await resolverCasaDaReceita(ctx.user.id, casa),
+        });
         return { success: true, receita };
       }),
     delete: protectedProcedure
