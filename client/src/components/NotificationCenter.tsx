@@ -29,7 +29,7 @@ function salvarLidas(set: Set<string>) {
   try { localStorage.setItem(LIDAS_KEY, JSON.stringify([...set])); } catch {}
 }
 
-export default function NotificationCenter() {
+export default function NotificationCenter({ atalho = false }: { atalho?: boolean } = {}) {
   const { state } = useApp();
   const [open, setOpen] = useState(false);
   const [coords, setCoords] = useState<{ top?: number; bottom?: number; left: number; width: number; maxH?: number } | null>(null);
@@ -257,18 +257,21 @@ export default function NotificationCenter() {
         ref={triggerRef}
         type="button"
         onClick={() => (open ? setOpen(false) : abrir())}
-        className="relative p-2 rounded-xl transition-all duration-300 flex items-center justify-center hover:scale-105 active:scale-95"
-        style={{
+        className={atalho ? "prime-account-action" : "relative p-2 rounded-xl transition-all duration-300 flex items-center justify-center hover:scale-105 active:scale-95"}
+        style={atalho ? undefined : {
           color: totalNaoLidas > 0 ? "#d4a017" : "rgba(255,255,255,0.6)",
           background: "rgba(255,255,255,0.05)",
           border: "1px solid rgba(255,255,255,0.1)",
         }}
         title="Notificações"
         aria-label="Notificações"
+        aria-expanded={open}
       >
-        <Bell size={18} className={totalNaoLidas > 0 ? "animate-pulse" : ""} />
+        <Bell size={18} aria-hidden="true" className={totalNaoLidas > 0 ? atalho ? "text-[#f3d078]" : "motion-safe:animate-pulse" : ""} />
+        {atalho && <span>Avisos</span>}
         {totalNaoLidas > 0 && (
-          <span className="absolute -top-1 -right-1 min-w-[16px] h-[16px] px-1 rounded-full flex items-center justify-center text-[9px] font-black text-[#050b18]"
+          <span className={`absolute ${atalho ? "top-1 right-1" : "-top-1 -right-1"} min-w-[16px] h-[16px] px-1 rounded-full flex items-center justify-center text-[9px] font-black text-[#050b18]`}
+            aria-hidden="true"
             style={{ background: "#f87171", boxShadow: "0 0 8px rgba(248,113,113,0.6)" }}
           >
             {totalNaoLidas > 9 ? "9+" : totalNaoLidas}

@@ -130,6 +130,68 @@
   overscroll-behavior: contain;
   padding-bottom: env(safe-area-inset-bottom);
 }
+.prime-account-area {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border-top: 1px solid #edca8328;
+  background: linear-gradient(165deg, #0e192c, #070e1e 72%);
+}
+.prime-account-profile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid #edca8340;
+  border-radius: 13px;
+  background: radial-gradient(ellipse at top right, #bc8a3430, transparent 75%), #141d2f;
+}
+.prime-account-profile img { flex: none; border-radius: 9px; }
+.prime-account-caption {
+  color: #efcf8a;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.prime-account-email { color: #f1f5ff; font-size: 12px; font-weight: 700; overflow-wrap: anywhere; }
+.prime-account-actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.prime-account-action {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 50px;
+  padding: 4px 0;
+  border: 1px solid #c7d8ff22;
+  border-radius: 10px;
+  background: #c7d8ff09;
+  color: #d3ddef;
+  font-size: 11px;
+  font-weight: 700;
+  transition: background 140ms ease-out, color 140ms ease-out, border-color 140ms ease-out, transform 140ms ease-out;
+}
+.prime-account-action:hover, .prime-account-action[data-state="open"] { color: #efcf8a; background: #edca8312; border-color: #edca8355; }
+.prime-account-action:focus-visible { outline: 2px solid #efcf8a; outline-offset: 2px; }
+.prime-account-signout { color: #fda4af; border-color: #fb718533; }
+.prime-account-signout:hover { color: #fecdd3; border-color: #fb71855c; background: #fb718516; }
+.prime-account-update {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  color: #a4b5cf;
+  font-size: 11px;
+  font-weight: 600;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .prime-account-action:hover { transform: translateY(-1px); }
+}
+.prime-account-area > button[title="Instalar app no aparelho"] { min-height: 44px; font-size: 11px; }
+
 .prime-ambient-control {
   display: flex;
   align-items: center;

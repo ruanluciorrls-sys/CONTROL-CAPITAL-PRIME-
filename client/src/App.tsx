@@ -209,62 +209,29 @@ function AppContent() {
           <PrimeNavigation tabs={tabs} activeTab={activeTab} onSelect={handleTabChange} />
         </nav>
 
-        {/* Sidebar Footer with user info & quick actions */}
-        <div className="p-3 border-t border-white/8 flex flex-col gap-2.5"
-          style={{ background: "linear-gradient(180deg, transparent, rgba(5,11,24,0.9))", backdropFilter: "blur(12px)" }}
-        >
-          {/* User card */}
-          {user && (
-            <div className="relative flex items-center gap-3 px-3 py-3 rounded-2xl overflow-hidden"
-              style={{
-                background: "linear-gradient(135deg, rgba(212,160,23,0.10), rgba(255,255,255,0.02))",
-                border: "1px solid rgba(212,160,23,0.18)",
-                boxShadow: "inset 0 1px 0 rgba(255,255,255,0.06)",
-              }}
-            >
-              {/* brilho decorativo no canto */}
-              <div className="absolute -top-8 -right-6 w-24 h-24 rounded-full opacity-30 pointer-events-none"
-                style={{ background: "radial-gradient(circle, rgba(212,160,23,0.55), transparent 70%)" }} />
-
-              {/* avatar com indicador online */}
-              <div className="relative shrink-0">
-                <img
-                  src="/icon.svg"
-                  alt="Capital Prime Control"
-                  className="w-9 h-9 rounded-xl"
-                  style={{ boxShadow: "0 4px 12px rgba(212,160,23,0.45)" }}
-                />
-                <span className="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[#070e20]"
-                  style={{ background: "#22c55e", boxShadow: "0 0 6px rgba(34,197,94,0.9)" }} />
-              </div>
-
-              <div className="flex flex-col min-w-0 flex-1">
-                <span className="text-[8px] text-[#d4a017]/80 uppercase tracking-[0.18em] font-black leading-tight">Logado como</span>
-                <span className="text-[11px] font-bold text-white/85 truncate leading-tight">{user.email || user.name}</span>
-              </div>
-
-              <button
-                onClick={() => setIsChangePasswordOpen(true)}
-                className="relative w-7 h-7 rounded-lg flex items-center justify-center border border-white/10 bg-white/5 text-white/55 hover:text-[#d4a017] hover:border-[#d4a017]/40 hover:bg-[#d4a017]/10 transition-all shrink-0"
-                title="Alterar Senha"
-              >
-                <Key size={13} />
-              </button>
+        <section className="prime-account-area" aria-label="Conta e atalhos">
+          <div className="prime-account-profile">
+            <img src="/icon.svg" alt="" width="38" height="38" draggable={false} />
+            <div className="min-w-0">
+              <p className="prime-account-caption">Logado como</p>
+              <p className="prime-account-email" title={user.email || user.name || undefined}>{user.email || user.name}</p>
             </div>
-          )}
-
-          {/* Botão de instalar o app (aparece quando instalável) */}
-          <InstallButton />
-
-          <div className="flex justify-end gap-2">
+          </div>
+          <div className="prime-account-actions" role="group" aria-label="Ações da conta">
+            <button type="button" className="prime-account-action" onClick={() => setIsChangePasswordOpen(true)}
+              title="Alterar senha" aria-label="Alterar senha">
+              <Key size={17} aria-hidden="true" /><span>Senha</span>
+            </button>
+            <NotificationCenter atalho />
             <DropdownMenu>
               <DropdownMenuTrigger
                 type="button"
-                className="size-11 shrink-0 flex items-center justify-center rounded-xl border border-white/10 bg-white/5 text-white/70 transition-colors hover:border-[#d4a017]/40 hover:text-[#f3d078] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d4a017]"
+                className="prime-account-action"
                 title="Mais ações"
                 aria-label="Mais ações"
               >
                 <Ellipsis size={18} aria-hidden="true" />
+                <span>Mais</span>
               </DropdownMenuTrigger>
               <DropdownMenuContent side="top" align="start" sideOffset={8} className="rounded-xl border-[#d4a017]/25 bg-[#0f1e45] text-white/85 shadow-xl">
                 <DropdownMenuItem
@@ -278,25 +245,20 @@ function AppContent() {
               </DropdownMenuContent>
             </DropdownMenu>
 
-            <NotificationCenter />
-
             <button
+              type="button"
               onClick={logout}
-              className="w-11 shrink-0 flex items-center justify-center rounded-xl transition-all duration-300 hover:scale-[1.05] border border-red-500/25 text-red-400 hover:text-red-300 hover:border-red-500/50 hover:bg-red-500/15"
-              style={{ background: "rgba(239,68,68,0.08)" }}
-              title="Fazer logout"
+              className="prime-account-action prime-account-signout"
+              title="Sair da conta"
             >
-              <LogOut size={15} />
+              <LogOut size={17} aria-hidden="true" /><span>Sair</span>
             </button>
           </div>
 
+          <InstallButton />
           <AmbientControl {...ambient} />
-          {/* status: online + atualizações globais automáticas */}
-          <div className="flex items-center justify-center gap-1.5 pt-0.5">
-            <span className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: "#22c55e", boxShadow: "0 0 6px rgba(34,197,94,0.9)" }} />
-            <span className="text-[9px] text-white/35 font-semibold tracking-wide">online · atualizações globais automáticas</span>
-          </div>
-        </div>
+          <p className="prime-account-update"><RefreshCw size={12} aria-hidden="true" /> Atualizações automáticas</p>
+        </section>
       </aside>
 
       {/* ── MAIN CONTENT AREA ── */}
@@ -354,6 +316,8 @@ function AppContent() {
                 <h3 className="text-base font-black tracking-tight text-white">Alterar Minha Senha</h3>
               </div>
               <button 
+                type="button"
+                aria-label="Fechar alteração de senha"
                 onClick={() => setIsChangePasswordOpen(false)}
                 className="w-8 h-8 rounded-xl flex items-center justify-center text-white/40 hover:text-white/80 hover:bg-white/5 transition-all"
               >
