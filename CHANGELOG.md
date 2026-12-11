@@ -15,6 +15,7 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 ### Alterado
 - A abertura do relatório lista só as metas ativas e livres. Uma meta ainda ativa fica disponível novamente se o relatório for para a lixeira; uma meta finalizada não volta. O agente segue opcional.
 - Ao cadastrar três ou mais casas, os formulários ficam em duas colunas no computador e em uma no celular, com os botões sempre acessíveis.
+- O cadastro abre acima do cabeçalho no celular. A lista de casas e a abertura do relatório ganham destaques e transições discretas, respeitando movimento reduzido.
 
 ## [1.46.0] - 2026-12-09
 

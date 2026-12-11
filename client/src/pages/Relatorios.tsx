@@ -800,10 +800,18 @@ export default function Relatorios() {
 
             {/* Formulário de Novo Relatório */}
             {showNewForm && (
-              <div className="rounded-2xl p-5 border border-white/8 space-y-4 relative z-30"
+              <div className="prime-forms-entry relative z-30 space-y-4 rounded-2xl border border-[#d4a017]/25 p-4 sm:p-5"
                 style={{ background: "linear-gradient(145deg, rgba(7,14,32,0.95), rgba(12,21,36,0.95))" }}
               >
-                <h3 className="text-base font-black text-foreground">Novo Relatório</h3>
+                <div className="flex flex-wrap items-start justify-between gap-2 border-b border-white/10 pb-3">
+                  <div>
+                    <h3 className="text-base font-black text-foreground">Novo Relatório</h3>
+                    <p className="mt-1 text-xs text-slate-300">Escolha uma meta livre para começar a planilha.</p>
+                  </div>
+                  <span className="rounded-full border border-[#d4a017]/25 bg-[#d4a017]/10 px-3 py-1 text-xs font-bold text-[#f3d078]">
+                    {metasDisponiveis.length === 1 ? "1 meta disponível" : `${metasDisponiveis.length} metas disponíveis`}
+                  </span>
+                </div>
 
                 {/* 1. Meta — Selecionar Casa de Criação Meta */}
                 <div>
@@ -861,7 +869,7 @@ export default function Relatorios() {
                   )}
                 </div>
 
-                {metaSelecionada?.metaRecarga != null && <div className="space-y-2">
+                {metaSelecionada?.metaRecarga != null && <div className="space-y-2 rounded-xl border border-emerald-400/25 bg-emerald-400/5 p-3">
                   <label htmlFor="novo-salario-relatorio" className="block text-[10px] font-bold uppercase tracking-widest text-white/70">Salário da recarga (R$, opcional)</label>
                   <input id="novo-salario-relatorio" aria-describedby="ajuda-salario-relatorio"
                     type={ocultarValores ? "password" : "text"} inputMode="decimal" maxLength={11}

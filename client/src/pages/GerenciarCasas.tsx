@@ -1,5 +1,7 @@
 import { useRef, useState, type CSSProperties } from "react";
+import { createPortal } from "react-dom";
 import { useApp } from "@/contexts/AppContext";
+import { usePrimeFlip } from "@/hooks/usePrimeFlip";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { validations } from "@/lib/validations";
 import { toast } from "sonner";
@@ -52,6 +54,8 @@ export default function GerenciarCasas() {
     redeDiasPrazo?: number;
   }>>([]);
   const sequenciaForm = useRef(0);
+  const gradeCasas = useRef<HTMLDivElement>(null);
+  const animarGrade = usePrimeFlip(gradeCasas);
   const duasColunas = !editingId && formDataList.length >= 3;
   
   const [formData, setFormData] = useState(CASA_FORM_VAZIO);
@@ -125,6 +129,7 @@ export default function GerenciarCasas() {
   };
 
   const handleAddForm = () => {
+    animarGrade();
     const newId = String(++sequenciaForm.current);
     setFormDataList(prev => [...prev, {
       id: newId,
@@ -133,6 +138,7 @@ export default function GerenciarCasas() {
   };
 
   const handleRemoveForm = (id: string) => {
+    animarGrade();
     setFormDataList(prev => prev.filter(f => f.id !== id));
   };
 
@@ -668,12 +674,12 @@ export default function GerenciarCasas() {
       )}
 
       {/* Modal Pop-up */}
-      {showModal && (
-        <div className="fixed inset-0 flex items-center justify-center z-50 p-4"
+      {showModal && createPortal(
+        <div className="operacoes-legiveis fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4"
           style={{ background: "rgba(0,0,0,0.75)", backdropFilter: "blur(8px)" }}
         >
           <div role="dialog" aria-modal="true" aria-labelledby="titulo-cadastro-casas"
-            className={`relative flex max-h-[90dvh] w-full min-w-0 flex-col overflow-hidden rounded-2xl shadow-2xl ${duasColunas ? "max-w-2xl lg:max-w-5xl" : "max-w-2xl"}`}
+            className={`prime-forms-entry relative flex max-h-[90dvh] w-full min-w-0 flex-col overflow-hidden rounded-2xl shadow-2xl ${duasColunas ? "max-w-2xl lg:max-w-5xl" : "max-w-2xl"}`}
             style={{
               background: "linear-gradient(145deg, #070e20, #0f1e45)",
               border: "1px solid rgba(212,160,23,0.25)",
@@ -692,9 +698,14 @@ export default function GerenciarCasas() {
                 >
                   <Plus size={16} />
                 </div>
-                <h2 id="titulo-cadastro-casas" className="text-lg font-black text-white">
-                  {editingId ? "Editar Casa" : "Adicionar Casas"}
-                </h2>
+                <div className="min-w-0">
+                  <h2 id="titulo-cadastro-casas" className="text-lg font-black text-white">
+                    {editingId ? "Editar Casa" : "Adicionar Casas"}
+                  </h2>
+                  {!editingId && <p aria-live="polite" className="text-xs text-slate-300">
+                    {formDataList.length === 1 ? "1 casa no cadastro" : `${formDataList.length} casas no cadastro`}
+                  </p>}
+                </div>
                 {editingId && <BotaoRecarga ativa={formData.metaRecarga !== null}
                   onToggle={() => setFormData(prev => ({ ...prev, metaRecarga: prev.metaRecarga === null ? 0 : null }))} />}
               </div>
@@ -703,7 +714,7 @@ export default function GerenciarCasas() {
                 aria-label="Fechar cadastro"
                 disabled={isSaving}
                 onClick={() => { setShowModal(false); setFormDataList([]); setEditingId(null); }}
-                className="w-8 h-8 flex items-center justify-center rounded-lg text-white/30 hover:text-white/70 hover:bg-white/10 transition-colors"
+                className="grid size-10 shrink-0 place-items-center rounded-lg text-slate-300 hover:bg-white/10 transition-colors"
               >
                 <X size={18} />
               </button>
@@ -839,10 +850,10 @@ export default function GerenciarCasas() {
                 </div>
               ) : (
                 // Múltiplos formulários (elegante)
-                <div aria-label="Formulários de novas casas" className={`grid min-w-0 items-start gap-3 ${duasColunas ? "lg:grid-cols-2" : ""}`}>
+                <div ref={gradeCasas} aria-label="Formulários de novas casas" className={`grid min-w-0 items-start gap-3 ${duasColunas ? "lg:grid-cols-2" : ""}`}>
                   {formDataList.map((form, index) => (
-                    <div key={form.id} role="group" aria-label={`Nova Casa ${index + 1}`}
-                      className={`min-w-0 rounded-xl p-3 sm:p-4 border border-white/10 space-y-3 ${duasColunas ? "lg:[grid-column:var(--coluna-casa)] lg:[grid-row:var(--linha-casa)]" : ""}`}
+                    <div key={form.id} data-flip-id={form.id} role="group" aria-label={`Nova Casa ${index + 1}`}
+                      className={`min-w-0 rounded-xl p-3 sm:p-4 border space-y-3 ${form.metaRecarga !== null ? "border-emerald-400/30" : "border-white/12"} ${duasColunas ? "lg:[grid-column:var(--coluna-casa)] lg:[grid-row:var(--linha-casa)]" : ""}`}
                       style={{
                         background: "rgba(255,255,255,0.03)",
                         "--coluna-casa": Math.floor(index % 4 / 2) + 1,
@@ -987,7 +998,7 @@ export default function GerenciarCasas() {
                     type="button"
                     disabled={isSaving}
                     onClick={handleAddForm}
-                    className="flex-1 px-4 py-2 bg-secondary text-secondary-foreground rounded-lg hover:bg-secondary/90 transition-colors font-medium text-sm"
+                    className="min-h-11 flex-1 rounded-lg border border-white/15 bg-white/5 px-3 py-2 font-semibold text-sm text-white hover:bg-white/10 transition-colors"
                   >
                     + Adicionar Outro
                   </button>
@@ -1000,21 +1011,22 @@ export default function GerenciarCasas() {
                     setFormDataList([]);
                     setEditingId(null);
                   }}
-                  className="flex-1 px-4 py-2 bg-muted text-muted-foreground rounded-lg hover:bg-muted/90 transition-colors font-medium text-sm"
+                  className="min-h-11 flex-1 rounded-lg px-3 py-2 font-medium text-sm text-slate-300 hover:bg-white/5 transition-colors"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={isSaving || (!editingId && !formDataList.length)}
-                  className="flex-1 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors font-medium text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="min-h-11 flex-1 rounded-lg bg-[#d4a017] px-3 py-2 text-sm font-bold text-[#050b18] hover:bg-[#e9b430] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {isSaving ? "Salvando..." : editingId ? "Salvar" : `Salvar ${formDataList.length} Casa${formDataList.length !== 1 ? "s" : ""}`}
                 </button>
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
 
       {/* Confirm Dialog */}
