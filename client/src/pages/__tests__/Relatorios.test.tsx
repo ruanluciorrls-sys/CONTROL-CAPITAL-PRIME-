@@ -7,6 +7,8 @@ import Relatorios from "../Relatorios";
 
 const preferencias = vi.hoisted(() => ({
   ordem: [] as string[], salvar: vi.fn(), comReembolso: false, registrar: vi.fn(), finalizar: vi.fn(),
+  criar: vi.fn(), statusExtra: null as null | "ativo" | "finalizado" | "lixeira",
+  statusCasaExtra: "ativa" as "ativa" | "finalizada",
 }));
 
 vi.mock("@/components/RelatorioSpreadsheet", () => ({
@@ -24,16 +26,22 @@ vi.mock("@/contexts/AppContext", () => ({
       casas: [
         { id: "casa", nome: "Rede", redeNome: "REDE", status: "ativa", meta: 10, media: 100 },
         { id: "recarga", nome: "Rede", status: "ativa", metaRecarga: 2000 },
+        { id: "livre", nome: "Recarga livre", status: preferencias.statusCasaExtra, prazo: "2026-12-15", metaRecarga: 2500, salarioRecarga: 200.5 },
+        { id: "cpa-livre", nome: "CPA livre", status: "ativa", meta: 10 },
       ],
-      relatorios: ["Ana", "Bia", "Cris"].map((agente, index) => ({
+      relatorios: [...["Ana", "Bia", "Cris"].map((agente, index) => ({
         id: agente, agente, casaId: agente === "Bia" ? "recarga" : "casa",
         rows: agente === "Bia" ? [{ numero: 1, deposito: 1000, redeposito: 250, saque: 0, bau: 0, resultado: 0 }] : [],
         cooperacao: 0, status: "ativo",
         reembolso: preferencias.comReembolso && agente === "Ana" ? "pendente" : null,
         criadoEm: `2026-11-0${index + 1}T00:00:00Z`,
-      })),
+      })), ...(preferencias.statusExtra ? [{
+        id: "extra", agente: "", casaId: "livre", rows: [], cooperacao: 200.5,
+        status: preferencias.statusExtra, criadoEm: "2026-12-11T00:00:00Z",
+      }] : [])],
     },
     registrarReembolso: preferencias.registrar,
+    addRelatorio: preferencias.criar,
     finalizarRelatorioComJogos: preferencias.finalizar,
     ordemRelatorios: preferencias.ordem,
     salvandoOrdemRelatorios: false,
@@ -48,6 +56,49 @@ beforeEach(() => {
   preferencias.registrar.mockReset();
   preferencias.finalizar.mockReset();
   preferencias.comReembolso = false;
+  preferencias.criar.mockReset();
+  preferencias.statusExtra = null;
+  preferencias.statusCasaExtra = "ativa";
+});
+
+it("inicia uma recarga sem agente, com salário sugerido e ajustável", async () => {
+  preferencias.criar.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  render(<Relatorios />);
+  fireEvent.click(screen.getByRole("button", { name: "Criar Novo Relatório" }));
+  const meta = screen.getByRole("combobox", { name: "Meta", exact: true });
+  fireEvent.change(meta, { target: { value: "livre" } });
+  const salario = screen.getByRole("textbox", { name: "Salário da recarga (R$, opcional)" });
+  expect(salario).toHaveValue("200,5");
+  expect(screen.getByRole("textbox", { name: "Nome do agente (opcional)" })).toHaveValue("");
+  fireEvent.change(salario, { target: { value: "215,75" } });
+  fireEvent.click(screen.getByRole("button", { name: "Criar Relatório", exact: true }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Criar Relatório", exact: true })).toBeEnabled());
+  expect(salario).toHaveValue("215,75");
+  fireEvent.click(screen.getByRole("button", { name: "Criar Relatório", exact: true }));
+  await waitFor(() => expect(salario).not.toBeInTheDocument());
+  expect(preferencias.criar).toHaveBeenLastCalledWith(expect.objectContaining({
+    casaId: "livre", agente: "", prazo: "2026-12-15", cooperacao: 215.75,
+  }), true);
+});
+
+it("lista só metas ativas sem relatório, recolocando a casa ativa após ir para a lixeira", () => {
+  const tela = render(<Relatorios />);
+  fireEvent.click(screen.getByRole("button", { name: "Criar Novo Relatório" }));
+  const ids = () => within(screen.getByRole("combobox", { name: "Meta", exact: true }))
+    .getAllByRole("option").map(el => (el as HTMLOptionElement).value);
+  expect(ids()).toEqual(["", "livre", "cpa-livre"]);
+  preferencias.statusExtra = "ativo";
+  tela.rerender(<Relatorios />);
+  expect(ids()).toEqual(["", "cpa-livre"]);
+  preferencias.statusExtra = "finalizado";
+  tela.rerender(<Relatorios />);
+  expect(ids()).toEqual(["", "cpa-livre"]);
+  preferencias.statusExtra = "lixeira";
+  tela.rerender(<Relatorios />);
+  expect(ids()).toEqual(["", "livre", "cpa-livre"]);
+  preferencias.statusCasaExtra = "finalizada";
+  tela.rerender(<Relatorios />);
+  expect(ids()).toEqual(["", "cpa-livre"]);
 });
 
 it("mantém a confirmação do baú e envia só o jogo e a observação marcados para compartilhar", async () => {

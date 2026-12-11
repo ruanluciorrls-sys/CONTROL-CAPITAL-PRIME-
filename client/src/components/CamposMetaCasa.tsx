@@ -19,21 +19,35 @@ type CamposMetaCasaProps = {
   meta: number;
   media: number;
   metaRecarga: number | null;
+  salarioRecarga: string;
   erroRecarga?: string;
+  erroSalario?: string;
+  onSalarioChange: (valor: string) => void;
   onChange: (campo: "meta" | "media" | "metaRecarga", valor: number) => void;
 };
 
-export default function CamposMetaCasa({ meta, media, metaRecarga, erroRecarga, onChange }: CamposMetaCasaProps) {
+export default function CamposMetaCasa({ meta, media, metaRecarga, salarioRecarga, erroRecarga, erroSalario, onChange, onSalarioChange }: CamposMetaCasaProps) {
   if (metaRecarga !== null) {
     return (
-      <div>
-        <label className={labelClass}>
-          Meta - Recarga (R$)
-          <input type="number" inputMode="decimal" min="0.01" max={META_RECARGA_MAXIMA} step="0.01" required
-            value={metaRecarga || ""} placeholder="Ex.: 10000" aria-invalid={Boolean(erroRecarga)}
-            onChange={e => onChange("metaRecarga", Number(e.target.value) || 0)} className={inputClass} />
-        </label>
-        {erroRecarga && <p className="mt-1 text-xs text-red-400">{erroRecarga}</p>}
+      <div className="grid min-w-0 gap-2 sm:grid-cols-2">
+        <div className="min-w-0">
+          <label className={labelClass}>
+            Meta - Recarga (R$)
+            <input type="number" inputMode="decimal" min="0.01" max={META_RECARGA_MAXIMA} step="0.01" required
+              value={metaRecarga || ""} placeholder="Ex.: 10000" aria-invalid={Boolean(erroRecarga)}
+              onChange={e => onChange("metaRecarga", Number(e.target.value) || 0)} className={inputClass} />
+          </label>
+          {erroRecarga && <p className="mt-1 text-xs text-red-400">{erroRecarga}</p>}
+        </div>
+        <div className="min-w-0">
+          <label className={labelClass}>
+            Salário da recarga (R$, opcional)
+            <input type="text" inputMode="decimal" maxLength={11} placeholder="Ex.: 300,00"
+              value={salarioRecarga} aria-invalid={Boolean(erroSalario)}
+              onChange={e => onSalarioChange(e.target.value)} className={inputClass} />
+          </label>
+          {erroSalario && <p className="mt-1 text-xs text-red-400">{erroSalario}</p>}
+        </div>
       </div>
     );
   }

@@ -1,4 +1,4 @@
-import { eq, desc, sql, inArray, and, asc, isNull, isNotNull, or, getTableColumns } from "drizzle-orm";
+import { eq, ne, desc, sql, inArray, and, asc, isNull, isNotNull, or, getTableColumns } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { InsertUser, users, casas, relatorios, contas, userSettings, gastosProxy, Casa, Relatorio, InsertCasa, InsertRelatorio, Conta, InsertConta, UserSettings, GastoProxy, InsertGastoProxy, slots, Slot, InsertSlot, plataformas, PlataformaDb, InsertPlataforma, pushConfig, PushConfig, pushSubscriptions, PushSubscriptionRow, InsertPushSubscription, receitas, Receita, InsertReceita, pixTags, chavesPix, PixTag, ChavePix, InsertPixTag, InsertChavePix, redeNotas } from "../drizzle/schema";
@@ -626,7 +626,9 @@ let metaRecargaReady: Promise<unknown> | undefined;
 async function ensureMetaRecargaSchema() {
   const db = await getDb();
   if (!db) return null;
-  metaRecargaReady ??= db.execute(sql`ALTER TABLE casas ADD COLUMN IF NOT EXISTS "metaRecarga" NUMERIC(10, 2)`)
+  metaRecargaReady ??= db.execute(sql`ALTER TABLE casas
+    ADD COLUMN IF NOT EXISTS "metaRecarga" NUMERIC(10, 2),
+    ADD COLUMN IF NOT EXISTS "salarioRecarga" NUMERIC(10, 2)`)
     .catch(error => {
       metaRecargaReady = undefined;
       throw error;
@@ -747,9 +749,27 @@ export async function getRelatorioById(id: string, userId: number): Promise<Rela
   return db.select().from(relatorios).where(and(eq(relatorios.id, id), eq(relatorios.userId, userId))).limit(1).then(r => r[0] || null);
 }
 
-export async function createRelatorio(relatorio: InsertRelatorio): Promise<Relatorio | null> {
-  const db = await getDb();
+export async function createRelatorio(relatorio: InsertRelatorio, iniciarMeta = false): Promise<Relatorio | null> {
+  const db = await (iniciarMeta ? ensureMetaRecargaSchema() : getDb());
   if (!db) return null;
+  if (iniciarMeta) {
+    return db.transaction(async tx => {
+      const [meta] = await tx.select({ metaRecarga: casas.metaRecarga, salarioRecarga: casas.salarioRecarga })
+        .from(casas).where(and(eq(casas.id, relatorio.casaId), eq(casas.userId, relatorio.userId),
+          eq(casas.status, "ativa"), isNull(casas.reembolso))).for("update");
+      if (!meta) throw new TRPCError({ code: "NOT_FOUND", message: "A meta não está disponível." });
+      const [vinculado] = await tx.select({ id: relatorios.id }).from(relatorios)
+        .where(and(eq(relatorios.casaId, relatorio.casaId), eq(relatorios.userId, relatorio.userId),
+          ne(relatorios.status, "lixeira"))).limit(1);
+      if (vinculado) throw new TRPCError({ code: "CONFLICT", message: "Esta meta já tem um relatório." });
+
+      const [criado] = await tx.insert(relatorios).values({
+        ...relatorio,
+        cooperacao: relatorio.cooperacao ?? (meta.metaRecarga != null ? meta.salarioRecarga : null) ?? "0",
+      }).returning();
+      return criado ?? null;
+    });
+  }
   await db.insert(relatorios).values(relatorio);
   return db.select().from(relatorios).where(eq(relatorios.id, relatorio.id)).limit(1).then(r => r[0] || null);
 }

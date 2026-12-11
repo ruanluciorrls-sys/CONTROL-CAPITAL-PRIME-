@@ -17,7 +17,7 @@ interface AppContextType {
   restaurarCasa: (id: string) => void;
   esvaziarLixeiraCasas: () => void;
   deletePermanentementeCasa: (id: string) => void;
-  addRelatorio: (relatorio: Omit<RelatorioData, "id" | "criadoEm">) => void;
+  addRelatorio: (relatorio: Omit<RelatorioData, "id" | "criadoEm">, iniciarMeta?: boolean) => Promise<boolean>;
   updateRelatorio: (id: string, relatorio: Partial<RelatorioData>) => void;
   registrarReembolso: (id: string, valor: number, concluir: boolean) => Promise<boolean>;
   salvamentoRelatorios?: SalvamentoRelatorios;
@@ -257,6 +257,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       ...casa,
       meta: casa.meta ? Number(casa.meta) : 0,
       metaRecarga: casa.metaRecarga == null ? null : Number(casa.metaRecarga),
+      salarioRecarga: casa.salarioRecarga == null ? null : Number(casa.salarioRecarga),
       media: casa.media ? Number(casa.media) : 0,
       redeNome: casa.redeNome || "",
       reembolso: casa.reembolso || null,
@@ -345,6 +346,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         linkContaFina: casa.linkContaFilha,
         meta: casa.meta?.toString(),
         metaRecarga: casa.metaRecarga == null ? casa.metaRecarga : String(casa.metaRecarga),
+        salarioRecarga: casa.salarioRecarga == null ? casa.salarioRecarga : String(casa.salarioRecarga),
         prazo: casa.prazo,
       });
       // Anexa a casa nova ao cache (sem refetch da lista toda = bem mais rápido)
@@ -365,6 +367,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const updateCasa = async (id: string, updates: Partial<CasaData>) => {
     const metaRecarga = updates.metaRecarga == null ? updates.metaRecarga : String(updates.metaRecarga);
+    const salarioRecarga = updates.salarioRecarga == null ? updates.salarioRecarga : String(updates.salarioRecarga);
     // ATUALIZAÇÃO OTIMISTA: aplica as mudanças na hora
     setState((prev) => ({
       ...prev,
@@ -380,6 +383,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       ...(updates.linkContaFilha !== undefined ? { linkContaFina: updates.linkContaFilha } : {}),
       ...(updates.meta !== undefined ? { meta: updates.meta?.toString() } : {}),
       ...(metaRecarga !== undefined ? { metaRecarga } : {}),
+      ...(salarioRecarga !== undefined ? { salarioRecarga } : {}),
       ...(updates.prazo !== undefined ? { prazo: updates.prazo } : {}),
       ...(updates.status !== undefined ? { status: updates.status } : {}),
       ...(updates.reembolso !== undefined ? { reembolso: updates.reembolso } : {}),
@@ -395,6 +399,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       linkContaFina: updates.linkContaFilha,
       meta: updates.meta?.toString(),
       metaRecarga,
+      salarioRecarga,
       prazo: updates.prazo,
       status: updates.status,
       reembolso: updates.reembolso,
@@ -462,7 +467,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
-  const addRelatorio = async (relatorio: Omit<RelatorioData, "id" | "criadoEm">) => {
+  const addRelatorio = async (relatorio: Omit<RelatorioData, "id" | "criadoEm">, iniciarMeta = false) => {
     try {
       // Deep copy dos rows para evitar compartilhamento
       const rowsCopy = JSON.parse(JSON.stringify(relatorio.rows));
@@ -472,10 +477,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         prazo: relatorio.prazo || undefined,
         cooperacao: relatorio.cooperacao.toString(),
         rows: rowsCopy as any,
+        iniciarMeta: iniciarMeta || undefined,
       });
 
       // Salvar prazo em localStorage mapeado pelo ID do relatório criado
-      const relId = (result as any).id;
+      const relId = "id" in result ? result.id : null;
       if (relatorio.prazo && relId) {
         try {
           const prazos = JSON.parse(localStorage.getItem("relatorio-prazos-v1") || "{}");
@@ -486,18 +492,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
       // Anexa o novo relatório ao cache (sem refetch da lista toda, que poderia
       // sobrescrever edições de ciclo ainda não recarregadas).
-      if (relId) {
-        const { prazoInput, ...novo } = result as any;
-        utils.relatorios.list.setData(undefined, (old: any) => {
+      if ("id" in result) {
+        const { prazoInput, ...novo } = result;
+        void utils.relatorios.list.cancel();
+        utils.relatorios.list.setData(undefined, old => {
           const lista = old || [];
-          return lista.some((r: any) => r.id === relId) ? lista : [...lista, novo];
+          return lista.some(r => r.id === novo.id) ? lista : [...lista, novo];
         });
+        return true;
       } else {
         filaSalvamentoRelatorios.solicitarReconciliacao();
       }
     } catch (error) {
       console.error("Erro ao criar relatório:", error);
+      if (iniciarMeta) {
+        filaSalvamentoRelatorios.solicitarReconciliacao();
+        void casasQuery.refetch();
+      }
     }
+    return false;
   };
 
   const updateRelatorio = async (id: string, relatorio: Partial<RelatorioData>) => {

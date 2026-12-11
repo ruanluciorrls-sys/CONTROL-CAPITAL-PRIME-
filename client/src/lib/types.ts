@@ -6,6 +6,7 @@ export interface CasaData {
   redeNome?: string;
   meta: number;
   metaRecarga?: number | null;
+  salarioRecarga?: number | null;
   media: number;
   prazo: string;
   linkCasa: string;

@@ -7,6 +7,15 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 > 🤖 **Para IAs**: antes de mexer no código, leia o [`AGENTS.md`](AGENTS.md) — ele tem a arquitetura, os conceitos do domínio (meta, ciclo, cooperação, prazo), os **bugs conhecidos / dívida técnica** e o **roadmap priorizado** de melhorias futuras.
 
+## [1.47.0] - 2026-12-11
+
+### Adicionado
+- Salário opcional no cadastro da casa em modo Recarga. O novo relatório recebe esse valor, que pode ser alterado na abertura ou na planilha; relatórios existentes não mudam.
+
+### Alterado
+- A abertura do relatório lista só as metas ativas e livres. Uma meta ainda ativa fica disponível novamente se o relatório for para a lixeira; uma meta finalizada não volta. O agente segue opcional.
+- Ao cadastrar três ou mais casas, os formulários ficam em duas colunas no computador e em uma no celular, com os botões sempre acessíveis.
+
 ## [1.46.0] - 2026-12-09
 
 ### Adicionado

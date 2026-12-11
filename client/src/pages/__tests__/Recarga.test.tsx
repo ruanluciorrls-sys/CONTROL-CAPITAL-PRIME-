@@ -31,9 +31,10 @@ describe("Recarga", () => {
     fireEvent.click(seletor);
     fireEvent.change(screen.getByPlaceholderText("Ex: Casa 1, VOY, W1"), { target: { value: "Rede teste" } });
     fireEvent.change(screen.getByRole("spinbutton", { name: "Meta - Recarga (R$)" }), { target: { value: "10000.50" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Salário da recarga (R$, opcional)" }), { target: { value: "300,50" } });
     fireEvent.click(screen.getByRole("button", { name: "Salvar 1 Casa" }));
     await waitFor(() => expect(addCasa).toHaveBeenCalledWith(expect.objectContaining({
-      nome: "Rede teste", metaRecarga: 10000.5, meta: 0, media: 0,
+      nome: "Rede teste", metaRecarga: 10000.5, salarioRecarga: 300.5, meta: 0, media: 0,
     })));
   });
 
@@ -48,10 +49,11 @@ describe("Recarga", () => {
     expect(screen.getByText(/R\$\s*2\.000,00/)).toBeInTheDocument();
     expect(screen.getByRole("spinbutton", { name: "Cooperação" })).toBeInTheDocument();
 
-    rerender(<RelatorioSpreadsheet {...props} metaRecarga={8000} />);
+    rerender(<RelatorioSpreadsheet {...props} metaRecarga={8000} cooperacao={200} />);
     expect(screen.queryByText("Quantidade de DEP")).not.toBeInTheDocument();
     expect(screen.getByText(/^R\$\s*8\.000,00$/)).toBeInTheDocument();
     expect(screen.getByText(/faltam R\$\s*8\.000,00/)).toBeInTheDocument();
+    expect(screen.getByRole("spinbutton", { name: "Salário recebido" })).toHaveValue(200);
     fireEvent.change(screen.getByRole("spinbutton", { name: "Salário recebido" }), { target: { value: "300" } });
     fireEvent.click(screen.getByRole("button", { name: "OK" }));
     expect(onCooperacaoChange).toHaveBeenCalledWith(300);

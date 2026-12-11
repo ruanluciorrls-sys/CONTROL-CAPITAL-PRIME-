@@ -2,7 +2,7 @@
 
 > **Leia este arquivo inteiro antes de mexer no código.** Ele existe para que qualquer IA (Claude, GPT, Gemini, etc.) consiga continuar o trabalho sem quebrar nada e sem precisar redescobrir tudo. Mantenha-o atualizado quando fizer mudanças estruturais.
 
-Última atualização: **2026-12-09** · Versão do app: **1.46.0** (ver [`CHANGELOG.md`](CHANGELOG.md)).
+Última atualização: **2026-12-11** · Versão do app: **1.47.0** (ver [`CHANGELOG.md`](CHANGELOG.md)).
 
 O layout comum mantém a rolagem nativa e a transição de rota em `PageFade`. As cenas GSAP ficam restritas às páginas carregadas sob demanda e respeitam movimento reduzido. Não esconda conteúdo aguardando animação nem condicione ações ou salvamento a ela.
 
@@ -89,6 +89,7 @@ todo.md          → histórico de tarefas (legado, quase tudo concluído)
 20. `shared/faturamento-diario.ts` é a apuração em centavos usada por Dashboard, Faturamento e Meta Global: resultados de relatórios finalizados na data de fechamento em Brasília, mais as receitas manuais da conta, incluindo bônus e prejuízos do diário de blogueiros na data gravada. A meta usa o saldo após despesas, separado do lucro antes delas. Os filtros de Hoje/Ontem do histórico também seguem Brasília.
 21. `finalizadoEm` é a data original do relatório e não se apaga na reabertura. A correção atualiza `atualizadoEm` e, ao fechar de novo, altera o saldo do dia original sem gerar um novo lançamento ou novo aviso de fechamento. Não deduza uma data original já perdida a partir da data da revisão.
 22. A composição opcional de Blogueiros / Bônus guarda depósito, saque e pagamento recebido. O servidor grava apenas `saque + pagamento - depósito` como valor da linha, inclusive quando for zero. Valores manuais antigos continuam válidos, mas não podem sobrescrever o valor de uma operação calculada sem enviar a composição.
+23. Em Recarga, `casa.salarioRecarga` é o valor sugerido para um novo relatório; `relatorio.cooperacao` continua sendo o valor usado na planilha. A ação de iniciar uma meta exclui casas não ativas, em reembolso ou com relatório fora da lixeira. A transação bloqueia a casa ao abrir a meta; importação e duplicação explícita continuam com seus fluxos próprios.
 
 ## 4. Convenções (siga para manter consistência)
 

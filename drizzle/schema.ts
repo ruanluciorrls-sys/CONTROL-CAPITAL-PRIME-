@@ -105,6 +105,7 @@ export const casas = pgTable("casas", {
   linkContaFina: text("linkContaFina"),
   meta: decimal("meta", { precision: 10, scale: 2 }),
   metaRecarga: decimal("metaRecarga", { precision: 10, scale: 2 }),
+  salarioRecarga: decimal("salarioRecarga", { precision: 10, scale: 2 }),
   prazo: text("prazo"),
   dataInicio: date("dataInicio"),
   dataFim: date("dataFim"),

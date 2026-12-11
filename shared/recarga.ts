@@ -5,6 +5,10 @@ export function metaRecargaValida(valor: number): boolean {
   return valor > 0 && META_RECARGA_DECIMAL.test(String(valor));
 }
 
+export function salarioRecargaValido(valor: string): boolean {
+  return META_RECARGA_DECIMAL.test(valor.trim().replace(",", "."));
+}
+
 export function montanteDaOperacao(meta: number, media: number, metaRecarga?: number | null): number {
   return metaRecarga ?? meta * media;
 }

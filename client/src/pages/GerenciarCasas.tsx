@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import { useApp } from "@/contexts/AppContext";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { validations } from "@/lib/validations";
@@ -10,13 +10,15 @@ import AvisoRede from "@/components/AvisoRede";
 import { calcularPrazo, calcCountdown } from "@/lib/prazo";
 import type { CasaData } from "@/lib/types";
 import CamposMetaCasa, { BotaoRecarga } from "@/components/CamposMetaCasa";
-import { metaRecargaValida } from "@shared/recarga";
+import { metaRecargaValida, salarioRecargaValido } from "@shared/recarga";
 
 const CASA_FORM_VAZIO = {
-  nome: "", login: "", senha: "", meta: 0, media: 0, metaRecarga: null as number | null,
+  nome: "", login: "", senha: "", meta: 0, media: 0, metaRecarga: null as number | null, salarioRecarga: "",
   prazo: "", linkCasa: "", linkContaFilha: "",
 };
 const moedaRecarga = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const lerSalario = (form: typeof CASA_FORM_VAZIO) =>
+  form.metaRecarga === null || !form.salarioRecarga.trim() ? null : Number(form.salarioRecarga.trim().replace(",", "."));
 
 export default function GerenciarCasas() {
   const { state, addCasa, updateCasa, deleteCasa, finalizarCasa, restaurarCasa, esvaziarLixeiraCasas, deletePermanentementeCasa } = useApp();
@@ -49,6 +51,8 @@ export default function GerenciarCasas() {
     redeDia?: string;
     redeDiasPrazo?: number;
   }>>([]);
+  const sequenciaForm = useRef(0);
+  const duasColunas = !editingId && formDataList.length >= 3;
   
   const [formData, setFormData] = useState(CASA_FORM_VAZIO);
 
@@ -97,6 +101,9 @@ export default function GerenciarCasas() {
     if (formData.metaRecarga !== null && !metaRecargaValida(formData.metaRecarga)) {
       newErrors.metaRecarga = "Informe uma meta de recarga maior que zero, com até duas casas decimais.";
     }
+    if (formData.metaRecarga !== null && formData.salarioRecarga.trim() && !salarioRecargaValido(formData.salarioRecarga)) {
+      newErrors.salarioRecarga = "Informe um salário sem sinal e com até duas casas decimais.";
+    }
     if (formData.metaRecarga === null && formData.meta && !validations.isValidCurrency(formData.meta)) {
       newErrors.meta = "Meta deve ser um valor monetário válido";
     }
@@ -118,19 +125,19 @@ export default function GerenciarCasas() {
   };
 
   const handleAddForm = () => {
-    const newId = Date.now().toString();
-    setFormDataList([...formDataList, {
+    const newId = String(++sequenciaForm.current);
+    setFormDataList(prev => [...prev, {
       id: newId,
       ...CASA_FORM_VAZIO,
     }]);
   };
 
   const handleRemoveForm = (id: string) => {
-    setFormDataList(formDataList.filter(f => f.id !== id));
+    setFormDataList(prev => prev.filter(f => f.id !== id));
   };
 
   const handleFormChange = (id: string, field: string, value: any) => {
-    setFormDataList(formDataList.map(f => 
+    setFormDataList(prev => prev.map(f =>
       f.id === id ? { ...f, [field]: value } : f
     ));
     setErrorsMultiple({ ...errorsMultiple, [id]: { ...errorsMultiple[id], [field]: "" } });
@@ -145,6 +152,9 @@ export default function GerenciarCasas() {
 
     if (form.metaRecarga !== null && !metaRecargaValida(form.metaRecarga)) {
       newErrors.metaRecarga = "Informe uma meta de recarga maior que zero, com até duas casas decimais.";
+    }
+    if (form.metaRecarga !== null && form.salarioRecarga.trim() && !salarioRecargaValido(form.salarioRecarga)) {
+      newErrors.salarioRecarga = "Informe um salário sem sinal e com até duas casas decimais.";
     }
     if (form.metaRecarga === null && form.meta && !validations.isValidCurrency(form.meta)) {
       newErrors.meta = "Meta inválida";
@@ -200,6 +210,7 @@ export default function GerenciarCasas() {
           meta: form.metaRecarga === null ? form.meta : 0,
           media: form.metaRecarga === null ? form.media : 0,
           metaRecarga: form.metaRecarga,
+          salarioRecarga: lerSalario(form),
           prazo: form.prazo,
           linkCasa: form.linkCasa,
           linkContaFilha: form.linkContaFilha,
@@ -233,7 +244,7 @@ export default function GerenciarCasas() {
     try {
       const { meta, media, ...dados } = formData;
       const salvou = await updateCasa(editingId, {
-        ...dados, redeNome: editRede.nome,
+        ...dados, salarioRecarga: lerSalario(formData), redeNome: editRede.nome,
         ...(dados.metaRecarga === null ? { meta, media } : {}),
       });
       if (!salvou) {
@@ -262,6 +273,7 @@ export default function GerenciarCasas() {
       meta: casa.meta,
       media: casa.media,
       metaRecarga: casa.metaRecarga ?? null,
+      salarioRecarga: String(casa.salarioRecarga ?? "").replace(".", ","),
       prazo: casa.prazo,
       linkCasa: casa.linkCasa,
       linkContaFilha: casa.linkContaFilha,
@@ -323,7 +335,7 @@ export default function GerenciarCasas() {
                 setErrors({});
                 setErrorsMultiple({});
                 setFormDataList([{
-                  id: Date.now().toString(),
+                  id: String(++sequenciaForm.current),
                   ...CASA_FORM_VAZIO,
                 }]);
                 setShowModal(true);
@@ -497,6 +509,7 @@ export default function GerenciarCasas() {
                   <div className="mb-2 rounded-xl border border-emerald-400/25 bg-emerald-400/10 px-3 py-2 text-center">
                     <p className="mb-0.5 text-[8px] font-black uppercase tracking-[0.15em] text-emerald-400/80">Meta - Recarga</p>
                     <p className="text-sm font-black leading-none text-foreground">{moedaRecarga.format(casa.metaRecarga)}</p>
+                    {casa.salarioRecarga != null && <p className="mt-1.5 text-xs text-emerald-300">Salário: {moedaRecarga.format(casa.salarioRecarga)}</p>}
                   </div>
                 ) : (casa.meta > 0 || casa.media > 0) && (
                   <div className="mb-2 flex gap-2">
@@ -659,7 +672,8 @@ export default function GerenciarCasas() {
         <div className="fixed inset-0 flex items-center justify-center z-50 p-4"
           style={{ background: "rgba(0,0,0,0.75)", backdropFilter: "blur(8px)" }}
         >
-          <div className="rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto relative"
+          <div role="dialog" aria-modal="true" aria-labelledby="titulo-cadastro-casas"
+            className={`relative flex max-h-[90dvh] w-full min-w-0 flex-col overflow-hidden rounded-2xl shadow-2xl ${duasColunas ? "max-w-2xl lg:max-w-5xl" : "max-w-2xl"}`}
             style={{
               background: "linear-gradient(145deg, #070e20, #0f1e45)",
               border: "1px solid rgba(212,160,23,0.25)",
@@ -669,7 +683,7 @@ export default function GerenciarCasas() {
             <div className="absolute top-0 left-0 w-full h-[1px]"
               style={{ background: "linear-gradient(to right, transparent, rgba(212,160,23,0.6), transparent)" }}
             />
-            <div className="sticky top-0 rounded-t-2xl p-5 flex justify-between items-center border-b border-white/8"
+            <div className="shrink-0 rounded-t-2xl p-4 flex justify-between items-center border-b border-white/8"
               style={{ background: "rgba(7,14,32,0.95)", backdropFilter: "blur(12px)" }}
             >
               <div className="flex flex-wrap items-center gap-3">
@@ -678,13 +692,15 @@ export default function GerenciarCasas() {
                 >
                   <Plus size={16} />
                 </div>
-                <h2 className="text-lg font-black text-white">
+                <h2 id="titulo-cadastro-casas" className="text-lg font-black text-white">
                   {editingId ? "Editar Casa" : "Adicionar Casas"}
                 </h2>
                 {editingId && <BotaoRecarga ativa={formData.metaRecarga !== null}
                   onToggle={() => setFormData(prev => ({ ...prev, metaRecarga: prev.metaRecarga === null ? 0 : null }))} />}
               </div>
               <button
+                type="button"
+                aria-label="Fechar cadastro"
                 disabled={isSaving}
                 onClick={() => { setShowModal(false); setFormDataList([]); setEditingId(null); }}
                 className="w-8 h-8 flex items-center justify-center rounded-lg text-white/30 hover:text-white/70 hover:bg-white/10 transition-colors"
@@ -693,7 +709,8 @@ export default function GerenciarCasas() {
               </button>
             </div>
 
-            <form onSubmit={editingId ? handleSubmit : handleSubmitMultiple} className="p-4 md:p-6 space-y-4">
+            <form onSubmit={editingId ? handleSubmit : handleSubmitMultiple} className="flex min-h-0 flex-col">
+              <div className="min-h-0 overflow-y-auto overscroll-contain p-3 sm:p-5">
               {editingId ? (
                 // Formulário de edição única — mesmo visual da criação (com rótulos)
                 <div className="rounded-xl p-4 border border-white/10 space-y-3" style={{ background: "rgba(255,255,255,0.03)" }}>
@@ -774,7 +791,8 @@ export default function GerenciarCasas() {
                   </div>
 
                   <CamposMetaCasa meta={formData.meta} media={formData.media} metaRecarga={formData.metaRecarga}
-                    erroRecarga={errors.metaRecarga}
+                    salarioRecarga={formData.salarioRecarga} erroRecarga={errors.metaRecarga} erroSalario={errors.salarioRecarga}
+                    onSalarioChange={salarioRecarga => { setFormData(prev => ({ ...prev, salarioRecarga })); setErrors(prev => ({ ...prev, salarioRecarga: "" })); }}
                     onChange={(campo, valor) => setFormData(prev => ({ ...prev, [campo]: valor }))} />
 
                   {/* Prazo */}
@@ -821,10 +839,15 @@ export default function GerenciarCasas() {
                 </div>
               ) : (
                 // Múltiplos formulários (elegante)
-                <div className="space-y-4 max-h-[calc(90vh-200px)] overflow-y-auto pr-1">
+                <div aria-label="Formulários de novas casas" className={`grid min-w-0 items-start gap-3 ${duasColunas ? "lg:grid-cols-2" : ""}`}>
                   {formDataList.map((form, index) => (
-                    <div key={form.id} className="rounded-xl p-4 border border-white/10 space-y-3"
-                      style={{ background: "rgba(255,255,255,0.03)" }}
+                    <div key={form.id} role="group" aria-label={`Nova Casa ${index + 1}`}
+                      className={`min-w-0 rounded-xl p-3 sm:p-4 border border-white/10 space-y-3 ${duasColunas ? "lg:[grid-column:var(--coluna-casa)] lg:[grid-row:var(--linha-casa)]" : ""}`}
+                      style={{
+                        background: "rgba(255,255,255,0.03)",
+                        "--coluna-casa": Math.floor(index % 4 / 2) + 1,
+                        "--linha-casa": Math.floor(index / 4) * 2 + index % 2 + 1,
+                      } as CSSProperties}
                     >
                       <div className="flex justify-between items-center">
                         <div className="flex items-center gap-2">
@@ -837,8 +860,8 @@ export default function GerenciarCasas() {
                           <BotaoRecarga ativa={form.metaRecarga !== null}
                             onToggle={() => handleFormChange(form.id, "metaRecarga", form.metaRecarga === null ? 0 : null)} />
                         </div>
-                        <button type="button" onClick={() => handleRemoveForm(form.id)}
-                          className="text-red-400/60 hover:text-red-400 transition-colors"
+                        <button type="button" aria-label={`Remover casa ${index + 1}`} onClick={() => handleRemoveForm(form.id)}
+                          className="grid min-h-11 min-w-8 shrink-0 place-items-center text-red-400/60 hover:text-red-400 transition-colors"
                         >
                           <X size={16} />
                         </button>
@@ -937,7 +960,9 @@ export default function GerenciarCasas() {
                       </div>
 
                       <CamposMetaCasa meta={form.meta} media={form.media} metaRecarga={form.metaRecarga}
-                        erroRecarga={errorsMultiple[form.id]?.metaRecarga}
+                        salarioRecarga={form.salarioRecarga} erroRecarga={errorsMultiple[form.id]?.metaRecarga}
+                        erroSalario={errorsMultiple[form.id]?.salarioRecarga}
+                        onSalarioChange={valor => handleFormChange(form.id, "salarioRecarga", valor)}
                         onChange={(campo, valor) => handleFormChange(form.id, campo, valor)} />
 
                       {/* 4. Link da Conta-Filha */}
@@ -955,7 +980,8 @@ export default function GerenciarCasas() {
                 </div>
               )}
 
-              <div className="flex gap-3 pt-4 border-t border-border">
+              </div>
+              <div className="flex shrink-0 flex-wrap gap-2 border-t border-white/10 p-3 sm:p-5">
                 {!editingId && (
                   <button
                     type="button"

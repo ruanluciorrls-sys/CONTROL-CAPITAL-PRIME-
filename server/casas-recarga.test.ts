@@ -22,13 +22,17 @@ const caller = appRouter.createCaller({
 describe("Meta de recarga", () => {
   it("grava o valor separado na conta ativa e aceita o CPA anterior", async () => {
     db.createCasa.mockImplementation(async input => input);
-    await expect(caller.casas.create({ nome: "Recarga", metaRecarga: "8000.50" })).resolves.toMatchObject({ userId: 7, metaRecarga: "8000.50" });
+    await expect(caller.casas.create({ nome: "Recarga", metaRecarga: "8000.50", salarioRecarga: "300.50" }))
+      .resolves.toMatchObject({ userId: 7, metaRecarga: "8000.50", salarioRecarga: "300.50" });
     await expect(caller.casas.create({ nome: "CPA", meta: "40", media: "50" })).resolves.toMatchObject({ userId: 7, meta: "40", media: "50" });
   });
 
   it("permite voltar ao CPA e rejeita valores fora do formato monetario", async () => {
     for (const metaRecarga of ["0", "-10", "10.001", "100000000", "NaN"]) {
       await expect(caller.casas.update({ id: "casa", metaRecarga })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    }
+    for (const salarioRecarga of ["-10", "10.001", "100000000", "NaN"]) {
+      await expect(caller.casas.update({ id: "casa", salarioRecarga })).rejects.toMatchObject({ code: "BAD_REQUEST" });
     }
     expect(db.updateCasa).not.toHaveBeenCalled();
     await caller.casas.update({ id: "casa", metaRecarga: null });

@@ -267,6 +267,7 @@ export const appRouter = router({
         linkContaFina: z.string().optional(),
         meta: z.string().optional(),
         metaRecarga: metaRecargaInput,
+        salarioRecarga: z.string().regex(META_RECARGA_DECIMAL).nullish(),
         prazo: z.string().optional(),
       }))
       .mutation(async ({ ctx, input }) => {
@@ -301,6 +302,7 @@ export const appRouter = router({
         linkContaFina: z.string().optional(),
         meta: z.string().optional(),
         metaRecarga: metaRecargaInput,
+        salarioRecarga: z.string().regex(META_RECARGA_DECIMAL).nullish(),
         prazo: z.string().optional(),
         status: z.enum(["ativa", "finalizada", "lixeira"]).optional(),
         dataFim: z.string().optional(),
@@ -346,25 +348,28 @@ export const appRouter = router({
     create: protectedProcedure
       .input(z.object({
         casaId: z.string(),
-        agente: z.string(),
+        agente: z.string().optional(),
         prazo: z.string().optional(),
         rows: z.array(z.record(z.string(), z.any())),
         cooperacao: z.string().optional(),
-      }))
+        iniciarMeta: z.boolean().optional(),
+      }).refine(dados => !dados.iniciarMeta || dados.cooperacao === undefined || META_RECARGA_DECIMAL.test(dados.cooperacao),
+        { path: ["cooperacao"], message: "Informe um salário válido." }))
       .mutation(async ({ ctx, input }) => {
         const relatorio = await createRelatorio({
           id: nanoid(),
           userId: ctx.user.id,
           casaId: input.casaId,
-          agente: input.agente,
+          agente: input.agente?.trim() ?? "",
           prazo: input.prazo || null,
           rows: input.rows,
           status: "ativo",
-          cooperacao: input.cooperacao || "0",
-        });
+          cooperacao: input.cooperacao || (input.iniciarMeta ? undefined : "0"),
+        }, input.iniciarMeta);
+        if (!relatorio) return { success: false as const };
         // Push: meta iniciada (no servidor — sempre roda a versão nova, independe do cache do celular)
         try {
-          const nome = await nomeDaMeta(ctx.user.id, input.casaId, input.agente);
+          const nome = await nomeDaMeta(ctx.user.id, input.casaId, relatorio.agente);
           await sendPushToUser(ctx.user.id, {
             title: "🚀 Meta iniciada",
             body: `${nome} começou agora.`,
@@ -373,7 +378,7 @@ export const appRouter = router({
           });
         } catch (e) { console.error("[Push] meta iniciada:", e); }
         // Retorna com prazo do input para o cliente salvar no localStorage
-        return relatorio ? { ...relatorio, prazoInput: input.prazo || null } : { success: false };
+        return { ...relatorio, prazoInput: input.prazo || null };
       }),
     update: protectedProcedure
       .input(z.object({

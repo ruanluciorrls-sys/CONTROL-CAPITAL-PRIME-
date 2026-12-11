@@ -13,10 +13,11 @@ import { aplicarOrdemRelatorios, moverRelatorio } from "@/lib/ordemRelatorios";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { moedaRelatorio, normalizarBuscaRelatorio, prazoDeRelatorio, progressoRecarga } from "@/lib/visaoRelatorios";
-import { montanteDaOperacao } from "@shared/recarga";
+import { montanteDaOperacao, salarioRecargaValido } from "@shared/recarga";
 import type { RelatorioData } from "@/lib/types";
 
 const ULTIMO_RELATORIO_KEY = "capital-prime:ultimo-relatorio";
+const NOVO_RELATORIO_VAZIO = { casaId: "", agente: "", salario: "" };
 const PRAZO_ETIQUETAS = {
   "sem-prazo": "Sem prazo", atrasado: "Atrasado", hoje: "Vence hoje", amanha: "Amanhã", futuro: "",
 };
@@ -443,11 +444,9 @@ export default function Relatorios() {
   const [concluindoReembolso, setConcluindoReembolso] = useState(false);
   const [rascunhoPendente, setRascunhoPendente] = useState(false);
   const { isVisible, renderedValue: renderedTab } = usePageTransition(activeTab);
-  const [newRelatorioData, setNewRelatorioData] = useState({
-    casaId: "",
-    agente: "",
-    prazo: "",
-  });
+  const [newRelatorioData, setNewRelatorioData] = useState(NOVO_RELATORIO_VAZIO);
+  const [criandoRelatorio, setCriandoRelatorio] = useState(false);
+  const criacaoEmCurso = useRef(false);
   const [countdown, setCountdown] = useState("");
   const [selectedLixeira, setSelectedLixeira] = useState<Set<string>>(new Set());
   const [selectMode, setSelectMode] = useState(false);
@@ -522,14 +521,17 @@ export default function Relatorios() {
     setEtiquetaDialogId(id);
   };
 
+  const metasEmUso = new Set(state.relatorios.filter(r => r.status !== "lixeira").map(r => r.casaId));
+  const metasDisponiveis = state.casas.filter(c => c.status === "ativa" && !c.reembolso && !metasEmUso.has(c.id));
+  const metaSelecionada = metasDisponiveis.find(c => c.id === newRelatorioData.casaId);
+  const prazoNovaMeta = metaSelecionada?.prazo || "";
   useEffect(() => {
-    if (!newRelatorioData.prazo) { setCountdown(""); return; }
-    setCountdown(calcCountdown(newRelatorioData.prazo));
-    const interval = setInterval(() => setCountdown(calcCountdown(newRelatorioData.prazo)), 60000);
+    if (!prazoNovaMeta) { setCountdown(""); return; }
+    setCountdown(calcCountdown(prazoNovaMeta));
+    const interval = setInterval(() => setCountdown(calcCountdown(prazoNovaMeta)), 60000);
     return () => clearInterval(interval);
-  }, [newRelatorioData.prazo]);
+  }, [prazoNovaMeta]);
 
-  const casasAtivas = state.casas.filter((c) => c.status === "ativa");
   const relatoriosAtivosBase = state.relatorios.filter(r => r.status === "ativo" && !r.reembolso)
     .sort((a, b) => a.criadoEm.localeCompare(b.criadoEm) || a.id.localeCompare(b.id));
   const coresDosRelatorios = new Map(relatoriosAtivosBase.map((r, index) => [r.id, getReportAccent(index)]));
@@ -565,22 +567,39 @@ export default function Relatorios() {
   const reembolsoSelecionado = relatoriosReembolso.find(r => r.id === reembolsoAberto);
   const relatoriosLixeira = state.relatorios.filter((r) => r.status === "lixeira");
 
-  const handleCreateRelatorio = () => {
-    if (!newRelatorioData.casaId) {
-      toast.error("Selecione uma Meta antes de criar o relatório.");
+  const handleCreateRelatorio = async () => {
+    if (criacaoEmCurso.current) return;
+    if (!metaSelecionada) {
+      toast.error("Selecione uma meta disponível.");
       return;
     }
-    addRelatorio({
-      casaId: newRelatorioData.casaId,
-      agente: newRelatorioData.agente || "",
-      prazo: newRelatorioData.prazo,
-      cooperacao: 0,
-      rows: [],
-      status: "ativo",
-    });
-    setNewRelatorioData({ casaId: "", agente: "", prazo: "" });
-    setShowNewForm(false);
-    toast.success("Relatório criado com sucesso!");
+    const salario = metaSelecionada.metaRecarga != null ? newRelatorioData.salario.trim() : "";
+    if (salario && !salarioRecargaValido(salario)) {
+      toast.error("Informe um salário sem sinal e com até duas casas decimais.");
+      return;
+    }
+    criacaoEmCurso.current = true;
+    setCriandoRelatorio(true);
+    try {
+      const salvo = await addRelatorio({
+        casaId: metaSelecionada.id,
+        agente: newRelatorioData.agente.trim(),
+        prazo: prazoNovaMeta,
+        cooperacao: Number(salario.replace(",", ".")),
+        rows: [],
+        status: "ativo",
+      }, true);
+      if (!salvo) {
+        toast.error("Não foi possível criar o relatório. Confira se a meta ainda está disponível.");
+        return;
+      }
+      setNewRelatorioData(NOVO_RELATORIO_VAZIO);
+      setShowNewForm(false);
+      toast.success("Relatório criado com sucesso!");
+    } finally {
+      criacaoEmCurso.current = false;
+      setCriandoRelatorio(false);
+    }
   };
 
   const handleAddRow = (relatorioId: string, row: any) => {
@@ -771,6 +790,7 @@ export default function Relatorios() {
             {/* Botão Criar Novo Relatório */}
             <button
               onClick={() => setShowNewForm(!showNewForm)}
+              disabled={criandoRelatorio}
               className="flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl font-bold min-h-[44px] w-full md:w-auto text-[#050b18] transition-all hover:scale-[1.02]"
               style={{ background: "linear-gradient(135deg, #d4a017, #f59e0b)" }}
             >
@@ -787,23 +807,25 @@ export default function Relatorios() {
 
                 {/* 1. Meta — Selecionar Casa de Criação Meta */}
                 <div>
-                  <label className="text-[10px] font-bold uppercase tracking-widest text-white/40 block mb-2">
+                  <label htmlFor="nova-meta-relatorio" className="text-[10px] font-bold uppercase tracking-widest text-white/70 block mb-2">
                     Meta
                   </label>
                   <select
-                    value={newRelatorioData.casaId}
+                    id="nova-meta-relatorio"
+                    value={metaSelecionada?.id ?? ""}
+                    disabled={criandoRelatorio || !metasDisponiveis.length}
                     onChange={(e) => {
-                      const casaSelecionada = casasAtivas.find((c) => c.id === e.target.value);
+                      const casaSelecionada = metasDisponiveis.find((c) => c.id === e.target.value);
                       setNewRelatorioData({
                         ...newRelatorioData,
                         casaId: e.target.value,
-                        prazo: casaSelecionada?.prazo || newRelatorioData.prazo,
+                        salario: casaSelecionada?.metaRecarga != null ? String(casaSelecionada.salarioRecarga ?? "").replace(".", ",") : "",
                       });
                     }}
                     className="w-full px-4 py-2.5 border border-border rounded-xl focus:outline-none focus:ring-1 focus:ring-[#d4a017] bg-background text-foreground text-sm"
                   >
-                    <option value="">Selecionar Meta</option>
-                    {casasAtivas.map((casa) => (
+                    <option value="">{metasDisponiveis.length ? "Selecionar Meta" : "Nenhuma meta disponível"}</option>
+                    {metasDisponiveis.map((casa) => (
                       <option key={casa.id} value={casa.id}>
                         {casa.nome}{ocultarValores ? "" : casa.metaRecarga != null
                           ? ` — Recarga: ${new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(casa.metaRecarga)}`
@@ -811,31 +833,47 @@ export default function Relatorios() {
                       </option>
                     ))}
                   </select>
+                  {!metasDisponiveis.length && <p className="mt-2 text-sm text-white/65">
+                    Adicione uma casa na Criação de Meta ou use uma casa ativa que ainda não tenha relatório.
+                  </p>}
                 </div>
 
                 {/* 2. Nome do Agente */}
                 <div>
-                  <label className="text-[10px] font-bold uppercase tracking-widest text-white/40 block mb-2">
-                    Nome do Agente
+                  <label htmlFor="novo-agente-relatorio" className="text-[10px] font-bold uppercase tracking-widest text-white/70 block mb-2">
+                    Nome do agente (opcional)
                   </label>
                   <input
                     type="text"
+                    id="novo-agente-relatorio"
+                    disabled={criandoRelatorio}
                     placeholder="Nome do agente..."
                     value={newRelatorioData.agente}
                     onChange={(e) => setNewRelatorioData({ ...newRelatorioData, agente: e.target.value })}
                     className="w-full px-4 py-2.5 border border-border rounded-xl focus:outline-none focus:ring-1 focus:ring-[#d4a017] bg-background text-foreground text-sm"
                   />
-                  {newRelatorioData.casaId && (
+                  {metaSelecionada && (
                     <p className="text-[10px] text-white/30 mt-1">
                       Exibido como: <span className="text-[#d4a017] font-bold">
-                        {getCasaNome(newRelatorioData.casaId)}{newRelatorioData.agente ? `-${newRelatorioData.agente}` : ""}
+                        {metaSelecionada.nome}{newRelatorioData.agente.trim() ? `-${newRelatorioData.agente.trim()}` : ""}
                       </span>
                     </p>
                   )}
                 </div>
 
+                {metaSelecionada?.metaRecarga != null && <div className="space-y-2">
+                  <label htmlFor="novo-salario-relatorio" className="block text-[10px] font-bold uppercase tracking-widest text-white/70">Salário da recarga (R$, opcional)</label>
+                  <input id="novo-salario-relatorio" aria-describedby="ajuda-salario-relatorio"
+                    type={ocultarValores ? "password" : "text"} inputMode="decimal" maxLength={11}
+                    placeholder="Ex.: 300,00" disabled={criandoRelatorio}
+                    value={newRelatorioData.salario}
+                    onChange={e => setNewRelatorioData({ ...newRelatorioData, salario: e.target.value })}
+                    className="w-full rounded-xl border border-border bg-background px-4 py-2.5 text-base text-foreground focus:outline-none focus:ring-1 focus:ring-[#d4a017]" />
+                  <p id="ajuda-salario-relatorio" className="text-xs text-white/60">Vem da meta e pode ser alterado aqui ou na planilha.</p>
+                </div>}
+
                 {/* 3. Prazo + Countdown (vem da rede escolhida na Meta) */}
-                {newRelatorioData.prazo ? (
+                {prazoNovaMeta ? (
                   <div className="rounded-xl p-4 border border-[#d4a017]/20 flex items-center gap-4"
                     style={{ background: "rgba(212,160,23,0.06)" }}
                   >
@@ -843,7 +881,7 @@ export default function Relatorios() {
                     <div className="flex-1">
                       <p className="text-[10px] font-bold uppercase tracking-widest text-[#d4a017]/60 mb-0.5">Prazo</p>
                       <p className="text-lg font-black text-[#d4a017]">
-                        {new Date(newRelatorioData.prazo + "T00:00:00").toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}
+                        {new Date(prazoNovaMeta + "T00:00:00").toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })}
                       </p>
                       {countdown && (
                         <p className="text-xs text-white/40 mt-0.5">{countdown}</p>
@@ -858,18 +896,20 @@ export default function Relatorios() {
 
                 <div className="flex gap-2 pt-1">
                   <button
-                    onClick={handleCreateRelatorio}
-                    className="px-6 py-2.5 rounded-xl text-sm font-bold text-[#050b18] transition-all hover:scale-[1.02]"
+                    onClick={() => void handleCreateRelatorio()}
+                    disabled={!metaSelecionada || criandoRelatorio}
+                    className="px-6 py-2.5 rounded-xl text-sm font-bold text-[#050b18] transition-all hover:scale-[1.02] disabled:opacity-50"
                     style={{ background: "linear-gradient(135deg, #d4a017, #f59e0b)" }}
                   >
-                    Criar Relatório
+                    {criandoRelatorio ? "Criando..." : "Criar Relatório"}
                   </button>
                   <button
                     onClick={() => {
                       setShowNewForm(false);
-                      setNewRelatorioData({ casaId: "", agente: "", prazo: "" });
+                      setNewRelatorioData(NOVO_RELATORIO_VAZIO);
                     }}
                     className="px-6 py-2.5 rounded-xl text-sm font-medium text-white/50 border border-white/10 hover:bg-white/5 transition-colors"
+                    disabled={criandoRelatorio}
                   >
                     Cancelar
                   </button>

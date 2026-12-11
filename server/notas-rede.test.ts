@@ -116,7 +116,7 @@ describe.skipIf(!pglitePath)("feed de rede e reembolso em Postgres local", () =>
         id varchar(64) PRIMARY KEY, "userId" integer, "casaId" varchar(64),
         status text, jogos text, "atualizadoEm" timestamp, rows jsonb,
         agente text, prazo text, "finalizadoEm" timestamp, etiqueta text, "valorReembolso" numeric(10,2),
-        reembolso text, "reembolsadoEm" timestamp, cooperacao numeric, "criadoEm" timestamp
+        reembolso text, "reembolsadoEm" timestamp, cooperacao numeric(10,2), "criadoEm" timestamp DEFAULT now()
       );
       CREATE TABLE rede_notas (
         rede varchar(80) PRIMARY KEY, texto text, tom text, "atualizadoPor" text, "atualizadoEm" timestamp
@@ -680,5 +680,27 @@ describe.skipIf(!pglitePath)("feed de rede e reembolso em Postgres local", () =>
     expect(empate.receita).toMatchObject({ id: calculada.id, data, valor: "0.00" });
     expect(await ana.list()).toHaveLength(2);
     expect(await getReceitasPeriodo(10, data, data)).toBe(10.01);
+  });
+
+  it("inicia uma meta só uma vez, copia o salário para o relatório e permite recriar apenas para casa ativa", async () => {
+    await local.client!.exec(`INSERT INTO casas (id, "userId", nome) VALUES ('nova-recarga', 1, 'Recarga nova')`);
+    const ana = caller(1);
+    await ana.casas.update({ id: "nova-recarga", metaRecarga: "2500", salarioRecarga: "200.50" });
+    const inicio = { casaId: "nova-recarga", rows: [], iniciarMeta: true };
+    await expect(caller(2).relatorios.create(inicio)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    const [a, b] = await Promise.allSettled([ana.relatorios.create(inicio), ana.relatorios.create(inicio)]);
+    expect([a, b].map(r => r.status).sort()).toEqual(["fulfilled", "rejected"]);
+    const criado = a.status === "fulfilled" ? a.value : b.status === "fulfilled" ? b.value : null;
+    expect(criado).toMatchObject({ agente: "", status: "ativo", cooperacao: "200.50" });
+    if (!criado || !("id" in criado)) throw new Error("Relatório não encontrado");
+    await ana.relatorios.update({ id: criado.id, status: "finalizado" });
+    await expect(ana.relatorios.create(inicio)).rejects.toMatchObject({ code: "CONFLICT" });
+    await ana.relatorios.update({ id: criado.id, status: "lixeira" });
+    const segundo = await ana.relatorios.create({ ...inicio, cooperacao: "0" });
+    expect(segundo).toMatchObject({ cooperacao: "0.00" });
+    if (!("id" in segundo)) throw new Error("Relatório não encontrado");
+    await ana.relatorios.update({ id: segundo.id, status: "finalizado", finalizarMeta: true });
+    await ana.relatorios.update({ id: segundo.id, status: "lixeira" });
+    await expect(ana.relatorios.create(inicio)).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 });
