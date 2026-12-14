@@ -7,6 +7,11 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 > 🤖 **Para IAs**: antes de mexer no código, leia o [`AGENTS.md`](AGENTS.md) — ele tem a arquitetura, os conceitos do domínio (meta, ciclo, cooperação, prazo), os **bugs conhecidos / dívida técnica** e o **roadmap priorizado** de melhorias futuras.
 
+## [1.47.1] - 2026-12-14
+
+### Corrigido
+- A criação de relatórios em Operação CPA confirma assim que o banco salva. O aviso de meta iniciada continua sendo enviado pelo servidor, sem deixar o formulário esperando pela entrega.
+
 ## [1.47.0] - 2026-12-11
 
 ### Adicionado

@@ -2,7 +2,7 @@
 
 > **Leia este arquivo inteiro antes de mexer no código.** Ele existe para que qualquer IA (Claude, GPT, Gemini, etc.) consiga continuar o trabalho sem quebrar nada e sem precisar redescobrir tudo. Mantenha-o atualizado quando fizer mudanças estruturais.
 
-Última atualização: **2026-12-11** · Versão do app: **1.47.0** (ver [`CHANGELOG.md`](CHANGELOG.md)).
+Última atualização: **2026-12-14** · Versão do app: **1.47.1** (ver [`CHANGELOG.md`](CHANGELOG.md)).
 
 O layout comum mantém a rolagem nativa e a transição de rota em `PageFade`. As cenas GSAP ficam restritas às páginas carregadas sob demanda e respeitam movimento reduzido. Não esconda conteúdo aguardando animação nem condicione ações ou salvamento a ela.
 
@@ -100,7 +100,7 @@ todo.md          → histórico de tarefas (legado, quase tudo concluído)
 - **Listas roláveis de abas**: `flex overflow-x-auto` + `shrink-0` nos itens (senão o texto trunca).
 - **Popovers/menus**: renderize em **portal** (`createPortal`) com posição calculada por `getBoundingClientRect`, e **limite a altura ao espaço disponível** para nunca cortar fora da tela (ver `NotificationCenter.tsx`).
 - **Push de eventos de operação é SERVER-SIDE** (em `server/routers.ts`, dentro das mutations `relatorios.create` e `relatorios.update`), **não no cliente**. Motivo: o PWA do celular guarda versão antiga em cache, e a lógica no cliente só rodaria a partir do aparelho que fez a ação. No servidor (Fly.io) sempre roda a versão nova e dispara para todos os aparelhos do usuário via `sendPushToUser`. Use **tag única** por evento. Helpers: `fmtBRL`, `nomeDaMeta` em `server/push.ts`.
-  - **Meta iniciada** → em `relatorios.create`.
+  - **Meta iniciada** → em `relatorios.create`. A busca pelo nome e o envio do push acontecem após a gravação, sem bloquear a confirmação.
   - **Ciclo (lucro/prejuízo)** → em `relatorios.update`, quando uma linha passa a ter **saque** preenchido (o saque é o que gera o resultado). Dispara ao pôr o saque e **de novo se o resultado mudar** numa edição posterior (ex.: adicionou o baú depois). Não exige depósito. Não dispara em exclusão (renumera linhas).
   - **Meta finalizada** (lucro total) → em `relatorios.update` quando `status` vira `finalizado`. A entrega do push é iniciada após a gravação e não bloqueia a confirmação.
   - `trpc.push.notify`/`push.test` existem para testes manuais; o fluxo automático não depende deles.

@@ -367,16 +367,15 @@ export const appRouter = router({
           cooperacao: input.cooperacao || (input.iniciarMeta ? undefined : "0"),
         }, input.iniciarMeta);
         if (!relatorio) return { success: false as const };
-        // Push: meta iniciada (no servidor — sempre roda a versão nova, independe do cache do celular)
-        try {
-          const nome = await nomeDaMeta(ctx.user.id, input.casaId, relatorio.agente);
-          await sendPushToUser(ctx.user.id, {
+        // O aviso só sai após a gravação, sem atrasar a confirmação para a tela.
+        void nomeDaMeta(relatorio.userId, relatorio.casaId, relatorio.agente)
+          .then(nome => sendPushToUser(relatorio.userId, {
             title: "🚀 Meta iniciada",
             body: `${nome} começou agora.`,
-            tag: `meta-iniciada-${relatorio?.id ?? Date.now()}`,
+            tag: `meta-iniciada-${relatorio.id}`,
             url: "/",
-          });
-        } catch (e) { console.error("[Push] meta iniciada:", e); }
+          }))
+          .catch(e => console.error("[Push] meta iniciada:", e));
         // Retorna com prazo do input para o cliente salvar no localStorage
         return { ...relatorio, prazoInput: input.prazo || null };
       }),
