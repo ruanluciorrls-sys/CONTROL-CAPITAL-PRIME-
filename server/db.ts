@@ -10,7 +10,8 @@ import { redeAvisos, redeJogos } from "../drizzle/schema";
 import { TRPCError } from "@trpc/server";
 import { operadoresVinculos as ov, operadoresMetas as om } from "../drizzle/schema";
 import { blocosNotas, metasFaturamento, preferenciasOperadores } from "../drizzle/schema";
-import { diaEmBrasilia, metaParaDia } from "@shared/meta-faturamento";
+import { diaEmBrasilia, metaParaDia, somarDias } from "@shared/meta-faturamento";
+import { centavosFinanceiros, resultadoDoRelatorioCentavos } from "@shared/faturamento-diario";
 import type { salvarBlocoNotasInput } from "@shared/bloco-notas";
 import type { MetaFaturamento } from "@shared/meta-faturamento";
 import type { casaDaReceitaInput } from "@shared/receitas-manuais";
@@ -1502,6 +1503,74 @@ export async function getReceitasPeriodo(userId: number, iniDia: string, fimDia:
     const rows = (res as any).rows ?? res ?? [];
     return Number(rows[0]?.total) || 0;
   } catch { return 0; }
+}
+
+export async function obterRankingFinanceiro(inicio: string, fim: string) {
+  const db = await ensureReceitasSchema();
+  const inicioUtc = sql`((${inicio}::date::timestamp AT TIME ZONE 'America/Sao_Paulo') AT TIME ZONE 'UTC')`;
+  const fimUtc = sql`((${somarDias(fim, 1)}::date::timestamp AT TIME ZONE 'America/Sao_Paulo') AT TIME ZONE 'UTC')`;
+  const dataFechamento = sql`coalesce(${relatorios.finalizadoEm}, ${relatorios.atualizadoEm}, ${relatorios.criadoEm})`;
+  const fechado = sql`(${relatorios.status} = 'finalizado' AND ${dataFechamento} >= ${inicioUtc} AND ${dataFechamento} < ${fimUtc})`;
+  const [contasRanking, operacoes, receitasSomadas, gastosSomados] = await Promise.all([
+    db.select({ id: users.id, nome: users.name }).from(users),
+    db.select({
+      userId: relatorios.userId,
+      casaId: relatorios.casaId,
+      rede: casas.redeNome,
+      fechado: sql<boolean>`${fechado}`,
+      resultados: sql<(number | string)[] | null>`case when ${fechado} then jsonb_path_query_array(${relatorios.rows}, '$[*].resultado') end`,
+      cooperacao: relatorios.cooperacao,
+      reembolso: relatorios.reembolso,
+      valorReembolso: relatorios.valorReembolso,
+    }).from(relatorios)
+      .leftJoin(casas, and(eq(casas.id, relatorios.casaId), eq(casas.userId, relatorios.userId)))
+      .where(and(ne(relatorios.status, "lixeira"),
+        sql`(${fechado} OR (${relatorios.criadoEm} >= ${inicioUtc} AND ${relatorios.criadoEm} < ${fimUtc}))`)),
+    db.select({ userId: receitas.userId, total: sql<string>`sum(${receitas.valor})` }).from(receitas)
+      .where(sql`${receitas.data} BETWEEN ${inicio}::date AND ${fim}::date`).groupBy(receitas.userId),
+    db.select({ userId: gastosProxy.userId, total: sql<string>`sum(${gastosProxy.valor})` }).from(gastosProxy)
+      .where(sql`${gastosProxy.data} BETWEEN ${inicio}::date AND ${fim}::date`).groupBy(gastosProxy.userId),
+  ]);
+
+  const usuariosRanking = new Map(contasRanking.map(({ id, nome }) => {
+    const nomeCadastrado = nome?.replace(/<?[^\s<>@]+@[^\s<>@]+>?/g, "").trim();
+    const usuario = { id, nome: nomeCadastrado || `Usuário #${id}`, saldo: 0, fechados: 0, comMovimento: false };
+    return [id, usuario] as const;
+  }));
+  const redes = new Map<string | null, { casas: Set<string>; pessoas: Set<number>; fechados: number; resultado: number }>();
+  for (const op of operacoes) {
+    const usuario = usuariosRanking.get(op.userId);
+    if (!usuario) continue;
+    const chave = op.rede && !op.rede.includes("@") ? op.rede.normalize("NFC").trim().replace(/\s+/g, " ").toUpperCase() || null : null;
+    const rede = redes.get(chave) ?? { casas: new Set<string>(), pessoas: new Set<number>(), fechados: 0, resultado: 0 };
+    rede.casas.add(op.casaId);
+    rede.pessoas.add(op.userId);
+    if (op.fechado) {
+      const resultado = resultadoDoRelatorioCentavos({ ...op, status: "finalizado",
+        rows: op.resultados?.map(resultado => ({ resultado })) });
+      usuario.saldo += resultado;
+      usuario.fechados++;
+      usuario.comMovimento = true;
+      rede.resultado += resultado;
+      rede.fechados++;
+    }
+    redes.set(chave, rede);
+  }
+  for (const [linhas, sinal] of [[receitasSomadas, 1], [gastosSomados, -1]] as const) {
+    for (const { userId, total } of linhas) {
+      const usuario = usuariosRanking.get(userId);
+      if (!usuario) continue;
+      usuario.saldo += sinal * centavosFinanceiros(total);
+      usuario.comMovimento = true;
+    }
+  }
+  return {
+    usuarios: [...usuariosRanking.values()].sort((a, b) => Number(b.comMovimento) - Number(a.comMovimento)
+      || b.saldo - a.saldo || a.nome.localeCompare(b.nome, "pt-BR") || a.id - b.id),
+    plataformas: [...redes].map(([nome, rede]) => ({
+      nome, casas: rede.casas.size, pessoas: rede.pessoas.size, fechados: rede.fechados, resultado: rede.resultado,
+    })),
+  };
 }
 
 export async function getUsuariosComResumoDia(dia: string): Promise<number[]> {

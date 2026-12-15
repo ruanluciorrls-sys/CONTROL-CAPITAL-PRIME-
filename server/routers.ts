@@ -25,6 +25,8 @@ import { diaEmBrasilia, metaFaturamentoInput } from "@shared/meta-faturamento";
 import { obterMetaFaturamento, salvarMetaFaturamento, registrarAvisoMetaFaturamento } from "./db";
 import { obterBlocoNotas, salvarBlocoNotas } from "./db";
 import { contaBlocoNotasInput, salvarBlocoNotasInput } from "@shared/bloco-notas";
+import { obterRankingFinanceiro } from "./db";
+import { somarDias } from "@shared/meta-faturamento";
 import {
   acompanharMetaOperador, alterarLixeiraMetaOperador, cadastrarOperador, consultarMetaOperador, desativarOperador, editarAcompanhamentoOperador,
   enviarMetaOperador, iniciarMetaOperador, listarEquipeOperadores, listarMinhasMetasOperador,
@@ -95,6 +97,14 @@ try {
 
 export const appRouter = router({
   system: systemRouter,
+  ranking: primaryAdminProcedure.input(z.object({ periodo: z.enum(["mes", "7dias", "30dias", "hoje"]) }))
+    .query(async ({ ctx, input }) => {
+      ctx.res.setHeader("Cache-Control", "private, no-store");
+      const fim = diaEmBrasilia();
+      const inicio = input.periodo === "mes" ? fim.slice(0, 7) + "-01"
+        : somarDias(fim, input.periodo === "7dias" ? -6 : input.periodo === "30dias" ? -29 : 0);
+      return { inicio, fim, ...await obterRankingFinanceiro(inicio, fim) };
+    }),
   auth: router({
     me: publicProcedure.query(async ({ ctx }) => {
       if (!ctx.user) return null;

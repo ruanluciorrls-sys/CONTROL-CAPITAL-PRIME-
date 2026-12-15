@@ -7,6 +7,13 @@ e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR
 
 > 🤖 **Para IAs**: antes de mexer no código, leia o [`AGENTS.md`](AGENTS.md) — ele tem a arquitetura, os conceitos do domínio (meta, ciclo, cooperação, prazo), os **bugs conhecidos / dívida técnica** e o **roadmap priorizado** de melhorias futuras.
 
+## [1.48.0] - 2026-12-15
+
+### Adicionado
+- Aba Ranking, exclusiva do administrador principal, com saldo líquido por usuário e casas por plataforma, ordenáveis por número de casas operadas ou resultado confirmado.
+- Filtros de hoje, mês e últimos 7 ou 30 dias no horário de Brasília. O ranking usa nomes cadastrados e totais agregados, sem mostrar e-mails, links, credenciais ou linhas de relatórios.
+- Visual de placar com pódio, visões separadas de usuários e plataformas, barras de volume e transições que respeitam a preferência por movimento reduzido.
+
 ## [1.47.1] - 2026-12-14
 
 ### Corrigido

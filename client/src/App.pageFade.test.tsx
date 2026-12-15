@@ -66,6 +66,9 @@ vi.mock("@/pages/ChavesPix", async () => {
 vi.mock("@/pages/Contas", () => ({
   default: () => <h2>Tela de contas</h2>,
 }));
+vi.mock("@/pages/Ranking", () => ({
+  default: () => <h2>Tela de ranking privado</h2>,
+}));
 vi.mock("@/pages/AdminPanel", () => ({
   default: () => <h2>Tela de admin</h2>,
 }));
@@ -92,6 +95,26 @@ describe("fade global de paginas", () => {
       configurable: true,
       value: animate,
     });
+  });
+
+  it.each(["user", "admin"])("não abre o ranking para perfil %s sem acesso de administrador principal", async role => {
+    fixtures.role = role;
+    localStorage.setItem("lastActiveTab", "ranking");
+    render(<App />);
+    expect(await screen.findByRole("heading", { name: "Saldo: 10" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Ranking" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Tela de ranking privado" })).not.toBeInTheDocument();
+  });
+
+  it("coloca o ranking logo abaixo do Dashboard para o administrador principal", async () => {
+    fixtures.role = "admin";
+    fixtures.isPrimaryAdmin = true;
+    render(<App />);
+    await screen.findByRole("heading", { name: "Saldo: 10" });
+    const menu = within(screen.getByRole("group", { name: "Visão geral" }));
+    expect(menu.getAllByRole("button").slice(0, 2).map(botao => botao.textContent)).toEqual(["Dashboard", "Ranking"]);
+    fireEvent.click(menu.getByRole("button", { name: "Ranking" }));
+    expect(await screen.findByRole("heading", { name: "Tela de ranking privado" })).toBeInTheDocument();
   });
 
   it("agrupa a navegacao e conserva a pausa ambiente ao recarregar", async () => {
@@ -272,7 +295,8 @@ describe("fade global de paginas", () => {
     await screen.findByRole("heading", { name: "Saldo: 10" });
 
     const sidebar = within(screen.getByRole("complementary"));
-    expect(sidebar.getByRole("img", { name: "Capital Prime Control" })).toHaveAttribute("src", "/icon.svg");
+    expect(within(sidebar.getByRole("region", { name: "Conta e atalhos" })).getByAltText(""))
+      .toHaveAttribute("src", "/icon.svg");
     expect(sidebar.getByText("Teste")).toBeInTheDocument();
     expect(sidebar.queryByText("T", { exact: true })).toBeNull();
     expect(Boolean(sidebar.queryByRole("button", { name: "Painel Admin" }))).toBe(isPrimaryAdmin);

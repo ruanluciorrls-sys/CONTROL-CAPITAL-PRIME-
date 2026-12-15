@@ -703,4 +703,49 @@ describe.skipIf(!pglitePath)("feed de rede e reembolso em Postgres local", () =>
     await ana.relatorios.update({ id: segundo.id, status: "lixeira" });
     await expect(ana.relatorios.create(inicio)).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
+
+  it("protege o ranking e agrega resultados por usuário e plataforma no período de Brasília", async () => {
+    const filtro = { periodo: "mes" } as const;
+    const setHeader = vi.fn();
+    const gestor = caller(3, "Gestor", "admin", setHeader);
+    await expect(caller(null).ranking(filtro)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(caller(1).ranking(filtro)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await expect(caller(4, "Outro admin", "admin").ranking(filtro)).rejects.toMatchObject({ code: "FORBIDDEN" });
+    await local.client!.exec(`
+      CREATE TABLE "gastosProxy" ("userId" integer, valor numeric(10,2), data date);
+      INSERT INTO users (id, name) VALUES (41, 'Léo Ramon <leo@example.test>'), (42, 'Juan'), (43, 'Sem operações');
+      INSERT INTO casas (id, "userId", "redeNome", nome) VALUES
+        ('rank-a', 41, ' Manga ', 'Nome privado'),
+        ('rank-b', 42, 'MANGA', 'Outra conta'),
+        ('rank-c', 42, 'VOY', 'Conta pessoal'),
+        ('rank-d', 42, 'MANGA', 'Outra casa em operação');
+      INSERT INTO relatorios (id, "userId", "casaId", status, "finalizadoEm", "criadoEm", rows, cooperacao, reembolso, "valorReembolso") VALUES
+        ('rank-win', 41, 'rank-a', 'finalizado', '2028-01-01 03:00:00', '2027-12-31', '[{"resultado":150.25}]', 10, 'concluido', 15),
+        ('rank-older', 41, 'rank-a', 'finalizado', '2028-01-01 02:59:59', '2027-12-31', '[{"resultado":9999}]', 0, NULL, NULL),
+        ('rank-loss', 42, 'rank-b', 'finalizado', '2028-01-15 03:00:00', '2028-01-15', '[{"resultado":"-30.01"}]', 0, NULL, NULL),
+        ('rank-trash', 42, 'rank-c', 'lixeira', '2028-01-15', '2028-01-14', '[{"resultado":9999}]', 0, NULL, NULL),
+        ('rank-active', 42, 'rank-d', 'ativo', NULL, '2028-01-07', '[{"resultado":9999}]', 0, NULL, NULL);
+      INSERT INTO receitas (id, "userId", valor, data) VALUES ('rank-receita', 41, 5.25, '2028-01-05'), ('rank-futura', 42, 999, '2028-01-16');
+      INSERT INTO "gastosProxy" VALUES (41, 6.50, '2028-01-05'), (42, 1, '2028-01-15');
+    `);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2028-01-16T02:59:59Z"));
+      const mensal = await gestor.ranking(filtro);
+      expect(setHeader).toHaveBeenCalledWith("Cache-Control", "private, no-store");
+      expect(mensal).toMatchObject({ inicio: "2028-01-01", fim: "2028-01-15" });
+      expect(mensal.usuarios.slice(0, 2)).toMatchObject([
+        { id: 41, nome: "Léo Ramon", saldo: 17400, fechados: 1, comMovimento: true },
+        { id: 42, nome: "Juan", saldo: -3101, fechados: 1, comMovimento: true },
+      ]);
+      expect(mensal.usuarios.find(u => u.id === 43)).toMatchObject({ comMovimento: false });
+      expect(mensal.plataformas).toEqual([{ nome: "MANGA", casas: 3, pessoas: 2, fechados: 2, resultado: 14524 }]);
+      expect(JSON.stringify(mensal)).not.toMatch(/@example\.test|Nome privado|Outra conta|rank-a/);
+      const hoje = await gestor.ranking({ periodo: "hoje" });
+      expect(hoje.usuarios[0]).toMatchObject({ id: 42, saldo: -3101 });
+      expect(hoje.plataformas).toEqual([{ nome: "MANGA", casas: 1, pessoas: 1, fechados: 1, resultado: -3001 }]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

@@ -2,7 +2,7 @@
 
 > **Leia este arquivo inteiro antes de mexer no código.** Ele existe para que qualquer IA (Claude, GPT, Gemini, etc.) consiga continuar o trabalho sem quebrar nada e sem precisar redescobrir tudo. Mantenha-o atualizado quando fizer mudanças estruturais.
 
-Última atualização: **2026-12-14** · Versão do app: **1.47.1** (ver [`CHANGELOG.md`](CHANGELOG.md)).
+Última atualização: **2026-12-15** · Versão do app: **1.48.0** (ver [`CHANGELOG.md`](CHANGELOG.md)).
 
 O layout comum mantém a rolagem nativa e a transição de rota em `PageFade`. As cenas GSAP ficam restritas às páginas carregadas sob demanda e respeitam movimento reduzido. Não esconda conteúdo aguardando animação nem condicione ações ou salvamento a ela.
 
@@ -90,6 +90,7 @@ todo.md          → histórico de tarefas (legado, quase tudo concluído)
 21. `finalizadoEm` é a data original do relatório e não se apaga na reabertura. A correção atualiza `atualizadoEm` e, ao fechar de novo, altera o saldo do dia original sem gerar um novo lançamento ou novo aviso de fechamento. Não deduza uma data original já perdida a partir da data da revisão.
 22. A composição opcional de Blogueiros / Bônus guarda depósito, saque e pagamento recebido. O servidor grava apenas `saque + pagamento - depósito` como valor da linha, inclusive quando for zero. Valores manuais antigos continuam válidos, mas não podem sobrescrever o valor de uma operação calculada sem enviar a composição.
 23. Em Recarga, `casa.salarioRecarga` é o valor sugerido para um novo relatório; `relatorio.cooperacao` continua sendo o valor usado na planilha. A ação de iniciar uma meta exclui casas não ativas, em reembolso ou com relatório fora da lixeira. A transação bloqueia a casa ao abrir a meta; importação e duplicação explícita continuam com seus fluxos próprios.
+24. O Ranking é uma exceção de leitura agregada exclusiva do administrador principal, verificada na API. O saldo de usuários usa relatórios finalizados, receitas e despesas pessoais em dias de Brasília; a visão de plataformas usa só relatórios, agrupados pela plataforma vinculada. A API nunca retorna credenciais, e-mails ou ciclos.
 
 ## 4. Convenções (siga para manter consistência)
 

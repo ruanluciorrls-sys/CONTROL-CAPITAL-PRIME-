@@ -109,6 +109,11 @@
   border-color: #e1b35548;
   background: linear-gradient(94deg, #c28b2930, #b88b2111 78%);
 }
+.prime-nav-item[data-tab="ranking"]:not([aria-current]) .prime-nav-icon {
+  color: #f4ce79;
+  border-color: #e1b35548;
+  background: #c28b2920;
+}
 .prime-nav-item[aria-current="page"] .prime-nav-icon {
   color: #281a0b;
   border-color: #eed492;

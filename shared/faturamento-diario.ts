@@ -18,6 +18,7 @@ const centavos = (valor: number | string | null | undefined) => {
   const numero = Number(valor);
   return Number.isFinite(numero) ? Math.round(numero * 100) : 0;
 };
+export { centavos as centavosFinanceiros };
 
 export const diaDoRelatorioFinanceiro = (rel: RelatorioFinanceiro) =>
   dataFinanceira(rel.finalizadoEm) ?? dataFinanceira(rel.atualizadoEm) ?? dataFinanceira(rel.criadoEm);

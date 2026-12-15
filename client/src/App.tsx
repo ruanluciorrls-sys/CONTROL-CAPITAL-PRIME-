@@ -27,6 +27,7 @@ import "./prime-identity.css";
 
 // Páginas carregadas sob demanda (code-splitting) — deixa a 1ª carga mais leve
 const Dashboard = lazy(() => import("@/pages/Dashboard"));
+const Ranking = lazy(() => import("@/pages/Ranking"));
 const Faturamento = lazy(() => import("@/pages/Faturamento"));
 const BlogueirosBonus = lazy(() => import("@/pages/BlogueirosBonus"));
 const GastoProxy = lazy(() => import("@/pages/GastoProxy"));
@@ -52,6 +53,7 @@ const publicTabs: PrimeTab[] = [
 ];
 
 const adminTab: PrimeTab = { id: "admin", label: "Painel Admin", group: "Gestão", icon: <PrimeIcon nome="admin" /> };
+const rankingTab: PrimeTab = { id: "ranking", label: "Ranking", group: "Visão geral", icon: <PrimeIcon nome="ranking" /> };
 const operadoresTab: PrimeTab = { id: "operadores", label: "Operadores", group: "Gestão", icon: <PrimeIcon nome="operadores" /> };
 const metasRecebidasTab: PrimeTab = { id: "metas-recebidas", label: "Metas recebidas", group: "Operações", icon: <PrimeIcon nome="metas" /> };
 
@@ -107,8 +109,9 @@ function AppContent() {
   const ambient = usePrimeAmbient();
   const podeGerirOperadores = user?.isPrimaryAdmin === true && user.operadoresVisiveis !== false;
   const podeUsarAreaOperador = user?.podeUsarAreaOperador === true;
+  const podeVerRanking = user?.isPrimaryAdmin === true;
   const tabs = [
-    ...publicTabs,
+    ...publicTabs.flatMap(tab => tab.id === "dashboard" && podeVerRanking ? [tab, rankingTab] : [tab]),
     ...(podeGerirOperadores ? [operadoresTab] : []),
     ...(podeUsarAreaOperador ? [metasRecebidasTab] : []),
     ...(canUseAdmin ? [adminTab] : []),
@@ -131,6 +134,7 @@ function AppContent() {
     const dashboard = <Dashboard mostrarOperadores={podeGerirOperadores} />;
     switch (tab) {
       case "dashboard": return dashboard;
+      case "ranking": return podeVerRanking ? <Ranking /> : dashboard;
       case "faturamento": return <Faturamento />;
       case "blogueiros-bonus": return <BlogueirosBonus />;
       case "gasto-proxy": return <GastoProxy />;
