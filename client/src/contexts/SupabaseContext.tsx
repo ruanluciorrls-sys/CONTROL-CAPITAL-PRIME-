@@ -17,6 +17,8 @@ export function SupabaseProvider({ children }: { children: React.ReactNode }) {
 
   // Verificar conexão com Supabase
   useEffect(() => {
+    // O teste privado lê o catálogo pelo servidor autenticado, nunca diretamente.
+    if (import.meta.env.MODE === "previa") return;
     const checkConnection = async () => {
       try {
         const { data, error } = await supabase

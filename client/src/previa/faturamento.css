@@ -1,0 +1,156 @@
+[data-prime-teste] [data-faturamento] {container-type:inline-size; font-variant-numeric:tabular-nums;min-width:0}
+[data-prime-teste] .prime-shell main [data-faturamento] [data-resumo-financeiro]>div:first-child {background:radial-gradient(ellipse at 92% -10%,#8f183458,transparent 64%),#171619!important; border:1px solid #76303d!important;box-shadow:none!important}
+[data-prime-teste] [data-faturamento] [data-resumo-financeiro] h3 {font-size:clamp(1.7rem,3.7cqi,3rem);overflow-wrap:anywhere}
+[data-prime-teste] [data-faturamento] [data-resumo-financeiro] strong {font-variant-numeric:tabular-nums}
+[data-prime-teste] [data-faturamento] [data-resumo-financeiro] :is(.text-white\/30,.text-white\/40,.text-white\/50){color:#c8c5cb}
+[data-prime-teste] .prime-shell main [data-faturamento] :is(.bg-gradient-to-br,[style*="rgba(12, 21, 36"],[style*="rgba(13, 24, 48"]) {background:#19171c!important;border-color:#ffffff22!important}
+[data-prime-teste] [data-faturamento] :is(table,dl){font-variant-numeric:tabular-nums}
+[data-prime-teste] [data-faturamento] th {background:#21191f;color:#f0e6ec;letter-spacing:.05em}
+[data-prime-teste] [data-faturamento] tr:focus-within {background:#ffffff08}
+[data-prime-teste] [data-faturamento] [role=tab][aria-selected=true]{background:#a31632!important;color:white!important}
+@container (max-width:720px){[data-prime-teste] [data-faturamento] [data-resumo-financeiro]>div:first-child{padding:16px;min-height:unset}
+[data-prime-teste] [data-faturamento] [data-resumo-financeiro]>div:first-child>div.flex {gap:10px;flex-wrap:wrap}
+[data-prime-teste] [data-faturamento] button{min-height:44px}
+[data-prime-teste] [data-faturamento] [data-resumo-financeiro] :is(p,span){overflow-wrap:anywhere}}
+
+[data-faturamento] .fat-abas { overflow-x:auto }
+[data-faturamento] .fat-abas button { flex-shrink:0; padding-inline:10px; white-space:nowrap }
+[data-faturamento] .fat-cabecalho > div:last-child { flex-wrap:wrap }
+[data-faturamento] .fat-periodo,
+[data-faturamento] .fat-periodo > div:last-child {
+  background:transparent !important;
+  border:0;
+  padding:0;
+  gap:6px;
+}
+[data-faturamento] .fat-periodo > div:first-child { display:none }
+[data-faturamento] .fat-periodo button,
+.fat-extrato input,
+.fat-extrato > button,
+.fat-extrato aside button {
+  background:#141417;
+  color:#f7f4f6;
+  border:1px solid #ffffff26;
+  border-radius:7px;
+  padding:7px 10px;
+  font-size:13px;
+  font-weight:650;
+}
+[data-prime-teste] .prime-shell [data-faturamento] .fat-periodo button[aria-pressed=true] {
+  background:#390e19 !important;
+  border-color:#b32543 !important;
+  color:#ff95a9 !important;
+}
+.fat-extrato {
+  --linha:#ffffff21;
+  background:#0d0d10eb;
+  border:1px solid var(--linha);
+  border-radius:16px;
+  padding:clamp(14px,2.4cqi,28px);
+  overflow-wrap:anywhere;
+  min-width:0;
+}
+.fat-extrato :is(button,input):focus-visible { outline:2px solid #ff92a7; outline-offset:-2px }
+.fat-totais {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  padding-bottom:18px;
+  margin-bottom:17px;
+  border-bottom:1px solid var(--linha);
+}
+.fat-totais > div { padding-right:10px }
+.fat-totais > div + div { border-left:1px solid var(--linha); padding-left:16px }
+.fat-totais dt, .fat-resultado dt { color:#c1bdc5; font-size:13px }
+.fat-totais dd { font-size:clamp(19px,2.45cqi,28px); font-weight:800; letter-spacing:-.035em; margin-top:4px }
+.fat-conferencia {
+  display:grid;
+  grid-template-columns:minmax(0,1.65fr) minmax(280px,1fr);
+  gap:clamp(16px,2.4cqi,28px);
+  align-items:start;
+}
+.fat-conferencia header {
+  display:flex;
+  align-items:center;
+  flex-wrap:wrap;
+  justify-content:space-between;
+  gap:6px;
+}
+.fat-conferencia :is(h2,h3) { font-size:20px; letter-spacing:-.035em; font-weight:800 }
+.fat-extrato input { width:155px; max-width:100%; font-weight:500 }
+.fat-extrato input::placeholder { color:#d8d5da }
+.fat-lista { max-height:clamp(320px,55dvh,680px); overflow-y:auto; scrollbar-color:#61323c transparent }
+.fat-lista p { padding-block:22px; color:#c1bdc5 }
+.fat-lista button {
+  width:100%;
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr) auto;
+  align-items:center;
+  gap:16px;
+  padding:11px 10px 11px 0;
+  min-height:48px;
+  text-align:left;
+  border-bottom:1px solid var(--linha);
+  font-size:15px;
+}
+.fat-lista button:hover { background:#ffffff09 }
+.fat-lista button[aria-pressed=true] {
+  background:linear-gradient(90deg,#b41b3633,#7211270c);
+  box-shadow:inset 2px 0 #ff3155;
+  padding-left:10px;
+}
+.fat-lista span { font-weight:750 }
+.fat-lista time { color:#dedbe0; font-size:14px }
+.fat-conferencia aside {
+  background:linear-gradient(115deg,#3c0d19,#1e0f15 80%);
+  border:1px solid #822134;
+  border-radius:13px;
+  padding:clamp(16px,2.2cqi,26px);
+  font-size:14px;
+}
+.fat-conferencia aside p {
+  color:#ff899e;
+  font-size:12px;
+  font-weight:750;
+  text-transform:uppercase;
+  letter-spacing:.09em;
+}
+.fat-conferencia h3 { margin:10px 0 }
+.fat-conferencia aside dl > div {
+  display:flex;
+  justify-content:space-between;
+  gap:10px;
+  border-bottom:1px solid var(--linha);
+  padding-block:12px;
+}
+.fat-conferencia dt { color:#d6ced3 }
+.fat-conferencia dd { text-align:right; font-weight:800 }
+.fat-conferencia aside dl .fat-resultado { display:block; margin-top:16px; padding:18px 0 0; border:0; border-top:1px solid var(--linha) }
+.fat-resultado dd { text-align:left; font-size:clamp(24px,3.1cqi,34px); letter-spacing:-.04em }
+.fat-extrato aside button { margin-top:12px }
+
+@container (max-width:720px) {
+  .fat-conferencia { grid-template-columns:minmax(0,1fr) }
+  .fat-extrato input { font-size:16px; min-height:44px; width:100% }
+  .fat-lista { max-height: min(35dvh,320px) }
+  .fat-lista button { font-size:14px; gap:8px; padding-right:4px }
+  .fat-lista time { font-size:12px }
+  [data-faturamento] .fat-periodo button { padding-inline:8px }
+}
+@container (max-width:540px) {
+  .fat-totais { grid-template-columns:1fr; gap:8px; padding-bottom:12px }
+  .fat-totais > div, .fat-totais > div + div {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:6px;
+    padding:0;
+    border:0;
+  }
+  .fat-totais dd { font-size:16px; text-align:right; margin:0 }
+  .fat-totais > div:last-child dd { font-size:20px }
+  .fat-lista strong { max-width:36cqi; text-align:right }
+}
+
+.fat-lista .fat-hora {display:block;font-size:12px;color:#ccc5ca;font-variant-numeric:tabular-nums}
+
+

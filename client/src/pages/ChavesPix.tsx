@@ -2,10 +2,15 @@ import React, { useState, useMemo, useRef, useEffect } from "react";
 import { Copy, Trash2, Upload, Download, Search, Plus, X, Tag as TagIcon, Check } from "lucide-react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
+import { visualPrime } from "@/previa/modo";
+
+if (visualPrime) void import("@/previa/carteira.css");
 
 type PixType = "TELEFONE" | "CPF" | "EMAIL" | "EVP" | "DESCONHECIDO";
 
 const CORES_TAG = ["#d4a017", "#4ade80", "#60a5fa", "#a78bfa", "#fb923c", "#f87171", "#22d3ee", "#f472b6", "#e879f9", "#94a3b8"];
+
+const NOMES_CORES = ["Dourado", "Verde", "Azul", "Violeta", "Laranja", "Vermelho", "Ciano", "Rosa", "Lilás", "Cinza"];
 
 const detectPixType = (key: string): PixType => {
   const cleanKey = key.trim();
@@ -189,7 +194,7 @@ export default function ChavesPix() {
   const semTagCount = keysList.filter((k) => !k.tagId).length;
 
   return (
-    <div className="min-h-screen text-white p-4 md:p-6 font-sans">
+    <div className="min-h-screen text-white p-4 md:p-6 font-sans" data-carteira={visualPrime ? "pix" : undefined}>
       <div className="max-w-7xl mx-auto space-y-6">
 
         {/* Header */}
@@ -201,7 +206,7 @@ export default function ChavesPix() {
         </div>
 
         {/* Stats */}
-        <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
+        <div data-cp={visualPrime ? "totais" : undefined} className="grid grid-cols-2 md:grid-cols-6 gap-3">
           {[
             { label: "Total", value: stats.total, color: "#d4a017" },
             { label: "Válidas", value: stats.validas, color: "#4ade80" },
@@ -279,7 +284,7 @@ export default function ChavesPix() {
               </div>
 
               {/* Criar tag */}
-              <div className="space-y-2.5 mb-4">
+              <div data-cp={visualPrime ? "criacao" : undefined} className="space-y-2.5 mb-4">
                 <div className="flex gap-2">
                   <input value={novaTagNome} onChange={(e) => setNovaTagNome(e.target.value)}
                     onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); criarTag(); } }}
@@ -291,12 +296,13 @@ export default function ChavesPix() {
                   </button>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
-                  {CORES_TAG.map((c) => (
+                  {CORES_TAG.map((c, indice) => (
                     <button key={c} onClick={() => setNovaTagCor(c)}
+                      aria-pressed={visualPrime ? novaTagCor === c : undefined}
                       className="w-6 h-6 rounded-full transition-all"
                       style={{ background: c, outline: novaTagCor === c ? "2px solid #fff" : "none", outlineOffset: 1 }}
                       title="Escolher cor"
-                    />
+                    >{visualPrime ? NOMES_CORES[indice] : null}</button>
                   ))}
                 </div>
               </div>
@@ -338,7 +344,7 @@ export default function ChavesPix() {
           <div className="lg:col-span-8 space-y-4">
 
             {/* Search + Type filters */}
-            <div className="flex flex-col sm:flex-row gap-3 items-center justify-between">
+            <div data-cp={visualPrime ? "busca" : undefined} className="flex flex-col sm:flex-row gap-3 items-center justify-between">
               <div className="relative w-full sm:w-1/2">
                 <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-white/25" />
                 <input type="text" value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Buscar chave, banco..."
@@ -346,9 +352,10 @@ export default function ChavesPix() {
                   style={{ background: "rgba(0,0,0,0.2)" }}
                 />
               </div>
-              <div className="flex gap-1 overflow-x-auto w-full sm:w-auto pb-1 sm:pb-0 hide-scrollbar">
+              <div data-cp={visualPrime ? "filtros" : undefined} className="flex gap-1 overflow-x-auto w-full sm:w-auto pb-1 sm:pb-0 hide-scrollbar">
                 {(["TODOS", "TELEFONE", "CPF", "EMAIL", "EVP"] as const).map((type) => (
                   <button key={type} onClick={() => setFilterType(type)}
+                    aria-pressed={visualPrime ? filterType === type : undefined}
                     className="px-3 py-1.5 rounded-lg text-[10px] font-bold tracking-wider transition-all whitespace-nowrap"
                     style={filterType === type ? { background: "linear-gradient(135deg, #d4a017, #f59e0b)", color: "#050b18" } : { color: "rgba(255,255,255,0.35)", background: "rgba(255,255,255,0.04)" }}
                   >{type}</button>
@@ -357,13 +364,15 @@ export default function ChavesPix() {
             </div>
 
             {/* Tag filters */}
-            <div className="flex gap-1.5 flex-wrap items-center">
+            <div data-cp={visualPrime ? "filtros" : undefined} className="flex gap-1.5 flex-wrap items-center">
               <span className="text-[9px] uppercase font-black tracking-widest text-white/25 mr-1">Tags:</span>
               <button onClick={() => setFilterTag("TODAS")}
+                aria-pressed={visualPrime ? filterTag === "TODAS" : undefined}
                 className="px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all"
                 style={filterTag === "TODAS" ? { background: "rgba(255,255,255,0.9)", color: "#050b18" } : { color: "rgba(255,255,255,0.4)", background: "rgba(255,255,255,0.05)" }}
               >Todas</button>
               <button onClick={() => setFilterTag("SEM")}
+                aria-pressed={visualPrime ? filterTag === "SEM" : undefined}
                 className="px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all"
                 style={filterTag === "SEM" ? { background: "rgba(255,255,255,0.9)", color: "#050b18" } : { color: "rgba(255,255,255,0.4)", background: "rgba(255,255,255,0.05)" }}
               >Sem tag ({semTagCount})</button>
@@ -371,6 +380,7 @@ export default function ChavesPix() {
                 const active = filterTag === t.id;
                 return (
                   <button key={t.id} onClick={() => setFilterTag(t.id)}
+                    aria-pressed={visualPrime ? active : undefined}
                     className="px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all flex items-center gap-1.5"
                     style={active ? { background: t.cor, color: "#050b18" } : { color: t.cor, background: `${t.cor}1a`, border: `1px solid ${t.cor}40` }}
                   >
@@ -382,7 +392,7 @@ export default function ChavesPix() {
             </div>
 
             {/* Selection bar */}
-            <div className="flex items-center justify-between flex-wrap gap-2">
+            <div data-cp={visualPrime ? "lote" : undefined} className="flex items-center justify-between flex-wrap gap-2">
               <p className="text-[10px] text-white/25 uppercase font-bold tracking-widest">
                 {filteredKeys.length} chave(s) · {selectedIds.size > 0 ? `${selectedIds.size} selecionada(s)` : "nenhuma selecionada"}
               </p>
@@ -414,7 +424,7 @@ export default function ChavesPix() {
                   <button onClick={handleDeleteSelected} className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-red-400 border border-red-500/25 hover:bg-red-500/10 transition-colors" style={{ background: "rgba(239,68,68,0.05)" }}>
                     <Trash2 size={12} /> Apagar {selectedIds.size}
                   </button>
-                  <button onClick={() => setSelectedIds(new Set())} className="px-2.5 py-1.5 rounded-xl text-xs text-white/30 border border-white/10 hover:bg-white/5 transition-colors">✕</button>
+                  <button onClick={() => setSelectedIds(new Set())} aria-label={visualPrime ? "Limpar seleção" : undefined} className="px-2.5 py-1.5 rounded-xl text-xs text-white/30 border border-white/10 hover:bg-white/5 transition-colors">✕</button>
                 </div>
               )}
             </div>
@@ -433,7 +443,8 @@ export default function ChavesPix() {
                   const tag = tagDe(item.tagId);
                   return (
                     <div key={item.id}
-                      className="rounded-xl p-4 flex items-center justify-between group transition-all border hover:border-white/12"
+                      data-selecionada={visualPrime ? isSelected : undefined}
+                      data-cp={visualPrime ? "chave" : undefined} className="rounded-xl p-4 flex items-center justify-between group transition-all border hover:border-white/12"
                       style={{ background: isSelected ? "rgba(212,160,23,0.06)" : "rgba(255,255,255,0.03)", borderColor: isSelected ? "rgba(212,160,23,0.3)" : "rgba(255,255,255,0.06)" }}
                     >
                       <div className="flex items-center gap-3 min-w-0">
@@ -456,6 +467,7 @@ export default function ChavesPix() {
 
                       <div className="flex items-center gap-2 shrink-0">
                         <button onClick={() => toggleSelect(item.id)}
+                          aria-pressed={visualPrime ? isSelected : undefined}
                           className="w-7 h-7 rounded-lg flex items-center justify-center border transition-all shrink-0"
                           style={isSelected ? { background: "rgba(212,160,23,0.2)", borderColor: "rgba(212,160,23,0.5)", color: "#d4a017" } : { background: "rgba(255,255,255,0.03)", borderColor: "rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.2)" }}
                           title={isSelected ? "Desmarcar" : "Selecionar"}

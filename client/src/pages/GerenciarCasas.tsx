@@ -13,6 +13,9 @@ import { calcularPrazo, calcCountdown } from "@/lib/prazo";
 import type { CasaData } from "@/lib/types";
 import CamposMetaCasa, { BotaoRecarga } from "@/components/CamposMetaCasa";
 import { metaRecargaValida, salarioRecargaValido } from "@shared/recarga";
+import { visualPrime } from "@/previa/modo";
+
+if (visualPrime) void import("@/previa/metas.css");
 
 const CASA_FORM_VAZIO = {
   nome: "", login: "", senha: "", meta: 0, media: 0, metaRecarga: null as number | null, salarioRecarga: "",
@@ -307,9 +310,9 @@ export default function GerenciarCasas() {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="cp-metas space-y-6">
       {/* Abas de Navegação */}
-      <div className="flex gap-1 p-1 rounded-xl border border-white/10 w-fit"
+      <div className="metas-abas flex gap-1 p-1 rounded-xl border border-white/10 w-fit"
         style={{ background: "rgba(255,255,255,0.03)" }}
       >
         {[
@@ -318,7 +321,7 @@ export default function GerenciarCasas() {
           { id: "reembolso-hist", label: `Hist. Reembolso (${casasReembolsoHist.length})` },
           { id: "lixeira", label: `Lixeira (${casasLixeira.length})` },
         ].map((tab) => (
-          <button key={tab.id} onClick={() => setActiveTab(tab.id as any)}
+          <button key={tab.id} aria-pressed={activeTab === tab.id} onClick={() => setActiveTab(tab.id as any)}
             className="px-5 py-2 rounded-lg text-xs font-bold transition-all whitespace-nowrap"
             style={activeTab === tab.id ? {
               background: "linear-gradient(135deg, #d4a017, #f59e0b)",
@@ -333,7 +336,7 @@ export default function GerenciarCasas() {
       {activeTab === "ativa" && (
         <>
           {/* Botões do Topo */}
-          <div className="flex flex-col sm:flex-row items-center gap-4">
+          <div className="metas-acoes flex flex-col sm:flex-row items-center gap-4">
             <button
               onClick={() => {
                 setEditingId(null);
@@ -385,10 +388,11 @@ export default function GerenciarCasas() {
 
           {/* Filtro por TAG principal (FP, OKOK, MANGA...) — só organiza a visualização */}
           {tagsAtivas.length > 1 && (
-            <div className="rounded-2xl p-3 border border-white/8 mb-4" style={{ background: "rgba(255,255,255,0.03)" }}>
+            <div className="metas-filtros rounded-2xl p-3 border border-white/8 mb-4" style={{ background: "rgba(255,255,255,0.03)" }}>
               <p className="text-[10px] font-black uppercase tracking-widest text-white/35 mb-2">Filtrar por tag</p>
               <div className="flex flex-wrap gap-2">
                 <button
+                  aria-pressed={filtroTag === ""}
                   onClick={() => setFiltroTag("")}
                   className="px-3 py-1.5 rounded-lg text-xs font-bold transition-all"
                   style={filtroTag === "" ? { background: "linear-gradient(135deg, #d4a017, #f59e0b)", color: "#050b18" } : { background: "rgba(255,255,255,0.05)", color: "rgba(255,255,255,0.55)", border: "1px solid rgba(255,255,255,0.1)" }}
@@ -396,6 +400,7 @@ export default function GerenciarCasas() {
                 {tagsAtivas.map(([tag, qtd]) => (
                   <button
                     key={tag}
+                    aria-pressed={filtroTag === tag}
                     onClick={() => setFiltroTag(tag)}
                     className="px-3 py-1.5 rounded-lg text-xs font-bold transition-all"
                     style={filtroTag === tag ? { background: "linear-gradient(135deg, #d4a017, #f59e0b)", color: "#050b18" } : { background: "rgba(255,255,255,0.05)", color: "rgba(255,255,255,0.55)", border: "1px solid rgba(255,255,255,0.1)" }}
@@ -410,13 +415,14 @@ export default function GerenciarCasas() {
             {casasAtivasFiltradas.map((casa, index) => (
               <div
                 key={casa.id}
-                className={`${colors[index % colors.length]} rounded-2xl p-4 border-2 cursor-pointer transition-all duration-300 min-h-[280px] flex flex-col backdrop-blur-sm hover:-translate-y-1 hover:shadow-2xl ${selectedCasas.includes(casa.id) ? 'ring-2 ring-primary ring-offset-2 ring-offset-background' : ''}`}
+                className={`metas-card ${colors[index % colors.length]} rounded-2xl p-4 border-2 cursor-pointer transition-all duration-300 min-h-[280px] flex flex-col backdrop-blur-sm hover:-translate-y-1 hover:shadow-2xl ${selectedCasas.includes(casa.id) ? 'ring-2 ring-primary ring-offset-2 ring-offset-background' : ''}`}
                 style={{ boxShadow: "0 6px 24px rgba(0,0,0,0.28)" }}
               >
                 <div className="flex justify-between items-start mb-3">
                   <div className="flex-1 flex gap-3 items-start">
                     <input
                       type="checkbox"
+                      aria-label={`Selecionar ${casa.nome}`}
                       className="w-4 h-4 mt-1 rounded border-gray-300 text-primary focus:ring-primary cursor-pointer shrink-0"
                       checked={selectedCasas.includes(casa.id)}
                       onChange={(e) => {
@@ -448,6 +454,7 @@ export default function GerenciarCasas() {
                   </div>
                   <button
                     onClick={() => setConfirmDialog({ isOpen: true, type: "delete", casaId: casa.id })}
+                    aria-label={`Excluir ${casa.nome}`}
                     className="text-red-500 hover:text-red-700 transition-colors ml-2"
                   >
                     <Trash2 size={16} />
@@ -512,18 +519,18 @@ export default function GerenciarCasas() {
                 )}
 
                 {casa.metaRecarga != null ? (
-                  <div className="mb-2 rounded-xl border border-emerald-400/25 bg-emerald-400/10 px-3 py-2 text-center">
+                  <div className="metas-valores mb-2 rounded-xl border border-emerald-400/25 bg-emerald-400/10 px-3 py-2 text-center">
                     <p className="mb-0.5 text-[8px] font-black uppercase tracking-[0.15em] text-emerald-400/80">Meta - Recarga</p>
                     <p className="text-sm font-black leading-none text-foreground">{moedaRecarga.format(casa.metaRecarga)}</p>
                     {casa.salarioRecarga != null && <p className="mt-1.5 text-xs text-emerald-300">Salário: {moedaRecarga.format(casa.salarioRecarga)}</p>}
                   </div>
                 ) : (casa.meta > 0 || casa.media > 0) && (
-                  <div className="mb-2 flex gap-2">
+                  <div className="metas-valores mb-2 flex gap-2">
                     {casa.meta > 0 && (
                       <div className="flex-1 rounded-xl px-3 py-2 text-center"
                         style={{ background: "rgba(212,160,23,0.12)", border: "1px solid rgba(212,160,23,0.28)" }}
                       >
-                        <p className="text-[8px] font-black uppercase tracking-[0.15em] text-[#d4a017]/80 mb-0.5">Meta</p>
+                        <p className="text-[8px] font-black uppercase tracking-[0.15em] text-[#d4a017]/80 mb-0.5">{visualPrime ? "Meta CPA" : "Meta"}</p>
                         <p className="text-sm font-black text-foreground leading-none">{casa.meta}</p>
                       </div>
                     )}
@@ -538,7 +545,7 @@ export default function GerenciarCasas() {
                   </div>
                 )}
 
-                <div className="flex gap-2 mt-auto pt-3">
+                <div className="metas-rodape flex gap-2 mt-auto pt-3">
                   <button
                     onClick={() => handleEdit(casa)}
                     className="flex-1 px-3 py-2.5 bg-primary/15 text-primary rounded-xl text-xs font-bold hover:bg-primary/30 hover:scale-[1.02] transition-all border border-primary/20"
@@ -648,7 +655,7 @@ export default function GerenciarCasas() {
             {casasLixeira.map((casa, index) => (
               <div
                 key={casa.id}
-                className={`${colors[index % colors.length]} rounded-lg p-4 border-2 opacity-60`}
+                className={`metas-card ${colors[index % colors.length]} rounded-lg p-4 border-2 opacity-60`}
               >
                 <div className="flex justify-between items-start mb-3">
                   <div className="flex-1">
@@ -675,7 +682,7 @@ export default function GerenciarCasas() {
 
       {/* Modal Pop-up */}
       {showModal && createPortal(
-        <div className="operacoes-legiveis fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4"
+        <div className="metas-modal operacoes-legiveis fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4"
           style={{ background: "rgba(0,0,0,0.75)", backdropFilter: "blur(8px)" }}
         >
           <div role="dialog" aria-modal="true" aria-labelledby="titulo-cadastro-casas"
@@ -724,7 +731,7 @@ export default function GerenciarCasas() {
               <div className="min-h-0 overflow-y-auto overscroll-contain p-3 sm:p-5">
               {editingId ? (
                 // Formulário de edição única — mesmo visual da criação (com rótulos)
-                <div className="rounded-xl p-4 border border-white/10 space-y-3" style={{ background: "rgba(255,255,255,0.03)" }}>
+                <div className="metas-edicao rounded-xl p-4 border border-white/10 space-y-3" style={{ background: "rgba(255,255,255,0.03)" }}>
                   {/* Nome da Casa */}
                   <div>
                     <label className="text-[10px] font-bold uppercase tracking-wider text-white/40 block mb-1">Nome da Casa *</label>
@@ -793,6 +800,7 @@ export default function GerenciarCasas() {
                         <button
                           type="button"
                           onClick={() => setShowPassword({ ...showPassword, single: !showPassword["single"] })}
+                          aria-label="Mostrar ou ocultar senha"
                           className="absolute right-2 top-1/2 -translate-y-1/2 text-white/30 hover:text-white/60"
                         >
                           {showPassword["single"] ? <EyeOff size={14} /> : <Eye size={14} />}
@@ -867,7 +875,7 @@ export default function GerenciarCasas() {
                           >
                             {index + 1}
                           </div>
-                          <h4 className="font-bold text-sm text-foreground">Nova Casa</h4>
+                          <h4 className="font-bold text-sm text-foreground">{visualPrime && form.metaRecarga === null ? "Casa CPA" : "Nova Casa"}</h4>
                           <BotaoRecarga ativa={form.metaRecarga !== null}
                             onToggle={() => handleFormChange(form.id, "metaRecarga", form.metaRecarga === null ? 0 : null)} />
                         </div>
@@ -962,6 +970,7 @@ export default function GerenciarCasas() {
                             />
                             <button type="button"
                               onClick={() => setShowPassword({ ...showPassword, [form.id]: !showPassword[form.id] })}
+                              aria-label="Mostrar ou ocultar senha"
                               className="absolute right-2 top-1/2 -translate-y-1/2 text-white/30 hover:text-white/60"
                             >
                               {showPassword[form.id] ? <EyeOff size={14} /> : <Eye size={14} />}
@@ -992,7 +1001,7 @@ export default function GerenciarCasas() {
               )}
 
               </div>
-              <div className="flex shrink-0 flex-wrap gap-2 border-t border-white/10 p-3 sm:p-5">
+              <div className="metas-salvar flex shrink-0 flex-wrap gap-2 border-t border-white/10 p-3 sm:p-5">
                 {!editingId && (
                   <button
                     type="button"

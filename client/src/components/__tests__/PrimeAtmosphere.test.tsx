@@ -5,6 +5,14 @@ import { PrimeAtmosphere } from "../PrimeAtmosphere";
 afterEach(cleanup);
 
 describe("papel de parede do painel", () => {
+  it("retira os meteoros ao sair do Dashboard e mantém a pausa", () => {
+    const {container,rerender} = render(<PrimeAtmosphere meteoros paused />);
+    expect(container.querySelectorAll(".cp-meteoro")).toHaveLength(7);
+    expect(container.firstChild).toHaveAttribute("data-paused", "true");
+    rerender(<PrimeAtmosphere />);
+    expect(container.querySelectorAll(".cp-meteoro")).toHaveLength(0);
+    expect(container.querySelectorAll(".prime-sky-streak")).toHaveLength(1);
+  });
   it.each([undefined, "/fundo.png", "/meu-fundo.png", "data:image/png;base64,AAAA"])(
     "mantem as duas camadas de estrelas para %s",
     (fundo) => {

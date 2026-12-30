@@ -1,3 +1,4 @@
+import { sinalSaldo } from "../lib/sinalSaldo";
 import { CalendarDays } from "lucide-react";
 import type { TotaisFinanceiros } from "@shared/faturamento-diario";
 import type { ProgressoMeta } from "./FaturamentoMeta";
@@ -30,7 +31,7 @@ export default function FaturamentoDiario({ hoje, ontem, meta, consultaPendente,
               <time className="text-sm text-white/65" dateTime={dia}>{dia.split("-").reverse().join("/")}</time>
             </div>
             <p className="mt-2 text-xs text-white/65">Lucro confirmado antes das despesas</p>
-            <p className={`break-words text-2xl font-black tabular-nums ${cor(totais.lucro)}`}>{valor(totais.lucro)}</p>
+            <p data-saldo={sinalSaldo(totais.lucro)} className={`break-words text-2xl font-black tabular-nums ${cor(totais.lucro)}`}>{valor(totais.lucro)}</p>
             <dl className="mt-3 space-y-1 border-t border-white/10 pt-2 text-sm">
               {[
                 ["Lucro de operações finalizadas", totais.ganhosOperacoes],
@@ -42,7 +43,7 @@ export default function FaturamentoDiario({ hoje, ontem, meta, consultaPendente,
                 ["Resultado após despesas", totais.liquido],
               ].map(([nome, total]) => <div key={nome} className="flex flex-wrap justify-between gap-x-2">
                 <dt className="text-white/75">{nome}</dt>
-                <dd className={`font-bold tabular-nums ${cor(Number(total))}`}>{valor(Number(total))}</dd>
+                <dd data-saldo={sinalSaldo(Number(total))} className={`font-bold tabular-nums ${cor(Number(total))}`}>{valor(Number(total))}</dd>
               </div>)}
             </dl>
             {titulo === "Hoje" && meta && !erro && <p className="mt-3 rounded-lg border border-[#d4a017]/25 px-2.5 py-2 text-sm text-[#f3d078]">

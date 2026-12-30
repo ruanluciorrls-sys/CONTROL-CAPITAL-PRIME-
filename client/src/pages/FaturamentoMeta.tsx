@@ -1,3 +1,4 @@
+import { sinalSaldo } from "../lib/sinalSaldo";
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { toast } from "sonner";
@@ -23,21 +24,21 @@ export function ProgressoFaturamento({ progresso, compacto = false }: { progress
   return <div className="space-y-3">
     <div className="flex flex-wrap items-baseline justify-between gap-2">
       <p className="text-sm text-white/70">{descreverVigencia(progresso.intervalo)}</p>
-      <p className="text-sm font-semibold text-[#f3d078]">{situacao}{!compacto && !progresso.futura ? " · " + progresso.percentual.toFixed(1) + "%" : ""}</p>
+      <p className="text-sm font-semibold text-white">{situacao}{!compacto && !progresso.futura ? " · " + progresso.percentual.toFixed(1) + "%" : ""}</p>
     </div>
     <div role="progressbar" aria-label="Progresso da meta" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, progresso.percentual)}
       className="h-2.5 overflow-hidden rounded-full bg-white/10">
-      <div className="h-full origin-left rounded-full bg-gradient-to-r from-[#d4a017] to-[#f3d078] motion-safe:transition-transform"
+      <div className="h-full origin-left rounded-full bg-[#52e498] motion-safe:transition-transform"
         style={{ transform: `scaleX(${Math.min(100, Math.max(0, progresso.percentual)) / 100})` }} />
     </div>
-    {compacto ? <p className="text-sm text-white/70">{moeda.format(progresso.resultado)} de {moeda.format(progresso.alvo)} · {progresso.percentual.toFixed(1)}%</p> :
+    {compacto ? <p className="text-sm text-white/70"><span data-saldo={sinalSaldo(progresso.resultado)}>{moeda.format(progresso.resultado)}</span> de {moeda.format(progresso.alvo)} · {progresso.percentual.toFixed(1)}%</p> :
       <dl className="grid gap-2 sm:grid-cols-3">
         {[
           { label: "Alvo", valor: progresso.alvo },
-          { label: "Resultado", valor: progresso.resultado },
+          { label: "Resultado após despesas", valor: progresso.resultado, saldo: progresso.resultado },
           { label: progresso.atingida ? "Acima da meta" : "Falta", valor: progresso.atingida ? progresso.ultrapassou : progresso.falta },
         ].map(item => <div key={item.label} className="rounded-xl bg-white/5 p-3">
-          <dt className="text-xs text-white/70">{item.label}</dt><dd className="break-words text-lg font-black tabular-nums">{moeda.format(item.valor)}</dd>
+          <dt className="text-xs text-white/70">{item.label}</dt><dd data-saldo={item.saldo === undefined ? undefined : sinalSaldo(item.saldo)} className="break-words text-lg font-black tabular-nums">{moeda.format(item.valor)}</dd>
         </div>)}
       </dl>}
   </div>;

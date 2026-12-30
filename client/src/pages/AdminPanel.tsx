@@ -1,3 +1,4 @@
+import CaktoAdmin from "@/components/CaktoAdmin";
 import { useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
@@ -311,6 +312,8 @@ export default function AdminPanel() {
           Mostrar Operadores
         </label>
       </section>}
+
+      {user.isPrimaryAdmin && <CaktoAdmin />}
 
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">

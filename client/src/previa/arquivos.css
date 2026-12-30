@@ -1,0 +1,108 @@
+[data-prime-teste] [data-arquivos] {
+  color: #fff;
+  color-scheme: dark;
+  --arquivo-fundo: #100a0e;
+  --arquivo-linha: #ffffff24;
+}
+
+/* Os painéis também recebem o tema comum de identidade.css. */
+[data-prime-teste] .prime-shell main [data-arquivos] :is(.rounded-2xl.border, .rounded-3xl.border) {
+  background: var(--arquivo-fundo) !important;
+  border-color: var(--arquivo-linha) !important;
+  backdrop-filter: none;
+}
+
+[data-prime-teste] .prime-shell main [data-arquivos] > .rounded-3xl {
+  background: linear-gradient(115deg, #0a0608 12%, #310a16 69%, #540d20) !important;
+  border-color: #803144 !important;
+}
+
+[data-prime-teste] [data-arquivos] .absolute:is(.h-px, .blur-3xl) { display: none }
+[data-prime-teste] [data-arquivos] [class*="bg-[#d4a017]"].animate-pulse {
+  animation: none;
+  background: #ff4059 !important;
+}
+[data-prime-teste] [data-arquivos] :is([class*="text-[#f6c64a]"], [class*="text-blue-"], [class*="text-emerald-200"], [class*="text-white/3"], [class*="text-white/4"], [class*="text-white/5"]) {
+  color: #d6cdd1 !important;
+}
+[data-prime-teste] [data-arquivos] :is([class*="border-blue-"], [class*="border-emerald-"]) {
+  background: #090709 !important;
+  border-color: #ffffff26 !important;
+}
+[data-prime-teste] [data-arquivos] :is(input, select, button) {
+  min-height: 44px;
+  min-width: 0;
+}
+[data-prime-teste] [data-arquivos] :is(input, select) { font-size: 16px }
+[data-prime-teste] [data-arquivos] :focus-visible {
+  outline: 2px solid #fff !important;
+  outline-offset: 2px;
+}
+
+[data-prime-teste] [data-arquivos] [data-arquivo="cpa"] {
+  --arquivo-fundo: #0c2325;
+  --arquivo-linha: #245574;
+  --arquivo-tinta: #a5dbff;
+}
+[data-prime-teste] [data-arquivos] [data-arquivo="recarga"] {
+  --arquivo-fundo: #241438;
+  --arquivo-linha: #644385;
+  --arquivo-tinta: #d9baff;
+}
+[data-prime-teste] [data-arquivos] [data-arquivo="reembolso"] {
+  --arquivo-fundo: #370d20;
+  --arquivo-linha: #87304c;
+  --arquivo-tinta: #ffb2c6;
+}
+[data-prime-teste] [data-arquivos] .cp-tipo-arquivo {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--arquivo-tinta);
+}
+/* Casa com tom estável mesmo após pesquisa. O tipo e o saldo têm etiquetas próprias. */
+[data-prime-teste] [data-arquivos] button[data-tom="0"] { --fundo-cartao: #351628 }
+[data-prime-teste] [data-arquivos] button[data-tom="1"] { --fundo-cartao: #132a25 }
+[data-prime-teste] [data-arquivos] button[data-tom="2"] { --fundo-cartao: #291e3b }
+[data-prime-teste] [data-arquivos] button[data-tom="3"] { --fundo-cartao: #10273a }
+[data-prime-teste] [data-arquivos] button[data-tom="4"] { --fundo-cartao: #312019 }
+[data-prime-teste] [data-arquivos] button[data-tom="5"] { --fundo-cartao: #32212e }
+[data-prime-teste] .prime-shell main [data-arquivos] button[data-arquivo][data-tom] {
+  background: linear-gradient(115deg, var(--fundo-cartao, var(--arquivo-fundo)),#110e13) !important;
+  overflow-wrap: anywhere;
+  border-inline-start: 4px solid var(--arquivo-linha);
+}
+[data-prime-teste] .prime-shell main [data-arquivos] button[data-arquivo]:is(:hover, [aria-pressed="true"]) {
+  border-color: var(--arquivo-tinta) !important;
+}
+[data-prime-teste] [data-arquivos] button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px var(--arquivo-tinta);
+}
+[data-prime-teste] [data-arquivos] button [data-saldo] { background: #0008 }
+[data-prime-teste] [data-arquivos] td[data-saldo] input { color: var(--cor-saldo) }
+[data-prime-teste] [data-arquivos] :is(td, th) { white-space: nowrap }
+
+[data-prime-teste] .prime-shell main [data-arquivos] button[style*="linear-gradient"] {
+  background: #c41230 !important;
+  box-shadow: none !important;
+  color: #fff !important;
+}
+[data-prime-teste] .prime-shell main [data-arquivos] button[style*="linear-gradient"]:hover {
+  background: #df1737 !important;
+}
+[data-prime-teste] .prime-shell main [data-arquivos] [role="dialog"] {
+  background: #1d080f !important;
+  border-color: #682535 !important;
+  max-height: 90dvh;
+  overflow-y: auto;
+}
+[data-prime-teste] .prime-shell main [data-arquivos] [role="dialog"] .w-9 {
+  background: #ffffff18 !important;
+  color: white;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-prime-teste] [data-arquivos] button { transition: none; scale: none }
+}

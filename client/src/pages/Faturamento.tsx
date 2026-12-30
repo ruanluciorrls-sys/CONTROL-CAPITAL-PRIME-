@@ -1,4 +1,6 @@
-import React, { lazy, Suspense, useState, useEffect, useRef } from "react";
+import { sinalSaldo } from "../lib/sinalSaldo";
+import { visualPrime } from "../previa/modo";
+import React, { useState, useEffect, useRef } from "react";
 import PrimeEntrada from "@/components/PrimeEntrada";
 import { apurarMovimentosPorDia, diaDoRelatorioFinanceiro, saldoAposDespesasEmCentavos, resultadoDoRelatorioCentavos, totaisNoPeriodo } from "@shared/faturamento-diario";
 import { trpc } from "@/lib/trpc";
@@ -8,7 +10,7 @@ import { useConfirm } from "@/hooks/useConfirm";
 import { useDiaEmBrasilia } from "@/hooks/useDiaEmBrasilia";
 import { normalizarBuscaRelatorio } from "@/lib/visaoRelatorios";
 import {
-  Play,
+  Presentation,
   Filter,
   Calendar as CalendarIcon,
   Activity,
@@ -30,14 +32,9 @@ import { dataFinanceira, diaEmBrasilia, metaParaDia, progressoDaMeta, somarDias 
 import { resumirReceitasManuais, tiposReceitaManual } from "@shared/receitas-manuais";
 import FaturamentoMeta, { ProgressoFaturamento } from "./FaturamentoMeta";
 import FaturamentoDiario from "./FaturamentoDiario";
+import ExtratoAberto from "./ExtratoAberto";
 import { FormularioReceita, DetalhesReceita, dataDaReceita, descricaoMovimentoReceita, formatarLancamentoManual, textoBuscaLancamento, type DadosReceitaManual, type ReceitaManual } from "./FaturamentoReceitas";
-const GraficoResultado = lazy(() => import("./FaturamentoGraficos").then(mod => ({ default: mod.GraficoResultado })));
-const GraficoComparativo = lazy(() => import("./FaturamentoGraficos").then(mod => ({ default: mod.GraficoComparativo })));
-const GraficoLucroHistorico = lazy(() => import("./FaturamentoGraficos").then(mod => ({ default: mod.GraficoLucroHistorico })));
-
-function CarregandoGrafico({ altura }: { altura: number }) {
-  return <p role="status" className="grid place-items-center text-sm text-white/65" style={{ minHeight: altura }}>Carregando gráfico...</p>;
-}
+if (visualPrime) void import("../previa/faturamento.css");
 
 const HISTORICO_KEY = "faturamento-historico-v1";
 const rotulosPeriodo = { hoje: "Hoje", ontem: "Ontem", "7dias": "Últimos 7 dias", mes: "Mês atual", total: "Histórico" };
@@ -99,7 +96,7 @@ export default function Faturamento() {
   const [activeTab, setActiveTab] = useState("visao-geral");
   const entrada = useRef<HTMLDivElement>(null);
   const [period, setPeriod] = useState<keyof typeof rotulosPeriodo>("mes");
-  const [showApresentacao, setShowApresentacao] = useState(false);
+  const apresentacao = useRef<HTMLDialogElement>(null);
   const [historico, setHistorico] = useState<HistoricoMes[]>(() => {
     try { return JSON.parse(localStorage.getItem(HISTORICO_KEY) || "[]"); } catch { return []; }
   });
@@ -119,7 +116,6 @@ export default function Faturamento() {
   const [financeOperator, setFinanceOperator] = useState("todos");
   const [financeNetwork, setFinanceNetwork] = useState("todos");
   const [financeResultType, setFinanceResultType] = useState<"todos" | "lucro" | "prejuizo">("todos");
-  const [financeGranularity, setFinanceGranularity] = useState<"diario" | "semanal" | "mensal">("diario");
 
   // Calcular lucros do sistema
   const relatoriosFinalizados = state.relatorios.filter((r) => r.status === "finalizado");
@@ -180,7 +176,6 @@ export default function Faturamento() {
   const lucroHoje = totaisHoje.lucro / 100;
   const lucro7Dias = totais7Dias.lucro / 100;
   const lucroMes = totaisMes.lucro / 100;
-  const lucroTotal = totais.total.lucro / 100;
 
   async function salvarReceita(dados: DadosReceitaManual) {
     if (editorReceita?.receita) {
@@ -262,15 +257,13 @@ export default function Faturamento() {
     setShowAddMes(false);
   };
 
-  const dadosEvolucao = historico.length > 0 ? historico : [
-    { label: "Sem dados", lucro: 0, depositos: 0, saques: 0, operacoes: 0, mes: "" },
-  ];
-
   const corLucro = lucroExibido >= 0 ? "#4ade80" : "#f87171";
 
   // Gastos proxy filtrados pelo período
   const gastosNoPeriodo = totais[period].despesas / 100;
   const lucroRealPeriodo = totais[period].liquido / 100;
+  const saldoEmTela = saldoConfirmado ? formatCurrency(lucroRealPeriodo) :
+    consultaGastos.isError || consultaReceitas.isError ? "Saldo indisponível" : "Conferindo dados…";
 
   const operacoesAbertas = state.relatorios.filter(r => r.status === "ativo" && r.reembolso !== "pendente");
   const casasPorId = new Map(state.casas.map(casa => [casa.id, casa]));
@@ -286,11 +279,12 @@ export default function Faturamento() {
     ...(vencemEmBreve ? [vencemEmBreve + (vencemEmBreve === 1 ? " operação vence nos próximos 2 dias." : " operações vencem nos próximos 2 dias.")] : []),
     ...(progresso && !progresso.atingida && progresso.intervalo?.fim === diaHoje
       ? [meta?.tipo === "hoje" ? "A meta diária ainda não foi atingida." : "A meta de faturamento vence hoje e ainda não foi atingida."] : []),
-    ...(lucroRealPeriodo < 0 ? ["O resultado após despesas está negativo no período selecionado."] : []),
+    ...(saldoConfirmado && lucroRealPeriodo < 0 ? ["O resultado após despesas está negativo no período selecionado."] : []),
   ];
 
-  const formatCurrency = (value: number) =>
-    `R$ ${value.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  function formatCurrency(value: number) {
+    return `R$ ${value.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  }
 
   const getCasaNome = (casaId: string) => state.casas.find((casa) => casa.id === casaId)?.nome || "Sem casa";
   const getRede = (casaNome: string) => casaNome.trim().split(/\s+/)[0]?.replace(/[-_]/g, "").toUpperCase() || "GERAL";
@@ -359,54 +353,6 @@ export default function Faturamento() {
   const operadoresDisponiveis = Array.from(new Set(financialEntries.map((entry) => entry.operador))).sort();
   const redesDisponiveis = Array.from(new Set(financialEntries.map((entry) => entry.rede))).sort();
 
-  const getGroupKey = (dia: string) => {
-    if (financeGranularity === "mensal") return dia.slice(0, 7);
-    if (financeGranularity === "semanal") {
-      const semana = new Date(dia + "T00:00:00Z").getUTCDay();
-      return somarDias(dia, -semana);
-    }
-    return dia;
-  };
-
-  const getGroupLabel = (key: string) => {
-    if (financeGranularity === "mensal") return getMesLabel(key);
-    return key.slice(8, 10) + "/" + key.slice(5, 7);
-  };
-
-  const evolutionData = activeTab === "evolucao" ? Object.values(
-    filteredFinancialEntries.reduce<Record<string, { key: string; label: string; lucro: number; prejuizo: number; resultado: number }>>(
-      (acc, entry) => {
-        if (!entry.dia) return acc;
-        const key = getGroupKey(entry.dia);
-        if (!acc[key]) acc[key] = { key, label: getGroupLabel(key), lucro: 0, prejuizo: 0, resultado: 0 };
-        if (entry.resultado >= 0) acc[key].lucro += entry.resultado;
-        if (entry.resultado < 0) acc[key].prejuizo += Math.abs(entry.resultado);
-        acc[key].resultado += entry.resultado;
-        return acc;
-      },
-      {}
-    )
-  ).sort((a, b) => a.key.localeCompare(b.key)) : [];
-
-  const monthlySummary = Object.values(
-    filteredFinancialEntries.reduce<Record<string, { key: string; label: string; lucro: number; prejuizo: number; resultado: number; operacoes: number; deposito: number; saque: number; acertos: number }>>(
-      (acc, entry) => {
-        if (!entry.dia) return acc;
-        const key = entry.dia.slice(0, 7);
-        if (!acc[key]) acc[key] = { key, label: getMesLabel(key), lucro: 0, prejuizo: 0, resultado: 0, operacoes: 0, deposito: 0, saque: 0, acertos: 0 };
-        if (entry.resultado >= 0) acc[key].lucro += entry.resultado;
-        if (entry.resultado < 0) acc[key].prejuizo += Math.abs(entry.resultado);
-        acc[key].resultado += entry.resultado;
-        acc[key].operacoes += 1;
-        acc[key].deposito += entry.deposito;
-        acc[key].saque += entry.saque;
-        if (entry.resultado > 0) acc[key].acertos += 1;
-        return acc;
-      },
-      {}
-    )
-  ).sort((a, b) => b.key.localeCompare(a.key));
-
   // Resumo geral (respeitando os filtros) — para um card de visão geral
   const resumoGeral = filteredFinancialEntries.reduce(
     (acc, entry) => {
@@ -463,19 +409,25 @@ export default function Faturamento() {
   const totalSaqueCasas = casasResumo.reduce((s, c) => s + c.saque, 0);
   const totalCoopCasas = casasResumo.reduce((s, c) => s + c.cooperacao, 0);
   const lucroHistPeriodo = totalLucroCasas + totalReceitasPeriodo;
-  const casasLucrativas = casasResumo.filter((c) => c.lucroReal >= 0).length;
+  const casasLucrativas = casasResumo.filter((c) => visualPrime ? c.lucroReal > 0 : c.lucroReal >= 0).length;
+  const lucroHistoricoTotal = historico.reduce((s, h) => s + h.lucro, 0);
 
   const detailedHistoryRows = [...filteredFinancialEntries].sort(
     (a, b) => (b.data?.getTime() || 0) - (a.data?.getTime() || 0)
   );
 
+  const metaGlobal = (
+    <FaturamentoMeta acoes={acoesMeta} progresso={progresso} hoje={diaHoje}
+      periodo={period === "total" ? "acumulada" : period === "ontem" ? "hoje" : period} />
+  );
+
   return (
-    <div ref={entrada} className="min-h-screen text-white p-4 md:p-6 font-sans">
+    <div data-faturamento={visualPrime ? "b" : undefined} ref={entrada} className="cp-financas min-h-screen text-white p-4 md:p-6 font-sans">
       <PrimeEntrada scope={entrada} fase={activeTab} />
       <div className="max-w-7xl mx-auto space-y-5">
 
         {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="fat-cabecalho flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl md:text-3xl font-black tracking-tight"
               style={{
@@ -486,7 +438,7 @@ export default function Faturamento() {
             >
               Faturamento
             </h1>
-            <p className="text-xs text-white/40 mt-0.5 uppercase tracking-widest">Painel financeiro premium</p>
+            <p className="text-xs text-white/40 mt-0.5 uppercase tracking-widest">{visualPrime ? "Resultados da operação" : "Painel financeiro premium"}</p>
           </div>
           <div className="flex items-center gap-2">
             <button
@@ -499,31 +451,27 @@ export default function Faturamento() {
               + Receita
             </button>
             <button
-              onClick={() => setShowApresentacao(true)}
-              className="flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-xs uppercase tracking-wider transition-all hover:scale-105"
-              style={{
-                background: "linear-gradient(135deg, #d4a017, #f59e0b)",
-                color: "#050b18",
-                boxShadow: "0 0 20px rgba(212,160,23,0.3)",
-              }}
+              aria-haspopup="dialog"
+              onClick={() => apresentacao.current?.showModal()}
+              className="flex min-h-11 items-center gap-2 rounded-xl border border-red-400/40 bg-[#ae112d] px-4 text-sm font-bold text-white transition-colors hover:bg-[#cf1636] focus-visible:outline-2 focus-visible:outline-white"
             >
-              <Play size={14} />
-              Apresentação
+              <Presentation size={18} aria-hidden="true" />
+              Apresentar
             </button>
           </div>
         </div>
 
         {/* Navigation Tabs */}
-        <div className="flex gap-1 p-1 rounded-xl border border-white/10"
+        <div className="fat-abas flex gap-1 p-1 rounded-xl border border-white/10"
           style={{ background: "rgba(255,255,255,0.03)" }}
         >
           {[
             { id: "visao-geral", label: "Visão Geral" },
-            { id: "evolucao", label: "Evolução" },
             { id: "historico", label: "Histórico" },
           ].map((tab) => (
             <button
               key={tab.id}
+              aria-pressed={activeTab === tab.id}
               onClick={() => setActiveTab(tab.id)}
               className={`flex-1 px-4 py-2 rounded-lg text-xs font-bold transition-all ${
                 activeTab === tab.id
@@ -541,7 +489,7 @@ export default function Faturamento() {
 
         {/* Filters Bar */}
         {activeTab === "visao-geral" && (
-          <div className="rounded-2xl p-3 flex flex-wrap items-center gap-3 border border-white/8"
+          <div className="fat-periodo rounded-2xl p-3 flex flex-wrap items-center gap-3 border border-white/8"
             style={{ background: "rgba(255,255,255,0.03)" }}
           >
             <div className="flex items-center gap-2 pr-3 border-r border-white/10">
@@ -555,8 +503,8 @@ export default function Faturamento() {
                 { id: "hoje", label: "Hoje" },
                 { id: "ontem", label: "Ontem" },
                 { id: "7dias", label: "7 dias" },
-                { id: "mes", label: "Mês Atual" },
-                { id: "total", label: "Total" },
+                { id: "mes", label: visualPrime ? "Mês" : "Mês Atual" },
+                { id: "total", label: visualPrime ? "Histórico" : "Total" },
               ] as const).map((p) => (
                 <button
                   key={p.id}
@@ -578,8 +526,18 @@ export default function Faturamento() {
         {/* ===== VISÃO GERAL ===== */}
         {activeTab === "visao-geral" && (
           <>
+            {visualPrime && <ExtratoAberto key={period} meta={<div className="mb-5">{metaGlobal}</div>}
+              titulo={period === "mes" ? "Extrato de " + new Intl.DateTimeFormat("pt-BR", { month: "long", timeZone: "UTC" }).format(new Date(inicioMes)) : "Extrato · " + rotulosPeriodo[period]}
+              inicio={{ hoje: diaHoje, ontem: diaOntem, "7dias": inicio7Dias, mes: inicioMes, total: "" }[period]}
+              fim={period === "ontem" ? diaOntem : diaHoje} totais={saldoConfirmado ? totais[period] : null}
+              relatorios={relExibidos} casas={casasPorId} receitas={receitasList} despesas={gastosProxyList}
+              abrirReceita={setConsultandoReceita} aviso={saldoEmTela}
+              tentarNovamente={consultaGastos.isError || consultaReceitas.isError
+                ? () => { void consultaReceitas.refetch(); void consultaGastos.refetch(); } : undefined}
+            />}
+            {visualPrime && !saldoConfirmado && metaGlobal}
             {/* Top Grid: Main + Stats */}
-            <div data-prime-entrada="intro" className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div data-resumo-financeiro data-prime-entrada="intro" className="grid grid-cols-1 lg:grid-cols-3 gap-4">
               {/* Main Revenue Card */}
               <div className="lg:col-span-2 rounded-3xl p-6 md:p-8 relative overflow-hidden flex flex-col justify-between min-h-[220px]"
                 style={{
@@ -606,7 +564,7 @@ export default function Faturamento() {
                        period === "mes" ? "Lucro do Mês Atual" : "Lucro Total"}
                     </span>
                   </div>
-                  <h3 className="text-4xl md:text-5xl font-black tracking-tighter mt-2 mb-1"
+                  <h3 data-saldo={sinalSaldo(lucroExibido)} className="text-4xl md:text-5xl font-black tracking-tighter mt-2 mb-1"
                     style={{ color: corLucro }}
                   >
                     R$ {lucroExibido.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
@@ -618,26 +576,26 @@ export default function Faturamento() {
                 <div className="relative z-10 flex items-center gap-6 border-t border-white/5 pt-4 mt-4">
                   <div>
                     <p className="text-[9px] uppercase font-bold tracking-widest text-white/30 mb-1">Hoje</p>
-                    <p className="font-bold text-sm" style={{ color: lucroHoje >= 0 ? "#4ade80" : "#f87171" }}>
+                    <p data-saldo={sinalSaldo(lucroHoje)} className="font-bold text-sm" style={{ color: lucroHoje >= 0 ? "#4ade80" : "#f87171" }}>
                       R$ {lucroHoje.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
                     </p>
                   </div>
                   <div>
                     <p className="text-[9px] uppercase font-bold tracking-widest text-white/30 mb-1">7 Dias</p>
-                    <p className="font-bold text-sm" style={{ color: lucro7Dias >= 0 ? "#4ade80" : "#f87171" }}>
+                    <p data-saldo={sinalSaldo(lucro7Dias)} className="font-bold text-sm" style={{ color: lucro7Dias >= 0 ? "#4ade80" : "#f87171" }}>
                       R$ {lucro7Dias.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
                     </p>
                   </div>
                   <div>
                     <p className="text-[9px] uppercase font-bold tracking-widest text-white/30 mb-1">Mês</p>
-                    <p className="font-bold text-sm" style={{ color: lucroMes >= 0 ? "#4ade80" : "#f87171" }}>
+                    <p data-saldo={sinalSaldo(lucroMes)} className="font-bold text-sm" style={{ color: lucroMes >= 0 ? "#4ade80" : "#f87171" }}>
                       R$ {lucroMes.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
                     </p>
                   </div>
                 </div>
 
                 {/* Linha sutil: gastos proxy + lucro real */}
-                {gastosNoPeriodo > 0 && (
+                {!visualPrime && gastosNoPeriodo > 0 && (
                   <div className="relative z-10 mt-3 pt-3 border-t border-white/5 flex flex-wrap items-center gap-5">
                     <div className="flex items-center gap-1.5">
                       <span className="w-1 h-1 rounded-full bg-red-400/50"></span>
@@ -649,7 +607,7 @@ export default function Faturamento() {
                     <div className="flex items-center gap-1.5">
                       <span className="w-1 h-1 rounded-full" style={{ background: lucroRealPeriodo >= 0 ? "#4ade8066" : "#f8717166" }}></span>
                       <span className="text-[9px] font-semibold uppercase tracking-widest text-white/25">Lucro Real</span>
-                      <span className="text-[11px] font-bold" style={{ color: lucroRealPeriodo >= 0 ? "#4ade8099" : "#f8717199" }}>
+                      <span data-saldo={sinalSaldo(saldoConfirmado ? lucroRealPeriodo : null)} className="text-[11px] font-bold" style={{ color: lucroRealPeriodo >= 0 ? "#4ade8099" : "#f8717199" }}>
                         R$ {lucroRealPeriodo.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
                       </span>
                     </div>
@@ -663,7 +621,7 @@ export default function Faturamento() {
                   { label: "Total casas ativas", sub: "no sistema", value: state.casas.filter(c => c.status === "ativa").length, color: "#60a5fa", icon: <BarChart3 size={14} /> },
                   { label: "Casas finalizadas", sub: "histórico", value: state.casas.filter(c => c.status === "finalizada").length, color: "#a78bfa", icon: <CheckCircleIcon /> },
                 ].map((s, i) => (
-                  <div key={i} className="rounded-2xl p-4 flex items-center justify-between transition-all hover:border-opacity-50"
+                  <div key={i} data-prime-entrada={visualPrime ? "intro" : undefined} className="rounded-2xl p-4 flex items-center justify-between transition-all hover:border-opacity-50"
                     style={{
                       background: "rgba(255,255,255,0.03)",
                       border: `1px solid rgba(255,255,255,0.06)`,
@@ -693,22 +651,22 @@ export default function Faturamento() {
             >
               <div className="flex items-center justify-between gap-3 flex-wrap">
                 <div className="flex items-center gap-2">
-                  {variacaoMes === null ? <Activity size={16} className="text-white/60" />
+                  {variacaoMes === null || (visualPrime && variacaoMes === 0) ? <Activity size={16} className="text-white/60" />
                     : variacaoMes >= 0 ? <TrendingUp size={16} className="text-emerald-400" /> : <TrendingDown size={16} className="text-red-400" />}
                   <span className="text-sm font-black text-white/85">Comparativo mensal</span>
                 </div>
-                {variacaoMes !== null && <span className={`rounded-full px-3 py-1 text-xs font-black ${variacaoMes >= 0 ? "text-emerald-300 bg-emerald-300/10 border border-emerald-300/20" : "text-red-300 bg-red-300/10 border border-red-300/20"}`}>
-                  {variacaoMes >= 0 ? "▲" : "▼"} {Math.abs(variacaoMes).toFixed(0)}% vs {labelMesAnterior}
+                {variacaoMes !== null && <span data-saldo={sinalSaldo(variacaoMes)} className={`rounded-full px-3 py-1 text-xs font-black ${variacaoMes >= 0 ? "text-emerald-300 bg-emerald-300/10 border border-emerald-300/20" : "text-red-300 bg-red-300/10 border border-red-300/20"}`}>
+                  {visualPrime && variacaoMes === 0 ? "=" : variacaoMes >= 0 ? "▲" : "▼"} {Math.abs(variacaoMes).toFixed(0)}% vs {labelMesAnterior}
                 </span>}
               </div>
               <div className="mt-4 grid grid-cols-2 gap-3">
                 <div className="rounded-xl border border-white/8 bg-white/[0.03] p-4">
                   <p className="text-[9px] font-bold uppercase tracking-widest text-white/30">{labelMesAnterior} (anterior)</p>
-                  <p className="mt-1 font-mono text-xl font-black text-white/60">{formatCurrency(lucroMesAnterior)}</p>
+                  <p data-saldo={sinalSaldo(lucroMesAnterior)} className="mt-1 font-mono text-xl font-black text-white/60">{formatCurrency(lucroMesAnterior)}</p>
                 </div>
                 <div className="rounded-xl border p-4" style={{ borderColor: "rgba(212,160,23,0.2)", background: "rgba(212,160,23,0.05)" }}>
                   <p className="text-[9px] font-bold uppercase tracking-widest text-[#d4a017]/60">{labelMesAtual} (atual)</p>
-                  <p className="mt-1 font-mono text-xl font-black" style={{ color: lucroMes >= 0 ? "#4ade80" : "#f87171" }}>{formatCurrency(lucroMes)}</p>
+                  <p data-saldo={sinalSaldo(lucroMes)} className="mt-1 font-mono text-xl font-black" style={{ color: lucroMes >= 0 ? "#4ade80" : "#f87171" }}>{formatCurrency(lucroMes)}</p>
                 </div>
               </div>
               <p className="mt-3 text-[11px] text-white/35">
@@ -720,9 +678,8 @@ export default function Faturamento() {
               </p>
             </div>
 
-            <div className="grid items-start gap-4 lg:grid-cols-2">
-              <FaturamentoMeta acoes={acoesMeta} progresso={progresso} hoje={diaHoje}
-                periodo={period === "total" ? "acumulada" : period === "ontem" ? "hoje" : period} />
+            <div className={visualPrime ? "grid gap-4" : "grid items-start gap-4 lg:grid-cols-2"}>
+              {!visualPrime && metaGlobal}
               <section data-prime-entrada="rolagem" aria-label="Performance da Operação" className="min-w-0 space-y-4 rounded-3xl border border-white/10 bg-gradient-to-br from-[#0c1524] to-[#070e20] p-5">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
@@ -740,7 +697,7 @@ export default function Faturamento() {
                   </div>
                   <div className="min-w-0 rounded-xl bg-white/5 p-3">
                     <dt className="text-xs text-white/70">Resultado após despesas · {rotulosPeriodo[period]}</dt>
-                    <dd className={"break-words text-xl font-black " + (lucroRealPeriodo < 0 ? "text-red-300" : "text-emerald-300")}>{formatCurrency(lucroRealPeriodo)}</dd>
+                    <dd data-saldo={sinalSaldo(saldoConfirmado ? lucroRealPeriodo : null)} className={"break-words text-xl font-black " + (!saldoConfirmado ? "text-white/75" : lucroRealPeriodo < 0 ? "text-red-300" : "text-emerald-300")}>{saldoEmTela}</dd>
                   </div>
                 </dl>
                 <div className="space-y-2 border-t border-white/10 pt-3">
@@ -752,185 +709,6 @@ export default function Faturamento() {
               </section>
             </div>
           </>
-        )}
-
-        {/* ===== EVOLUÇÃO ===== */}
-        {activeTab === "evolucao" && (
-          <div className="space-y-5">
-            <FinanceFilters
-              quick={financeFilterQuick}
-              startDate={financeStartDate}
-              endDate={financeEndDate}
-              operator={financeOperator}
-              network={financeNetwork}
-              resultType={financeResultType}
-              operadores={operadoresDisponiveis}
-              redes={redesDisponiveis}
-              meses={mesesFinance}
-              mesSelecionado={financeMonthSel}
-              onMonthChange={selecionarMesFinance}
-              onQuickChange={setQuickFinanceFilter}
-              onStartDateChange={value => definirDatasFinanceiras(value, financeEndDate)}
-              onEndDateChange={value => definirDatasFinanceiras(financeStartDate, value)}
-              onOperatorChange={setFinanceOperator}
-              onNetworkChange={setFinanceNetwork}
-              onResultTypeChange={setFinanceResultType}
-            />
-
-            <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-              <div>
-                <h2 className="text-xl font-black text-white/95">Evolucao do faturamento</h2>
-                <p className="text-xs text-white/30">{filteredFinancialEntries.length} operacao(oes) no filtro atual</p>
-              </div>
-              <div className="flex w-fit gap-1 rounded-xl border border-white/10 bg-white/[0.03] p-1">
-                {[
-                  { id: "diario", label: "Diario" },
-                  { id: "semanal", label: "Semanal" },
-                  { id: "mensal", label: "Mensal" },
-                ].map((item) => (
-                  <button
-                    key={item.id}
-                    onClick={() => setFinanceGranularity(item.id as typeof financeGranularity)}
-                    className={`rounded-lg px-4 py-2 text-[10px] font-black transition-all ${
-                      financeGranularity === item.id ? "text-[#050b18]" : "text-white/35 hover:text-white/70"
-                    }`}
-                    style={financeGranularity === item.id ? { background: "linear-gradient(135deg, #d4a017, #f59e0b)" } : {}}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="rounded-3xl border border-white/10 p-5 shadow-[0_18px_60px_rgba(0,0,0,0.28)]"
-              style={{ background: "linear-gradient(145deg, #070e20, #0c1524)" }}
-            >
-              {evolutionData.length > 0 ? (
-                <Suspense fallback={<CarregandoGrafico altura={320} />}>
-                  <GraficoResultado data={evolutionData} />
-                </Suspense>
-              ) : (
-                <EmptyFinanceState icon={<BarChart3 size={38} />} title="Nenhum dado para evolucao" subtitle="Ajuste os filtros ou finalize um relatorio." />
-              )}
-            </div>
-
-            <div className="rounded-3xl border border-white/10 p-5 shadow-[0_18px_60px_rgba(0,0,0,0.28)]"
-              style={{ background: "linear-gradient(145deg, #070e20, #0c1524)" }}
-            >
-              <h3 className="mb-4 text-sm font-black text-white/90">Comparativo lucro vs prejuizo</h3>
-              {evolutionData.length > 0 ? (
-                <Suspense fallback={<CarregandoGrafico altura={260} />}>
-                  <GraficoComparativo data={evolutionData} />
-                </Suspense>
-              ) : (
-                <EmptyFinanceState icon={<TrendingUp size={38} />} title="Sem comparativo ainda" subtitle="Nao ha operacoes no periodo selecionado." />
-              )}
-            </div>
-          </div>
-        )}
-
-        {false && activeTab === "evolucao" && (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-lg font-black text-white/90">Evolução Mensal</h2>
-                <p className="text-xs text-white/30">Histórico de faturamento por mês</p>
-              </div>
-              <button
-                onClick={() => setShowAddMes(true)}
-                className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold text-[#050b18] transition-all hover:scale-105"
-                style={{ background: "linear-gradient(135deg, #d4a017, #f59e0b)" }}
-              >
-                + Registrar Mês
-              </button>
-            </div>
-
-            {showAddMes && (
-              <div className="rounded-2xl p-5 border border-[#d4a017]/20 space-y-4"
-                style={{ background: "rgba(212,160,23,0.05)" }}
-              >
-                <h3 className="text-sm font-bold text-white/80">Registrar Faturamento do Mês</h3>
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                  <div>
-                    <label className="text-[10px] text-white/40 uppercase font-bold tracking-wider block mb-1">Mês</label>
-                    <input
-                      type="month"
-                      value={novoMes.mes}
-                      onChange={(e) => setNovoMes({ ...novoMes, mes: e.target.value })}
-                      className="w-full px-3 py-2 rounded-lg text-sm text-white bg-transparent border border-white/20 focus:outline-none focus:border-[#d4a017]"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[10px] text-white/40 uppercase font-bold tracking-wider block mb-1">Lucro (R$)</label>
-                    <input
-                      type="number"
-                      value={novoMes.lucro || ""}
-                      onChange={(e) => setNovoMes({ ...novoMes, lucro: Number(e.target.value) })}
-                      placeholder="0.00"
-                      className="w-full px-3 py-2 rounded-lg text-sm text-white bg-transparent border border-white/20 focus:outline-none focus:border-[#d4a017]"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[10px] text-white/40 uppercase font-bold tracking-wider block mb-1">Operações</label>
-                    <input
-                      type="number"
-                      value={novoMes.operacoes || ""}
-                      onChange={(e) => setNovoMes({ ...novoMes, operacoes: Number(e.target.value) })}
-                      placeholder="0"
-                      className="w-full px-3 py-2 rounded-lg text-sm text-white bg-transparent border border-white/20 focus:outline-none focus:border-[#d4a017]"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[10px] text-white/40 uppercase font-bold tracking-wider block mb-1">Depósitos (R$)</label>
-                    <input
-                      type="number"
-                      value={novoMes.depositos || ""}
-                      onChange={(e) => setNovoMes({ ...novoMes, depositos: Number(e.target.value) })}
-                      placeholder="0.00"
-                      className="w-full px-3 py-2 rounded-lg text-sm text-white bg-transparent border border-white/20 focus:outline-none focus:border-[#d4a017]"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-[10px] text-white/40 uppercase font-bold tracking-wider block mb-1">Saques (R$)</label>
-                    <input
-                      type="number"
-                      value={novoMes.saques || ""}
-                      onChange={(e) => setNovoMes({ ...novoMes, saques: Number(e.target.value) })}
-                      placeholder="0.00"
-                      className="w-full px-3 py-2 rounded-lg text-sm text-white bg-transparent border border-white/20 focus:outline-none focus:border-[#d4a017]"
-                    />
-                  </div>
-                </div>
-                <div className="flex gap-2 pt-2">
-                  <button onClick={handleAddMes}
-                    className="px-6 py-2 rounded-xl text-xs font-bold text-[#050b18]"
-                    style={{ background: "#d4a017" }}
-                  >Salvar</button>
-                  <button onClick={() => setShowAddMes(false)}
-                    className="px-4 py-2 rounded-xl text-xs text-white/40 border border-white/10"
-                  >Cancelar</button>
-                </div>
-              </div>
-            )}
-
-            {historico.length > 0 ? (
-              <div className="rounded-3xl p-5 border border-white/8"
-                style={{ background: "linear-gradient(145deg, #070e20, #0c1524)" }}
-              >
-                <Suspense fallback={<CarregandoGrafico altura={280} />}>
-                  <GraficoLucroHistorico data={dadosEvolucao} />
-                </Suspense>
-              </div>
-            ) : (
-              <div className="rounded-3xl p-12 border border-white/8 text-center"
-                style={{ background: "rgba(255,255,255,0.02)" }}
-              >
-                <BarChart3 size={40} className="text-white/20 mx-auto mb-3" />
-                <p className="text-white/30 text-sm">Nenhum dado histórico ainda.</p>
-                <p className="text-white/20 text-xs mt-1">Clique em "Registrar Mês" para começar.</p>
-              </div>
-            )}
-          </div>
         )}
 
         {/* ===== HISTÓRICO ===== */}
@@ -973,8 +751,8 @@ export default function Faturamento() {
               <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
                   <p className="text-[10px] font-black uppercase tracking-widest text-white/35">Lucro do período</p>
-                  <p className={`mt-1 font-mono text-3xl font-black ${lucroHistPeriodo >= 0 ? "text-emerald-300" : "text-red-300"}`}>
-                    {lucroHistPeriodo >= 0 ? "+" : "-"}{formatCurrency(Math.abs(lucroHistPeriodo))}
+                  <p data-saldo={sinalSaldo(lucroHistPeriodo)} className={`mt-1 font-mono text-3xl font-black ${lucroHistPeriodo >= 0 ? "text-emerald-300" : "text-red-300"}`}>
+                    {visualPrime && lucroHistPeriodo === 0 ? "" : lucroHistPeriodo >= 0 ? "+" : "-"}{formatCurrency(Math.abs(lucroHistPeriodo))}
                   </p>
                   <p className="mt-1 text-[10px] text-white/50">Casas + cooperação + saldo dos lançamentos manuais</p>
                 </div>
@@ -989,16 +767,16 @@ export default function Faturamento() {
 
               <div className="mt-4 grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
                 {[
-                  { label: "Lucro das casas", value: formatCurrency(totalLucroCasas), color: "#4ade80" },
-                  { label: "Saldo manual", value: formatarLancamentoManual(totalReceitasPeriodo), color: totalReceitasPeriodo < 0 ? "#f87171" : "#f3d078" },
+                  { label: "Lucro das casas", saldo: totalLucroCasas, value: formatCurrency(totalLucroCasas), color: "#4ade80" },
+                  { label: "Saldo manual", saldo: totalReceitasPeriodo, value: formatarLancamentoManual(totalReceitasPeriodo), color: totalReceitasPeriodo < 0 ? "#f87171" : "#f3d078" },
                   { label: "Cooperação", value: formatCurrency(totalCoopCasas), color: "#22d3ee" },
                   { label: "Depósitos", value: formatCurrency(totalDepositoCasas), color: "#60a5fa" },
                   { label: "Saques", value: formatCurrency(totalSaqueCasas), color: "#fb923c" },
-                  { label: "Casas", value: `${casasLucrativas}/${casasResumo.length}`, color: "#a78bfa" },
+                  { label: visualPrime ? "Casas lucrativas" : "Casas", value: `${casasLucrativas}/${casasResumo.length}`, color: "#a78bfa" },
                 ].map((s) => (
                   <div key={s.label} className="rounded-xl border border-white/8 bg-white/[0.03] p-3">
                     <p className="text-[9px] font-bold uppercase tracking-widest text-white/30">{s.label}</p>
-                    <p className="mt-1 text-sm font-black" style={{ color: s.color }}>{s.value}</p>
+                    <p data-saldo={s.saldo === undefined ? undefined : sinalSaldo(s.saldo)} className="mt-1 text-sm font-black" style={{ color: s.color }}>{s.value}</p>
                   </div>
                 ))}
               </div>
@@ -1011,7 +789,7 @@ export default function Faturamento() {
                   <h3 className="text-sm font-bold text-[#f3d078]">
                     Receitas manuais {financeMonthSel ? `· ${getMesLabel(financeMonthSel)}` : "· período"}
                   </h3>
-                  <span className={"font-mono text-xs font-black " + (totalReceitasPeriodo < 0 ? "text-red-300" : "text-emerald-300")}>
+                  <span data-saldo={sinalSaldo(totalReceitasPeriodo)} className={"font-mono text-xs font-black " + (totalReceitasPeriodo < 0 ? "text-red-300" : "text-emerald-300")}>
                     Saldo do período: {formatarLancamentoManual(totalReceitasPeriodo)}
                   </span>
                 </div>
@@ -1036,7 +814,7 @@ export default function Faturamento() {
                         <span className="block truncate text-xs text-white/65">{dataDaReceita(r.data)}{r.casaNome && r.descricao && " · " + r.descricao}</span>
                       </button>
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className={"font-mono font-black " + (valor < 0 ? "text-red-300" : valor > 0 ? "text-emerald-300" : "text-slate-200")}>{formatarLancamentoManual(valor)}</span>
+                        <span data-saldo={sinalSaldo(valor)} className={"font-mono font-black " + (valor < 0 ? "text-red-300" : valor > 0 ? "text-emerald-300" : "text-slate-200")}>{formatarLancamentoManual(valor)}</span>
                         <button type="button" onClick={() => abrirEditarReceita(r)} className="grid size-11 place-items-center rounded-lg text-white/60 hover:bg-white/5 hover:text-[#f3d078]" aria-label={"Editar " + movimento}>
                           <Edit3 size={14} />
                         </button>
@@ -1074,8 +852,8 @@ export default function Faturamento() {
                           <td className="px-5 py-4 font-mono text-white/70">{formatCurrency(c.saque)}</td>
                           <td className="px-5 py-4 font-mono text-white/50">{formatCurrency(c.bau)}</td>
                           <td className="px-5 py-4 font-mono text-cyan-300/80">{formatCurrency(c.cooperacao)}</td>
-                          <td className={`px-5 py-4 font-mono font-black ${c.lucroReal >= 0 ? "text-emerald-300" : "text-red-300"}`}>
-                            {c.lucroReal >= 0 ? "+" : "-"}{formatCurrency(Math.abs(c.lucroReal))}
+                          <td data-saldo={sinalSaldo(c.lucroReal)} className={`px-5 py-4 font-mono font-black ${c.lucroReal >= 0 ? "text-emerald-300" : "text-red-300"}`}>
+                            {visualPrime && c.lucroReal === 0 ? "" : c.lucroReal >= 0 ? "+" : "-"}{formatCurrency(Math.abs(c.lucroReal))}
                           </td>
                           <td className="px-5 py-4 text-white/45">
                             {c.dia ? dataDaReceita(c.dia) : "-"}
@@ -1187,7 +965,7 @@ export default function Faturamento() {
                         onMouseLeave={(e) => (e.currentTarget.style.background = "")}
                       >
                         <td className="px-5 py-4 font-bold text-white/80">{h.label}</td>
-                        <td className="px-5 py-4 font-black" style={{ color: h.lucro >= 0 ? "#4ade80" : "#f87171" }}>
+                        <td data-saldo={sinalSaldo(h.lucro)} className="px-5 py-4 font-black" style={{ color: h.lucro >= 0 ? "#4ade80" : "#f87171" }}>
                           R$ {h.lucro.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
                         </td>
                         <td className="px-5 py-4 text-white/50">R$ {h.depositos.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</td>
@@ -1205,8 +983,8 @@ export default function Faturamento() {
                   <tfoot>
                     <tr style={{ borderTop: "1px solid rgba(255,255,255,0.08)", background: "rgba(212,160,23,0.05)" }}>
                       <td className="px-5 py-3 text-[10px] font-bold uppercase tracking-widest text-white/30">TOTAL</td>
-                      <td className="px-5 py-3 font-black text-sm" style={{ color: "#d4a017" }}>
-                        R$ {historico.reduce((s, h) => s + h.lucro, 0).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+                      <td data-saldo={sinalSaldo(lucroHistoricoTotal)} className="px-5 py-3 font-black text-sm" style={{ color: "#d4a017" }}>
+                        R$ {lucroHistoricoTotal.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
                       </td>
                       <td className="px-5 py-3 text-white/40 text-xs">
                         R$ {historico.reduce((s, h) => s + h.depositos, 0).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
@@ -1243,106 +1021,62 @@ export default function Faturamento() {
         onFechar={() => setConsultandoReceita(null)} onEditar={() => abrirEditarReceita(consultandoReceita)} />}
       {confirmEl}
 
-      {/* ===== MODAL DE APRESENTAÇÃO ===== */}
-      {showApresentacao && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          style={{ background: "rgba(0,0,0,0.85)", backdropFilter: "blur(12px)" }}
-          onClick={() => setShowApresentacao(false)}
-        >
-          <div
-            className="relative max-w-lg w-full rounded-3xl p-8 text-center overflow-hidden"
-            style={{
-              background: "linear-gradient(145deg, #070e20 0%, #0f1e45 50%, #070e20 100%)",
-              border: "1px solid rgba(212,160,23,0.35)",
-              boxShadow: "0 30px 80px rgba(0,0,0,0.6), 0 0 60px rgba(212,160,23,0.1)",
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Top border glow */}
-            <div className="absolute top-0 left-0 w-full h-[2px]"
-              style={{ background: "linear-gradient(to right, transparent, rgba(212,160,23,0.8), transparent)" }}
-            />
-
-            <button
-              onClick={() => setShowApresentacao(false)}
-              className="absolute top-4 right-4 text-white/30 hover:text-white/70 transition-colors"
-            >
+      <dialog
+        ref={apresentacao}
+        aria-labelledby="titulo-apresentacao"
+        className="fixed inset-0 m-auto max-h-[94dvh] w-[min(94vw,54rem)] max-w-none overflow-y-auto rounded-3xl border border-white/15 bg-[#0c0c0f] text-white shadow-2xl backdrop:bg-black/85 backdrop:backdrop-blur-md"
+        onClick={e => { if (e.target === e.currentTarget) e.currentTarget.close(); }}
+      >
+        <div className="bg-[radial-gradient(ellipse_at_top_right,#590e20,transparent_55%)] p-5 tabular-nums [overflow-wrap:anywhere] sm:p-10">
+          <header className="flex items-center justify-between gap-3">
+            <div>
+              <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[.16em]">
+                <Crown size={20} className="text-red-400" aria-hidden="true" /> Capital Prime
+              </p>
+              <h2 id="titulo-apresentacao" className="mt-1 text-sm text-white/70">
+                Faturamento · {new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeZone: "UTC" }).format(new Date(diaHoje))}
+              </h2>
+            </div>
+            <button aria-label="Fechar apresentação" onClick={() => apresentacao.current?.close()}
+              className="grid size-11 shrink-0 place-items-center rounded-full border border-white/25 hover:bg-white/15">
               <X size={20} />
             </button>
+          </header>
 
-            {/* Logo */}
-            <div className="relative inline-flex mb-6">
-              <div className="absolute -inset-3 rounded-2xl blur-2xl opacity-40 animate-pulse"
-                style={{ background: "linear-gradient(135deg, #d4a017, #f97316)" }}
-              />
-              <div className="absolute -inset-[3px] rounded-2xl opacity-50"
-                style={{ background: "conic-gradient(from 0deg, #d4a017, #f97316, #d4a017)", padding: "2px", borderRadius: 20 }}
-              />
-              <div className="relative w-18 h-18 flex items-center justify-center"
-                style={{
-                  width: 72, height: 72,
-                  background: "linear-gradient(145deg, #1a0a00, #0d0500)",
-                  borderRadius: 20,
-                  border: "2px solid rgba(212,160,23,0.6)",
-                  boxShadow: "0 0 30px rgba(212,160,23,0.25), inset 0 1px 0 rgba(255,255,255,0.1)",
-                }}
-              >
-                <div className="absolute top-1.5 left-4 right-4 h-[1px]"
-                  style={{ background: "linear-gradient(to right, transparent, rgba(255,255,255,0.25), transparent)" }}
-                />
-                <Crown style={{ color: "#f3d078", filter: "drop-shadow(0 0 12px rgba(212,160,23,0.9))" }}
-                  size={34} strokeWidth={2}
-                />
+          {saldoConfirmado ? <>
+            <div className="my-8 border-l-4 border-red-600 pl-4 sm:my-12 sm:pl-6">
+              <p className="text-sm font-semibold uppercase tracking-widest">Saldo líquido · {rotulosPeriodo[period]}</p>
+              <p data-saldo={sinalSaldo(lucroRealPeriodo)}
+                className="my-2 text-[clamp(2rem,7vw,4.5rem)] font-black leading-tight tracking-tight"
+                style={{ color: lucroRealPeriodo > 0 ? "#4ade80" : lucroRealPeriodo < 0 ? "#f87171" : "white" }}>
+                {saldoEmTela}
+              </p>
+              <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-white/75">
+                <span>Antes das despesas: {formatCurrency(lucroExibido)}</span>
+                <span>Despesas: {formatCurrency(gastosNoPeriodo)}</span>
               </div>
             </div>
 
-            <h2 className="text-2xl font-black tracking-[0.2em] uppercase mb-1"
-              style={{
-                background: "linear-gradient(135deg, #ffffff 10%, #f3d078 50%, #ffffff 90%)",
-                WebkitBackgroundClip: "text",
-                WebkitTextFillColor: "transparent",
-              }}
-            >CAPITAL PRIME</h2>
-            <p className="text-[#d4a017] text-xs tracking-[0.4em] font-bold uppercase mb-8">CONTROL</p>
-
-            <div className="grid grid-cols-3 gap-3 mb-6">
-              {[
-                { label: "Lucro Hoje", value: lucroHoje, color: "#4ade80" },
-                { label: "Últimos 7 Dias", value: lucro7Dias, color: "#60a5fa" },
-                { label: "Mês Atual", value: lucroMes, color: "#d4a017" },
-              ].map((item) => (
-                <div key={item.label} className="rounded-2xl p-4 border border-white/8"
-                  style={{ background: "rgba(255,255,255,0.04)" }}
-                >
-                  <p className="text-[9px] font-bold uppercase tracking-widest text-white/30 mb-2">{item.label}</p>
-                  <p className="text-lg font-black" style={{ color: item.color }}>
-                    R$ {item.value.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
-                  </p>
-                </div>
-              ))}
-            </div>
-
-            <div className="rounded-2xl p-4 border border-white/8 mb-4"
-              style={{ background: "rgba(255,255,255,0.04)" }}
-            >
-              <p className="text-[9px] font-bold uppercase tracking-widest text-white/30 mb-1">Lucro Total Acumulado</p>
-              <p className="text-3xl font-black"
-                style={{ color: lucroTotal >= 0 ? "#4ade80" : "#f87171" }}
-              >
-                R$ {lucroTotal.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
-              </p>
-            </div>
-
-            {progresso && <div className="mb-4 rounded-2xl border border-white/10 p-4 text-left">
-              <h3 className="mb-2 text-sm font-bold">Meta do período</h3>
+            <h3 className="mb-3 text-xs font-bold uppercase tracking-widest text-white/70">Lucro antes das despesas</h3>
+            <dl className="grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-white/10 bg-white/10 sm:grid-cols-2 lg:grid-cols-4">
+              {(["hoje", "7dias", "mes", "total"] as const).map(chave => {
+                const lucro = totais[chave].lucro / 100;
+                return <div key={chave} className="flex flex-wrap items-center justify-between gap-2 bg-[#141417] p-4 sm:block">
+                  <dt className="text-sm text-white/70">{chave === "total" ? "Total acumulado" : rotulosPeriodo[chave]}</dt>
+                  <dd data-saldo={sinalSaldo(lucro)} className="text-lg font-bold sm:mt-2"
+                    style={{ color: lucro > 0 ? "#4ade80" : lucro < 0 ? "#f87171" : "white" }}>
+                    {formatCurrency(lucro)}
+                  </dd>
+                </div>;
+              })}
+            </dl>
+            {progresso && <section className="mt-6 space-y-2">
+              <h3 className="font-bold">Meta Global</h3>
               <ProgressoFaturamento progresso={progresso} compacto />
-            </div>}
-            <p className="text-[10px] text-white/20 uppercase tracking-widest">
-              {new Date().toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
-            </p>
-          </div>
+            </section>}
+          </> : <p role="status" className="py-12 text-xl">{saldoEmTela}</p>}
         </div>
-      )}
+      </dialog>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+import { sinalSaldo } from "../lib/sinalSaldo";
 import { useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { inferRouterOutputs } from "@trpc/server";
@@ -6,6 +7,8 @@ import type { AppRouter } from "../../../server/routers";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { normalizarBuscaRelatorio } from "@/lib/visaoRelatorios";
 import { trpc } from "@/lib/trpc";
+import { visualPrime } from "@/previa/modo";
+import { LancamentoPrime, type ReferenciaPrime } from "@/previa/LancamentoPrime";
 import { useDiaEmBrasilia } from "@/hooks/useDiaEmBrasilia";
 import { dataFinanceira, diaEmBrasilia } from "@shared/meta-faturamento";
 import {
@@ -14,8 +17,8 @@ import {
 } from "@shared/receitas-manuais";
 
 export type ReceitaManual = inferRouterOutputs<AppRouter>["receitas"]["list"][number];
-export type DadosReceitaManual = z.infer<typeof receitaManualInput>;
-export type MovimentoBlogueiros = "receita" | "prejuizo";
+export type DadosReceitaManual = z.infer<typeof receitaManualInput> & ReferenciaPrime;
+export type MovimentoBlogueiros = "receita" | "prejuizo" | "bonus";
 const moeda = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 export const formatarLancamentoManual = (valor: number) => (valor < 0 ? "-" : valor > 0 ? "+" : "") + moeda.format(Math.abs(valor));
 export const descricaoMovimentoReceita = (valor: number) => valor < 0 ? "Prejuízo" : valor > 0 ? "Receita" : "Sem lucro ou prejuízo";
@@ -41,7 +44,14 @@ export function dataDaReceita(data: ReceitaManual["data"]) {
 
 const separarJogos = (texto: string) => texto.split(/[\n,;]+/).map(jogo => jogo.trim()).filter(Boolean);
 
-export function FormularioReceita({ receita, receitasSalvas, salvando, onFechar, onSalvar, movimentoInicial }: {
+export function FormularioReceita(props: Parameters<typeof FormularioOriginal>[0]) {
+  if (visualPrime && !props.receita?.blogueiro && !props.receita?.proximaNota && !props.receita?.quantidadeDeps && (props.receita ? props.receita.origem === "blogueiros" : props.movimentoInicial !== undefined)) {
+    return <LancamentoPrime {...props} />;
+  }
+  return <FormularioOriginal {...props} />;
+}
+
+function FormularioOriginal({ receita, receitasSalvas, salvando, onFechar, onSalvar, movimentoInicial }: {
   receita: ReceitaManual | null;
   receitasSalvas: ReceitaManual[];
   salvando: boolean;
@@ -287,7 +297,7 @@ export function DetalhesReceita({ receita, onFechar, onEditar }: { receita: Rece
         <DialogTitle>{blogueiros ? "Detalhes do lançamento" : "Detalhes da receita"}</DialogTitle>
         <DialogDescription className="text-white/70">{blogueiros ? "Blogueiros / Bônus" : "Lançamento manual"} · {dataDaReceita(receita.data)}.</DialogDescription>
       </DialogHeader>
-      <p className={"text-2xl font-black " + (valor < 0 ? "text-red-300" : valor > 0 ? "text-emerald-300" : "text-slate-200")}>{formatarLancamentoManual(valor)}</p>
+      <p data-saldo={sinalSaldo(valor)} className={"text-2xl font-black " + (valor < 0 ? "text-red-300" : valor > 0 ? "text-emerald-300" : "text-slate-200")}>{formatarLancamentoManual(valor)}</p>
       <dl className="space-y-3">
         {[
           ...(composicao ? [
@@ -300,6 +310,8 @@ export function DetalhesReceita({ receita, onFechar, onEditar }: { receita: Rece
           ...(receita.blogueiro ? [["Blogueiro ou campanha", receita.blogueiro]] : []),
           ...(receita.quantidadeDeps != null ? [["Quantidade de DEPs", receita.quantidadeDeps.toLocaleString("pt-BR")]] : []),
           ...(receita.montanteAlvo != null ? [["Montante de referência", moeda.format(Number(receita.montanteAlvo))]] : []),
+          ...(visualPrime && (receita as ReferenciaPrime).valorDep ? [["Valor do DEP", moeda.format(Number((receita as ReferenciaPrime).valorDep))]] : []),
+          ...(visualPrime && (receita as ReferenciaPrime).multiplicador ? [["Multiplicador", (receita as ReferenciaPrime).multiplicador + "×"]] : []),
           ["Descrição", receita.descricao || "Sem descrição"],
           ["Jogos", receita.jogos || "Nenhum jogo anotado"],
           ...(receita.proximaNota ? [["Próxima observação", receita.proximaNota]] : []),

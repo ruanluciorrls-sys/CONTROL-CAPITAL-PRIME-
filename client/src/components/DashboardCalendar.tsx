@@ -1,3 +1,5 @@
+import { CalendarDays } from "lucide-react";
+import { visualPrime } from "../previa/modo";
 import type { Plataforma } from "@/lib/plataformas";
 
 const diasSemana = [
@@ -30,7 +32,7 @@ const coresPorPlataforma: { [key: string]: string } = {
   DZ: "bg-slate-500/10 border-slate-500/30 text-slate-700 dark:text-slate-400 hover:bg-slate-500/20 hover:border-slate-500/50",
 };
 
-export default function DashboardCalendar({ plataformas }: { plataformas: Plataforma[] }) {
+export default function DashboardCalendar({ plataformas, diaAtual }: { plataformas: Plataforma[]; diaAtual?: string }) {
   const plataformasPorDia = diasSemana.map((dia) => ({
     dia,
     plataformas: plataformas.filter((p) => p.dia === dia),
@@ -46,7 +48,61 @@ export default function DashboardCalendar({ plataformas }: { plataformas: Plataf
     "QUINTA-FEIRA": "#f59e0b", "SEXTA-FEIRA": "#f87171", "SÁBADO": "#fb923c", "DOMINGO": "#e879f9",
   };
   const diasJS = ["DOMINGO", "SEGUNDA-FEIRA", "TERÇA-FEIRA", "QUARTA-FEIRA", "QUINTA-FEIRA", "SEXTA-FEIRA", "SÁBADO"];
-  const hojeDia = diasJS[new Date().getDay()];
+  const hojeDia = diaAtual ?? diasJS[new Date().getDay()];
+
+  if (visualPrime) {
+    return (
+      <section
+        className="@container overflow-hidden rounded-3xl border border-white/12 bg-[#101012]/95 text-white"
+        aria-labelledby="calendario-casas-titulo"
+      >
+        <header className="flex items-center gap-3 border-b border-white/10 bg-linear-to-r from-[#30131b] to-[#131316] px-4 py-5 @lg:px-6">
+          <span className="grid size-12 shrink-0 place-items-center rounded-2xl border border-red-400/25 bg-red-500/10 text-red-400">
+            <CalendarDays size={25} aria-hidden="true" />
+          </span>
+          <div>
+            <h2 id="calendario-casas-titulo" className="!text-xl @lg:!text-2xl">Calendário de Casas</h2>
+            <p className="text-sm text-zinc-300">Lançamentos da semana</p>
+          </div>
+        </header>
+
+        <div className="flex flex-wrap gap-4 p-3 @lg:p-5">
+          {plataformasPorDia.map(({ dia, plataformas: casas }) => {
+            const hoje = dia === hojeDia;
+            return (
+              <div
+                key={dia}
+                aria-current={hoje ? "date" : undefined}
+                className="min-w-0 grow basis-full overflow-hidden rounded-2xl border border-white/12 bg-[#161619] @min-[540px]:basis-[calc(50%-0.5rem)] @min-[1000px]:basis-[calc(25%-0.75rem)] aria-[current=date]:border-[#ff4768] aria-[current=date]:bg-[#231017]"
+              >
+                <div className="flex min-h-14 flex-wrap items-center justify-between gap-2 border-b border-white/10 px-4 py-3">
+                  <h3 className="text-lg font-extrabold leading-tight first-letter:uppercase">
+                    {dia.toLocaleLowerCase("pt-BR")}
+                  </h3>
+                  {hoje && <span className="rounded-md bg-[#c01132] px-2 py-1 text-xs font-bold">Hoje</span>}
+                </div>
+                {casas.length ? (
+                  <ul className="divide-y divide-white/10 px-4">
+                    {casas.map(({ id, nome, diasPrazo }) => (
+                      <li key={id} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 py-3">
+                        <span className="min-w-0 text-base font-bold leading-snug [overflow-wrap:anywhere]">{nome}</span>
+                        <span className="shrink-0 rounded-lg bg-white/8 px-2.5 py-1 text-sm font-semibold tabular-nums text-zinc-200">
+                          <span className="sr-only">Prazo: </span>
+                          {diasPrazo === 0 ? "Imediato" : diasPrazo === 1 ? "1 dia" : diasPrazo + " dias"}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="px-4 py-5 text-sm text-zinc-400">Sem lançamentos</p>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </section>
+    );
+  }
 
   return (
     <div className="relative mt-8 overflow-hidden rounded-3xl border border-white/10 p-6 shadow-[0_18px_60px_rgba(0,0,0,0.28)] backdrop-blur-xl"

@@ -1,3 +1,4 @@
+import ExtratoAberto from "../ExtratoAberto";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import Faturamento from "../Faturamento";
@@ -486,6 +487,7 @@ it("deduz perdas e despesas do saldo da meta e não celebra se o saldo cair ante
     dados.despesas = [];
     dados.carregandoDespesas = true;
     tela.rerender(<Faturamento />);
+    expect(screen.getAllByText("Conferindo dados…").length).toBeGreaterThan(0);
     expect(meta.queryByRole("progressbar")).not.toBeInTheDocument();
     expect(dados.avisar).not.toHaveBeenCalled();
     let confirmar!: (retorno: { exibir: boolean }) => void;
@@ -501,16 +503,13 @@ it("deduz perdas e despesas do saldo da meta e não celebra se o saldo cair ante
   } finally { window.removeEventListener("cpa-celebrar", evento); }
 });
 
-it("só carrega a biblioteca de gráficos na aba Evolução e passa os mesmos valores", async () => {
+it("mantém visão geral e histórico sem a aba Evolução nem a biblioteca de gráficos", async () => {
   render(<Faturamento />);
   expect(screen.getByRole("button", { name: "Visão Geral" })).toBeInTheDocument();
   expect(graficos.importar).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Histórico" }));
   expect(graficos.importar).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "Evolução" }));
-  expect(await screen.findByText("Resultado no gráfico: 35")).toBeInTheDocument();
-  expect(screen.getByText("Gráfico de comparação")).toBeInTheDocument();
-  expect(graficos.importar).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole("button", { name: "Evolução" })).not.toBeInTheDocument();
 });
 
 it("mantém a meta diária no dia atual independentemente do filtro e mostra alertas reais", () => {
@@ -537,4 +536,21 @@ it("permite configurar uma meta de sete dias com início fixo", async () => {
   expect(meta.getByText("Validade: 28/12/2026 a 03/01/2027.")).toBeInTheDocument();
   fireEvent.click(meta.getByRole("button", { name: "Salvar meta" }));
   await waitFor(() => expect(dados.salvar).toHaveBeenCalledWith({ tipo: "7dias", data: "2026-12-28", valorCentavos: 25000 }));
+});
+
+it("ordena o extrato pela hora de Brasília, sem deslocar despesas retroativas nem inventar horários", () => {
+  const data = "2026-03-16";
+  const despesas = [
+    { id: "1", data, descricao: "Primeira:::A", valor: "10", criadoEm: "2026-03-16T12:25:00Z" },
+    { id: "2", data, descricao: "Recente:::B", valor: "20", criadoEm: new Date("2026-03-17T01:30:00Z") },
+    { id: "3", data: "2026-03-15", descricao: "Retroativa:::C", valor: "5", criadoEm: "2026-03-19T20:00:00Z" },
+  ];
+  render(<ExtratoAberto titulo="Extrato" inicio="2026-03-01" fim={data}
+    totais={{ ganhosOperacoes:0, perdasOperacoes:0, outrasReceitas:0, bonus:0, perdasBlogueiros:0, despesas:3500, lucro:0, liquido:-3500 }}
+    relatorios={[]} casas={new Map()} receitas={[]} despesas={despesas} abrirReceita={vi.fn()} aviso="" />);
+  const lista = within(screen.getByRole("region", {name:"Extrato de faturamento"})).getAllByRole("button");
+  expect(lista[0]).toHaveTextContent(/22:30.*Recente/);
+  expect(lista[1]).toHaveTextContent(/09:25.*Primeira/);
+  expect(lista[2]).toHaveTextContent(/15\/03.*Retroativa/);
+  expect(lista[2]).not.toHaveTextContent(/\d\d:\d\d/);
 });

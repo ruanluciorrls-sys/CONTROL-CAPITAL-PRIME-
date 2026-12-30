@@ -1,0 +1,200 @@
+.cp-equipe {
+  --equipe-acento: #ff8498;
+  --equipe-linha: #ffffff21;
+  --equipe-suave: #c7bdc3;
+  color: #faf7f8;
+  container: equipe / inline-size;
+}
+
+.cp-equipe-topo, .cp-equipe-parte, .cp-equipe-acoes {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cp-equipe-topo button {
+  border-radius: 9px;
+  border-color: var(--equipe-linha);
+}
+
+.cp-equipe-topo button:last-child {
+  background: #cf1538;
+  color: white;
+  font-weight: 850;
+}
+
+.cp-equipe-topo button:last-child:hover { background: #e21c42; }
+
+.cp-equipe-grade {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.cp-equipe-grade small {
+  color: var(--equipe-suave);
+  font-size: .75rem;
+  line-height: 1.5;
+}
+
+.cp-equipe-lista h3 {
+  font-size: .8rem;
+  letter-spacing: .11em;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: var(--equipe-acento);
+  margin-bottom: 16px;
+}
+
+.cp-equipe-lista button, .cp-equipe-linha {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) fit-content(44%);
+  align-items: center;
+  gap: 11px;
+  width: 100%;
+  padding-block: 10px;
+}
+
+.cp-equipe-lista button {
+  border-bottom: 1px solid var(--equipe-linha);
+  border-left: 2px solid transparent;
+  padding-inline: 9px;
+  text-align: left;
+}
+
+.cp-equipe-lista button:hover { background: #ffffff07; }
+.cp-equipe-lista button[aria-pressed=true] {
+  border-left-color: #ff3155;
+  background: linear-gradient(90deg,#bd153b28,#bd153b08);
+}
+
+.cp-equipe-lista small { display: block; }
+.cp-equipe-grade strong { font-size: .94rem; text-align: right; }
+.cp-equipe-grade strong.text-green-500 { color: #41efae; }
+.cp-equipe-grade strong.text-red-400 { color: #ff7186; }
+
+.cp-equipe-icone {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  background: #c513382e;
+  color: var(--equipe-acento);
+  border-radius: 9px;
+  font-size: .8rem;
+  font-weight: 850;
+}
+
+/* O tema geral também estiliza as seções de Operadores. */
+.cp-equipe .cp-equipe-grade .cp-equipe-lista,
+.cp-equipe .cp-equipe-grade .cp-equipe-resumo {
+  background: transparent !important;
+  border: 0 !important;
+  padding: 0;
+}
+
+.cp-equipe-grade .cp-equipe-resumo {
+  margin-top: 18px;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.cp-equipe-grade .cp-equipe-resumo > div {
+  min-width: 0;
+  border-top: 1px solid var(--equipe-linha);
+  padding-top: 16px;
+}
+
+.cp-equipe-grade .cp-equipe-resumo h3,
+.cp-equipe-grade .cp-equipe-resumo h4 { color: var(--equipe-suave); }
+.cp-equipe-grade .cp-equipe-resumo strong { font-size: 1.15rem; }
+
+.cp-equipe .cp-equipe-grade .cp-equipe-metas {
+  border: 1px solid #822139 !important;
+  border-radius: 13px;
+  background: linear-gradient(135deg,#3d0d19,#231016 62%,#190e13) !important;
+  padding: clamp(12px, 2.2cqi, 24px);
+  min-width: 0;
+  scroll-margin-top: 84px;
+}
+
+.cp-equipe-metas select {
+  text-overflow: ellipsis;
+  background-color: #23161c;
+  color: white;
+}
+
+.cp-equipe-metas > div:has([role=group]) {
+  background: transparent;
+  border: 0;
+  padding: 0;
+}
+
+.cp-equipe-metas [role=group] { gap: 6px; }
+.cp-equipe-metas [role=group] button,
+.cp-equipe-acoes button, .cp-equipe-prazo {
+  padding: 6px 10px;
+  border: 1px solid #ffffff29;
+  border-radius: 7px;
+  color: #fff6f8;
+  font-size: .78rem;
+  background: #ffffff05;
+}
+
+.cp-equipe-metas [role=group] button[aria-pressed=true],
+.cp-equipe-metas button:hover {
+  background: #bb153744;
+  color: #ffacb9;
+  border-color: #bc304c;
+}
+
+.cp-equipe-linhas article {
+  padding-block: 6px 14px;
+  border-top: 1px solid var(--equipe-linha);
+}
+
+.cp-equipe-prazo { text-align: right; font-weight: 700; }
+.cp-equipe-acoes { font-size: .8rem; }
+.cp-equipe-acoes summary {
+  padding-block: 12px;
+  cursor: pointer;
+  color: #ffabb9;
+}
+
+.cp-equipe-acoes details[open] { width: 100%; }
+.cp-equipe-acoes button:last-child { min-width: 44px; color: #ff99a9; }
+.cp-equipe-parte {
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid var(--equipe-linha);
+  color: var(--equipe-suave);
+  font-size: .87rem;
+}
+
+.cp-equipe :is(button, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--equipe-acento);
+  outline-offset: 2px;
+}
+
+@container equipe (min-width: 780px) {
+  .cp-equipe-grade {
+    grid-template-columns: minmax(295px, 37fr) minmax(0, 61fr);
+    gap: clamp(20px, 2.5cqi, 36px);
+  }
+}
+
+@container equipe (max-width: 460px) {
+  .cp-equipe-topo > div, .cp-equipe-acoes > div { width: 100%; }
+  .cp-equipe-topo button { flex: 1; padding-inline: 8px; }
+  .cp-equipe-linha { grid-template-columns: 32px minmax(0, 1fr); gap: 6px 10px; }
+  .cp-equipe-linha > :last-child { grid-column: 2; justify-self: start; }
+  .cp-equipe-metas select { width: 100%; }
+}
+
+@media (pointer: coarse) {
+  .cp-equipe :is(button, summary, input, select) { min-height: 44px; }
+}

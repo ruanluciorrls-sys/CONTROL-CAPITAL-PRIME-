@@ -1,10 +1,15 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Plus, Trash2, Edit2, X, Check, Calendar, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { useAuth } from "@/_core/hooks/useAuth";
 
 import type { Plataforma } from "@/lib/plataformas";
+import { visualPrime, emPrevia } from "@/previa/modo";
+
+import { diaEmBrasilia } from "@shared/meta-faturamento";
+
+if (visualPrime) void import("@/previa/calendario.css");
 
 const DIAS_SEMANA = [
   "SEGUNDA-FEIRA",
@@ -44,15 +49,17 @@ export default function Calendario() {
   const [showForm, setShowForm] = useState(false);
   const [novaPlat, setNovaPlat] = useState({ nome: "", diasPrazo: 3, dia: "SEGUNDA-FEIRA" });
 
+  const nomeTeste = useRef<HTMLInputElement>(null);
   const utils = trpc.useUtils();
   const { user } = useAuth();
   const isAdmin = user?.isPrimaryAdmin ?? user?.role === "admin";
   const hasSharedSettings = typeof user?.isPrimaryAdmin === "boolean";
-  const canCreate = isAdmin || hasSharedSettings;
+  const canCreate = !emPrevia && (isAdmin || hasSharedSettings);
 
   const listQuery = trpc.plataformas.list.useQuery();
   const plataformas = listQuery.data ?? [];
-  const podeEditar = (plat: Plataforma) => isAdmin ? !plat.pessoal : !!plat.pessoal;
+  const podeEditar = (plat: Plataforma) => emPrevia ? !!user?.isPrimaryAdmin : (isAdmin ? !plat.pessoal : !!plat.pessoal);
+  const podeDeletar = (plat: Plataforma) => podeEditar(plat) && (!emPrevia || String(plat.id).startsWith("teste:"));
   const [plataformasAntigas, setPlataformasAntigas] = useState(() => {
     try {
       if (localStorage.getItem("plataformas-calendario-v2-importado")) return [];
@@ -113,7 +120,7 @@ export default function Calendario() {
 
   const handleDeletar = async (id: string) => {
     const plat = plataformas.find((p) => p.id === id);
-    if (!plat || !podeEditar(plat)) return;
+    if (!plat || !podeDeletar(plat)) return;
 
     try {
       await deleteMutation.mutateAsync({ id });
@@ -169,6 +176,10 @@ export default function Calendario() {
     plats: plataformas.filter((p) => p.dia === dia),
   }));
 
+  const hoje = visualPrime
+    ? DIAS_SEMANA[(new Date(diaEmBrasilia(new Date()) + "T00:00:00Z").getUTCDay() + 6) % 7]
+    : null;
+
   const inputClass = "w-full px-3 py-2 rounded-xl bg-transparent border border-white/15 text-white text-sm focus:outline-none focus:ring-1 focus:ring-[#d4a017] placeholder:text-white/20";
   const selectClass = "w-full px-3 py-2 rounded-xl bg-[#0a1428] border border-white/15 text-white text-sm focus:outline-none focus:ring-1 focus:ring-[#d4a017]";
 
@@ -180,7 +191,7 @@ export default function Calendario() {
         <div>
           <h2 className="text-xl font-black text-white/95 dark:text-white">Gerenciamento de Plataformas</h2>
           <p className="text-[10px] text-white/60 dark:text-white/35 uppercase tracking-widest mt-0.5">
-            {isAdmin
+            {emPrevia ? "O lápis edita uma cópia nesta aba. Nenhuma mudança afeta o calendário compartilhado." : isAdmin
               ? "As plataformas que você cadastrar aqui aparecem para todos os usuários."
               : hasSharedSettings
                 ? "Calendário compartilhado pelo administrador e plataformas da sua conta."
@@ -207,7 +218,7 @@ export default function Calendario() {
           <button type="button" className="underline" onClick={() => listQuery.refetch()}>Tentar novamente</button>
         </p>
       )}
-      {isAdmin && hasSharedSettings && listQuery.isSuccess && temPlataformasAntigas && (
+      {!emPrevia && isAdmin && hasSharedSettings && listQuery.isSuccess && temPlataformasAntigas && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#d4a017]/30 p-3 text-sm">
           <span>Há plataformas antigas neste navegador que você pode compartilhar com todos.</span>
           <button
@@ -222,16 +233,16 @@ export default function Calendario() {
       )}
 
       {/* Abas */}
-      <div className="flex gap-1 p-1 rounded-xl border border-white/10 w-fit"
+      <div className={visualPrime ? "cp-cal-abas" : "flex gap-1 p-1 rounded-xl border border-white/10 w-fit"}
         style={{ background: "rgba(255,255,255,0.03)" }}
       >
         {[
           { id: "plataformas", label: `Plataformas (${plataformas.length})` },
           { id: "lixeira", label: `Lixeira (${lixeira.length})` },
         ].map((tab) => (
-          <button key={tab.id} onClick={() => setAbaAtiva(tab.id as any)}
+          <button key={tab.id} aria-pressed={visualPrime ? abaAtiva === tab.id : undefined} onClick={() => setAbaAtiva(tab.id as any)}
             className="px-5 py-2 rounded-lg text-xs font-bold transition-all whitespace-nowrap"
-            style={abaAtiva === tab.id ? {
+            style={visualPrime ? undefined : abaAtiva === tab.id ? {
               background: "linear-gradient(135deg, #d4a017, #f59e0b)",
               color: "#050b18",
             } : { color: "rgba(255,255,255,0.4)" }}
@@ -243,11 +254,11 @@ export default function Calendario() {
 
       {/* Formulário de Adição */}
       {showForm && abaAtiva === "plataformas" && (
-        <div className="rounded-2xl p-5 border border-[#d4a017]/20 space-y-4"
-          style={{ background: "rgba(212,160,23,0.04)" }}
+        <div className={visualPrime ? "cp-cal-form space-y-4" : "rounded-2xl p-5 border border-[#d4a017]/20 space-y-4"}
+          style={visualPrime ? undefined : { background: "rgba(212,160,23,0.04)" }}
         >
           <div className="flex items-center gap-2 mb-2">
-            <div className="w-1 h-4 rounded-full" style={{ background: "#d4a017" }} />
+            <div className="w-1 h-4 rounded-full" style={{ background: visualPrime ? "var(--cp-verm)" : "#d4a017" }} />
             <h3 className="text-sm font-black text-white/80">Nova Plataforma</h3>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
@@ -255,6 +266,9 @@ export default function Calendario() {
               <label className="text-[10px] font-bold uppercase tracking-wider text-white/40 block mb-1">Nome *</label>
               <input
                 type="text"
+                ref={nomeTeste}
+                autoFocus={visualPrime}
+                aria-label={visualPrime ? "Nome da plataforma" : undefined}
                 placeholder="Ex: VOY"
                 value={novaPlat.nome}
                 onChange={(e) => setNovaPlat({ ...novaPlat, nome: e.target.value })}
@@ -267,6 +281,7 @@ export default function Calendario() {
                 type="number"
                 min={0}
                 placeholder="3"
+                aria-label={visualPrime ? "Dias de prazo" : undefined}
                 value={novaPlat.diasPrazo || ""}
                 onChange={(e) => setNovaPlat({ ...novaPlat, diasPrazo: parseInt(e.target.value) || 0 })}
                 className={inputClass}
@@ -275,6 +290,7 @@ export default function Calendario() {
             <div>
               <label className="text-[10px] font-bold uppercase tracking-wider text-white/40 block mb-1">Dia da Semana</label>
               <select
+                aria-label={visualPrime ? "Dia da semana" : undefined}
                 value={novaPlat.dia}
                 onChange={(e) => setNovaPlat({ ...novaPlat, dia: e.target.value })}
                 className={selectClass}
@@ -289,7 +305,7 @@ export default function Calendario() {
               >
                 Adicionar
               </button>
-              <button onClick={() => setShowForm(false)}
+              <button aria-label={visualPrime ? "Cancelar" : undefined} onClick={() => setShowForm(false)}
                 className="px-3 py-2 rounded-xl text-white/40 border border-white/12 hover:bg-white/5 transition-colors"
               >
                 <X size={14} />
@@ -302,7 +318,42 @@ export default function Calendario() {
       {/* ===== ABA PLATAFORMAS ===== */}
       {abaAtiva === "plataformas" && (
         <>
-          {/* Grid de Colunas por Dia */}
+          {visualPrime ? (
+            <div className="cp-cal-semana" role="group" aria-label="Calendário semanal">
+              {plataformasPorDia.map(({ dia, plats }) => (
+                <div key={dia} className="cp-cal-dia" aria-current={dia === hoje ? "date" : undefined}>
+                  <div className="cp-cal-topo">
+                    <h3 title={dia}>{DIAS_CURTOS[dia]}</h3>
+                    {dia === hoje && <strong>Hoje</strong>}
+                    <span>{plats.length}</span>
+                  </div>
+                  {(emPrevia ? user?.isPrimaryAdmin : canCreate) && (
+                    <button
+                      type="button"
+                      aria-label={`Adicionar plataforma: ${dia.toLowerCase()}`}
+                      disabled={!listQuery.isSuccess || createMutation.isPending} title={emPrevia ? "Criar nesta aba de teste" : "Adicionar plataforma"}
+                      onClick={() => {
+                        setNovaPlat(atual => ({ ...atual, dia }));
+                        setShowForm(true);
+                        requestAnimationFrame(() => { nomeTeste.current?.focus(); nomeTeste.current?.scrollIntoView({block: "nearest"}); });
+                      }}
+                    >
+                      <Plus size={15} aria-hidden="true" /> Adicionar
+                    </button>
+                  )}
+                  <ul>
+                    {plats.map(plat => (
+                      <li key={plat.id}>
+                        <b>{plat.nome}</b>
+                        {podeEditar(plat) && <button type="button" className="cp-cal-lapis" aria-label={`Editar ${plat.nome} na semana`} onClick={() => { setEditandoId(plat.id); setEditData({ ...plat }); }}><Edit2 size={15} aria-hidden /></button>}
+                        <span>{plat.diasPrazo === 0 ? "Sem prazo" : `+${plat.diasPrazo}d`}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+          ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
             {plataformasPorDia.map(({ dia, cor, plats }) => (
               <div key={dia} className="rounded-2xl overflow-hidden border"
@@ -359,7 +410,7 @@ export default function Calendario() {
                         </div>
 
                         {podeEditar(plat) && (
-                          <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
+                          <div className={visualPrime ? "flex gap-1 shrink-0" : "flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0"}>
                             <button
                               onClick={() => { setEditandoId(plat.id); setEditData({ ...plat }); }}
                               className="w-6 h-6 rounded-lg flex items-center justify-center text-white/30 hover:text-[#d4a017] hover:bg-[#d4a01710] transition-colors"
@@ -367,13 +418,13 @@ export default function Calendario() {
                             >
                               <Edit2 size={11} />
                             </button>
-                            <button
+                            {podeDeletar(plat) && <button
                               onClick={() => handleDeletar(plat.id)}
                               className="w-6 h-6 rounded-lg flex items-center justify-center text-white/20 hover:text-red-400 hover:bg-red-500/10 transition-colors"
                               title="Mover para lixeira"
                             >
                               <Trash2 size={11} />
-                            </button>
+                            </button>}
                           </div>
                         )}
                       </div>
@@ -414,6 +465,8 @@ export default function Calendario() {
               </p>
             </div>
           </div>
+
+          )}
 
           {/* Tabela completa (visão alternativa) */}
           <div className="rounded-2xl border overflow-hidden"
@@ -471,13 +524,13 @@ export default function Calendario() {
                             >
                               <Edit2 size={12} />
                             </button>
-                            <button
+                            {podeDeletar(plat) && <button
                               onClick={() => handleDeletar(plat.id)}
                               className="w-7 h-7 rounded-lg flex items-center justify-center border border-red-500/12 text-red-400/40 hover:text-red-400 hover:border-red-500/30 transition-colors"
                               style={{ background: "rgba(239,68,68,0.03)" }}
                             >
                               <Trash2 size={12} />
-                            </button>
+                            </button>}
                           </div>
                         ) : (
                           <div className="flex justify-end"><Lock size={12} className="text-white/15" /></div>
@@ -550,6 +603,7 @@ export default function Calendario() {
           onClick={() => { setEditandoId(null); setEditData(null); }}
         >
           <div className="rounded-2xl p-6 max-w-sm w-full space-y-4 relative border"
+            data-cal-editar={visualPrime || undefined}
             style={{
               background: "var(--card-bg-gradient)",
               borderColor: "var(--card-border-highlight)",
@@ -572,7 +626,7 @@ export default function Calendario() {
             <div className="space-y-3">
               <div>
                 <label className="text-[10px] font-bold uppercase tracking-wider text-white/40 block mb-1">Nome</label>
-                <input type="text" value={editData.nome}
+                <input type="text" aria-label={visualPrime ? "Nome da plataforma em edição" : undefined} value={editData.nome}
                   onChange={(e) => setEditData({ ...editData, nome: e.target.value.toUpperCase() })}
                   className={inputClass}
                 />

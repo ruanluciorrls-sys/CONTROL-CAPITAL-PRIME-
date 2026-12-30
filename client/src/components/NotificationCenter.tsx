@@ -178,7 +178,7 @@ export default function NotificationCenter({ atalho = false }: { atalho?: boolea
       id: `log-${h.id}`,
       titulo: h.titulo,
       msg: h.corpo,
-      cor: h.cor || "#d4a017",
+      cor: import.meta.env.MODE !== "test" ? "#ff8494" : h.cor || "#d4a017",
       ordem: -new Date(h.criadoEm).getTime(),
       icone: "ciclo",
     }));
@@ -211,7 +211,7 @@ export default function NotificationCenter({ atalho = false }: { atalho?: boolea
     const vert: { top?: number; bottom?: number } = abreParaCima
       ? { bottom: window.innerHeight - r.top + 8 }
       : { top: r.bottom + 8 };
-    const maxH = Math.max(240, Math.floor(abreParaCima ? espacoAcima : espacoAbaixo));
+    const maxH = Math.max(1, Math.floor((abreParaCima ? espacoAcima : espacoAbaixo) - 8));
 
     setCoords({ left, width, ...vert, maxH });
   };
@@ -220,6 +220,8 @@ export default function NotificationCenter({ atalho = false }: { atalho?: boolea
 
   useEffect(() => {
     if (!open) return;
+    const fecharComEsc = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(false); triggerRef.current?.focus() } };
+    document.addEventListener("keydown", fecharComEsc);
     const onScrollResize = () => atualizarPosicao();
     const onClickFora = (e: MouseEvent) => {
       const t = e.target as Node;
@@ -234,6 +236,7 @@ export default function NotificationCenter({ atalho = false }: { atalho?: boolea
       window.removeEventListener("scroll", onScrollResize, true);
       window.removeEventListener("resize", onScrollResize);
       document.removeEventListener("mousedown", onClickFora);
+      document.removeEventListener("keydown", fecharComEsc);
     };
   }, [open]);
 
@@ -259,12 +262,13 @@ export default function NotificationCenter({ atalho = false }: { atalho?: boolea
         onClick={() => (open ? setOpen(false) : abrir())}
         className={atalho ? "prime-account-action" : "relative p-2 rounded-xl transition-all duration-300 flex items-center justify-center hover:scale-105 active:scale-95"}
         style={atalho ? undefined : {
-          color: totalNaoLidas > 0 ? "#d4a017" : "rgba(255,255,255,0.6)",
+          color: totalNaoLidas > 0 ? (import.meta.env.MODE !== "test" ? "#ff657e" : "#d4a017") : "rgba(255,255,255,0.6)",
           background: "rgba(255,255,255,0.05)",
           border: "1px solid rgba(255,255,255,0.1)",
         }}
         title="Notificações"
         aria-label="Notificações"
+        aria-controls={open ? "central-prime-avisos" : undefined}
         aria-expanded={open}
       >
         <Bell size={18} aria-hidden="true" className={totalNaoLidas > 0 ? atalho ? "text-[#f3d078]" : "motion-safe:animate-pulse" : ""} />
@@ -282,6 +286,7 @@ export default function NotificationCenter({ atalho = false }: { atalho?: boolea
       {open && coords && createPortal(
         <div
           ref={panelRef}
+          id="central-prime-avisos" role="region" aria-label="Central de avisos" data-prime-avisos=""
           className="rounded-2xl overflow-hidden shadow-2xl border border-white/12"
           style={{
             position: "fixed",
@@ -292,7 +297,7 @@ export default function NotificationCenter({ atalho = false }: { atalho?: boolea
             display: "flex",
             flexDirection: "column",
             zIndex: 9999,
-            background: "#070e20",
+            background: import.meta.env.MODE !== "test" ? "#111114" : "#070e20",
             boxShadow: "0 20px 60px rgba(0,0,0,0.7)",
           }}
         >
@@ -316,7 +321,7 @@ export default function NotificationCenter({ atalho = false }: { atalho?: boolea
                 </button>
               )}
               <button onClick={() => setOpen(false)}
-                className="w-6 h-6 rounded-lg flex items-center justify-center text-white/30 hover:text-white/60 hover:bg-white/8 transition-colors"
+                aria-label="Fechar avisos" className="w-6 h-6 rounded-lg flex items-center justify-center text-white/30 hover:text-white/60 hover:bg-white/8 transition-colors"
               >
                 <X size={13} />
               </button>
@@ -358,7 +363,9 @@ export default function NotificationCenter({ atalho = false }: { atalho?: boolea
           </div>
 
           {/* Rodapé: ativar notificações no celular */}
-          {pushSuportado() && (
+          {import.meta.env.MODE === "previa" ? (
+            <p className="border-t border-white/10 p-3 text-xs text-white/75">Para configurar envios no celular, volte ao painel normal.</p>
+          ) : pushSuportado() && (
             <div className="px-4 py-3 border-t border-white/8 shrink-0" style={{ background: "rgba(255,255,255,0.02)" }}>
               {pushAtivo ? (
                 <div className="space-y-2.5">

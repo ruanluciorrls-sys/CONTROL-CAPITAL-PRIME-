@@ -3,7 +3,8 @@ import type { FormEvent, ReactNode } from "react";
 import type { inferRouterOutputs } from "@trpc/server";
 import { TRPCClientError } from "@trpc/client";
 import type { AppRouter } from "../../../server/routers";
-import { ArrowRight, ClipboardCheck, Coins, RotateCcw, Trash2, Users } from "lucide-react";
+import { CalendarDays, Check, Clock3, Plus, ClipboardCheck, Coins, RotateCcw, Trash2 } from "lucide-react";
+import "../previa/equipe.css";
 import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { useAcoesEquipeOperadores } from "@/contexts/AppContext";
@@ -51,10 +52,15 @@ function ValorResultado({ valor }: { valor: number }) {
     (valor < 0 ? "text-red-400" : valor > 0 ? "text-green-500" : "text-current")}>{dinheiro(valor)}</strong>;
 }
 
+function contarMetas(resumo: Resumo) {
+  const total = resumo.finalizadas + resumo.emAndamento + resumo.naoIniciadas;
+  return total === 1 ? "1 meta" : total + " metas";
+}
+
 function ResumoResultados({ resumo, gestor }: { resumo: Resumo; gestor?: boolean }) {
   const titulo = gestor ? "Resultado da equipe" : "Meu resultado";
   return <section aria-label={titulo}
-    className={painel + " grid items-center gap-4 border-[#d4a017]/30 bg-gradient-to-br from-[#14213b] to-[#090e1b] text-white md:grid-cols-2"}>
+    className={(gestor ? "cp-equipe-resumo " : "") + painel + " grid items-center gap-4 border-[#d4a017]/30 bg-gradient-to-br from-[#14213b] to-[#090e1b] text-white md:grid-cols-2"}>
     <div>
       <h3 className="text-sm font-black text-[#f3d078]">{titulo}</h3>
       <p className="mt-1 text-2xl sm:text-3xl"><span className="sr-only">Total: </span><ValorResultado valor={resumo.resultado} /></p>
@@ -78,19 +84,18 @@ function ResumoResultados({ resumo, gestor }: { resumo: Resumo; gestor?: boolean
 }
 
 export default function Operadores({ gestor }: { gestor: boolean }) {
+  if (gestor) return <PainelGestor />;
   return (
     <div className="mx-auto w-full max-w-7xl space-y-5">
-      <header className={painel + (gestor ? " border-[#d4a017]/35 bg-gradient-to-r from-[#101e38] to-[#0a1223] text-white" : " border-[#d4a017]/30")}>
+      <header className={painel + " border-[#d4a017]/30"}>
         <div className="flex items-center gap-3">
-          {gestor ? <Users className="text-[#d4a017]" /> : <ClipboardCheck className="text-[#d4a017]" />}
-          <h2 className="prime-page-heading text-2xl font-black">{gestor ? "Operadores" : "Metas recebidas"}</h2>
+          <ClipboardCheck className="text-[#d4a017]" />
+          <h2 className="prime-page-heading text-2xl font-black">Metas recebidas</h2>
           <span className="rounded-full border border-[#d4a017]/40 px-2 py-1 text-xs font-bold text-[#d4a017]">Piloto</span>
         </div>
-        <p className={"mt-2 text-sm " + (gestor ? "text-white/75" : "text-muted-foreground")}>
-          {gestor ? "Atribua metas e acompanhe os prazos e resultados salvos." : "Acesse as metas atribuídas a você, registre os ciclos e finalize seus relatórios."}
-        </p>
+        <p className="mt-2 text-sm text-muted-foreground">Acesse as metas atribuídas a você, registre os ciclos e finalize seus relatórios.</p>
       </header>
-      {gestor ? <PainelGestor /> : <PainelOperador />}
+      <PainelOperador />
     </div>
   );
 }
@@ -104,7 +109,9 @@ function PainelGestor() {
   const [selecionada, setSelecionada] = useState("");
   const [filtro, setFiltro] = useState<FiltroMetasOperador>("todas");
   const [busca, setBusca] = useState("");
-  const [operadorFiltro, setOperadorFiltro] = useState("");
+  const [operadorEscolhido, setOperadorFiltro] = useState<string>();
+  const cadastroRef = useRef<HTMLElement>(null);
+  const envioRef = useRef<HTMLDivElement>(null);
   const [mostrarDesvinculados, setMostrarDesvinculados] = useState(false);
   const relatorioRef = useRef<HTMLDivElement>(null);
   const acompanhamentoRef = useRef<HTMLElement>(null);
@@ -118,10 +125,12 @@ function PainelGestor() {
     if (grupo) grupo.push(meta);
     else metasPorPessoa.set(meta.operadorId, [meta]);
   }
-  const metasDoFiltro = operadorFiltro ? metasPorPessoa.get(Number(operadorFiltro)) ?? [] : metas;
-  const visiveis = filtrarMetasOperador(metasDoFiltro, filtro, busca);
   const ativas = pessoas.filter(pessoa => pessoa.ativo);
   const desvinculadas = pessoas.filter(pessoa => !pessoa.ativo);
+  const operadorFiltro = operadorEscolhido ?? String(ativas[0]?.id ?? "");
+  const pessoaAtual = pessoasPorId.get(Number(operadorFiltro));
+  const metasDoFiltro = operadorFiltro ? metasPorPessoa.get(Number(operadorFiltro)) ?? [] : metas;
+  const visiveis = filtrarMetasOperador(metasDoFiltro, filtro, busca);
   const metaAtual = metas.find(meta => meta.id === selecionada);
   function selecionarOperador(valor: string) {
     setSelecionada("");
@@ -153,34 +162,85 @@ function PainelGestor() {
     } catch (e) { erro(e); }
   }
 
-  return <>
-    {equipe.data && <ResumoResultados resumo={resumirMetasOperador(metas)} gestor />}
-    {ativas.length > 0 && <section className={painel + " space-y-3"} aria-label="Resultados por operador">
-      <h3 className="font-bold">Resultados por operador</h3>
-      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-        {ativas.map(pessoa => {
-          const resumo = resumirMetasOperador(metasPorPessoa.get(pessoa.id) ?? []);
-          const nome = pessoa.nome || pessoa.email || "Operador";
-          return <button key={pessoa.id} type="button" aria-label={"Ver metas de " + nome}
-            className="min-h-11 rounded-xl border border-border bg-background/50 p-3 text-left hover:bg-muted"
-            onClick={() => {
-              selecionarOperador(String(pessoa.id));
-              setFiltro("todas");
-              setBusca("");
-              acompanhamentoRef.current?.scrollIntoView?.({ block: "start" });
-            }}>
-            <span className="flex items-center justify-between gap-2">
-              <b className="min-w-0 break-words text-sm">{nome}</b><ArrowRight size={15} className="shrink-0 text-[#d4a017]" />
-            </span>
-            <span className="block pt-1 text-lg"><ValorResultado valor={resumo.resultado} /></span>
-            <span className="block text-xs text-muted-foreground">{resumo.finalizadas === 1 ? "1 meta finalizada" : resumo.finalizadas + " metas finalizadas"}</span>
-            <span className="block pt-1 text-xs font-semibold text-[#d4a017]">Minha parte: {dinheiro(resumo.participacao)}</span>
-          </button>;
-        })}
+  return <div className="cp-equipe mx-auto w-full max-w-7xl space-y-5">
+    <div className="cp-equipe-topo">
+      <h2 className="prime-page-heading text-3xl font-black">Operadores</h2>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={botao} onClick={() => cadastroRef.current?.focus()}>Gerenciar equipe</button>
+        <button type="button" className={destaque + " gap-1"} onClick={() => envioRef.current?.focus()}>
+          <Plus size={16} aria-hidden="true" /> Nova meta
+        </button>
       </div>
-    </section>}
+    </div>
+    <div className="cp-equipe-grade">
+      <div className="min-w-0">
+        <section className="cp-equipe-lista" aria-label="Resultados por operador">
+          <h3>Equipe ativa</h3>
+          {equipe.data && !ativas.length && <p>Vincule um operador para começar.</p>}
+          <div>
+            {ativas.map(pessoa => {
+              const resumo = resumirMetasOperador(metasPorPessoa.get(pessoa.id) ?? []);
+              const nome = pessoa.nome || pessoa.email || "Operador";
+              return <button key={pessoa.id} type="button" aria-label={"Ver metas de " + nome}
+                aria-pressed={operadorFiltro === String(pessoa.id)}
+                onClick={() => {
+                  selecionarOperador(String(pessoa.id));
+                  setFiltro("todas");
+                  setBusca("");
+                  acompanhamentoRef.current?.scrollIntoView?.({ block: "nearest" });
+                }}>
+                <span className="cp-equipe-icone" aria-hidden="true">{Array.from(nome.trim())[0]?.toUpperCase()}</span>
+                <span className="min-w-0">
+                  <b>{nome}</b>
+                  <small>{contarMetas(resumo)} · {resumo.finalizadas === 1 ? "1 finalizada" : resumo.finalizadas + " finalizadas"}</small>
+                  <small>Minha parte: {dinheiro(resumo.participacao)}</small>
+                </span>
+                <ValorResultado valor={resumo.resultado} />
+              </button>;
+            })}
+          </div>
+        </section>
+        {equipe.data && <ResumoResultados resumo={resumirMetasOperador(metas)} gestor />}
+      </div>
+      <section className="cp-equipe-metas space-y-3" ref={acompanhamentoRef} aria-label="Acompanhamento">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-xl font-black">{pessoaAtual ? "Metas de " + (pessoaAtual.nome || pessoaAtual.email) : "Metas da equipe"}</h3>
+          <select aria-label="Filtrar por operador" className={campo + " sm:w-auto max-w-full"} value={operadorFiltro} onChange={e => selecionarOperador(e.target.value)}>
+            <option value="">Todos os operadores</option>
+            {ativas.map(pessoa => <option key={pessoa.id} value={pessoa.id}>{pessoa.nome || pessoa.email}</option>)}
+            {desvinculadas.length > 0 && <optgroup label="Histórico dos desvinculados">
+              {desvinculadas.map(pessoa => <option key={pessoa.id} value={pessoa.id}>{pessoa.nome || pessoa.email}</option>)}
+            </optgroup>}
+          </select>
+        </div>
+        {equipe.isPending && <p role="status">Carregando equipe...</p>}
+        {equipe.isError && <p role="alert">Não foi possível atualizar a equipe. <button className={botao} onClick={() => void equipe.refetch()}>Tentar novamente</button></p>}
+        {equipe.data && <FiltrosMetasOperador metas={metasDoFiltro} filtro={filtro} onFiltro={setFiltro} busca={busca} onBusca={setBusca} gestor visiveis={visiveis.length} />}
+        {filtro === "lixeira" && <p className="text-sm text-muted-foreground">As metas na lixeira não aparecem para o operador nem entram nos totais. Você pode restaurá-las a qualquer momento.</p>}
+        {equipe.data && !visiveis.length && <p className="text-sm text-muted-foreground">
+          {filtro === "lixeira" && !metasDoFiltro.some(meta => meta.lixeiraEm) ? "A lixeira está vazia." : "Nenhuma meta neste filtro."}
+        </p>}
+        <div className="cp-equipe-linhas">
+          {visiveis.map(meta => <Cartao key={meta.id} meta={meta} pessoa={operadorFiltro ? null : pessoasPorId.get(meta.operadorId)?.nome}
+            acordo={meta.acordo ?? null}
+            acao={<div className="flex flex-wrap gap-2">
+              <button type="button" className={botao + " grow"} aria-expanded={meta.id === selecionada}
+                onClick={() => setSelecionada(meta.id === selecionada ? "" : meta.id)}>
+                {meta.lixeiraEm ? "Ver relatório" : "Acompanhar relatório"}
+              </button>
+              <button type="button" disabled={acoes.alterarLixeira.isPending} onClick={() => void alterarLixeira(meta)}
+                aria-label={meta.lixeiraEm ? "Restaurar" : "Mover para a lixeira"} title={meta.lixeiraEm ? "Restaurar" : "Mover para a lixeira"}
+                className={botao + " px-3 text-red-400"}>
+                {meta.lixeiraEm ? <RotateCcw size={16} aria-hidden="true" /> : <Trash2 size={16} aria-hidden="true" />}
+              </button>
+            </div>} />)}
+        </div>
+      </section>
+    </div>
+    {metaAtual && <div ref={relatorioRef}><AcompanharMeta key={metaAtual.id} id={metaAtual.id} naLixeira={Boolean(metaAtual.lixeiraEm)}
+      editarAcompanhamento={acoes.editarAcompanhamento} liberarEdicao={acoes.liberarEdicao} onFechar={() => setSelecionada("")} /></div>}
     <div className="grid items-start gap-4 lg:grid-cols-2">
-      <section className={painel + " space-y-3"}>
+      <section tabIndex={-1} ref={cadastroRef} className={painel + " space-y-3"}>
         <h3 className="font-bold">Cadastrar operador</h3>
         <p className="text-sm text-muted-foreground">Use o e-mail de uma conta comum já criada no Painel Admin. O acesso aparece no próximo login ou atualização da página.</p>
         <button className={botao} onClick={() => navigateToTab("admin")}>Abrir Painel Admin</button>
@@ -216,45 +276,10 @@ function PainelGestor() {
           </div>)}
         </div>}
       </section>
-      <EnviarMeta pessoas={ativas} acao={acoes.enviar} />
+      <div className="min-w-0" ref={envioRef} tabIndex={-1}><EnviarMeta pessoas={ativas} acao={acoes.enviar} /></div>
     </div>
-    <section className={painel + " space-y-3"} ref={acompanhamentoRef}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div><h3 className="font-bold">Acompanhamento</h3><p className="text-xs text-muted-foreground">Abra um relatório para acompanhar os lançamentos e a digitação do operador.</p></div>
-        <select aria-label="Filtrar por operador" className={campo + " sm:w-auto"} value={operadorFiltro} onChange={e => selecionarOperador(e.target.value)}>
-          <option value="">Todos os operadores</option>
-          {ativas.map(pessoa => <option key={pessoa.id} value={pessoa.id}>{pessoa.nome || pessoa.email}</option>)}
-          {desvinculadas.length > 0 && <optgroup label="Histórico dos desvinculados">
-            {desvinculadas.map(pessoa => <option key={pessoa.id} value={pessoa.id}>{pessoa.nome || pessoa.email}</option>)}
-          </optgroup>}
-        </select>
-      </div>
-      {equipe.isPending && <p role="status">Carregando equipe...</p>}
-      {equipe.isError && <p role="alert">Não foi possível atualizar a equipe. <button className={botao} onClick={() => void equipe.refetch()}>Tentar novamente</button></p>}
-      {equipe.data && <FiltrosMetasOperador metas={metasDoFiltro} filtro={filtro} onFiltro={setFiltro} busca={busca} onBusca={setBusca} gestor visiveis={visiveis.length} />}
-      {filtro === "lixeira" && <p className="text-sm text-muted-foreground">As metas na lixeira não aparecem para o operador nem entram nos totais. Você pode restaurá-las a qualquer momento.</p>}
-      {equipe.data && !visiveis.length && <p className="text-sm text-muted-foreground">
-        {filtro === "lixeira" && !metasDoFiltro.some(meta => meta.lixeiraEm) ? "A lixeira está vazia." : "Nenhuma meta neste filtro."}
-      </p>}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {visiveis.map(meta => <Cartao key={meta.id} meta={meta} pessoa={pessoasPorId.get(meta.operadorId)?.nome}
-          participacao={calcularParticipacaoOperador(meta.resultado, meta.acordo)}
-          acao={<div className="flex flex-wrap gap-2">
-            <button type="button" className={botao + " grow"} aria-expanded={meta.id === selecionada}
-              onClick={() => setSelecionada(meta.id === selecionada ? "" : meta.id)}>
-              {meta.lixeiraEm ? "Ver relatório" : "Acompanhar relatório"}
-            </button>
-            <button type="button" disabled={acoes.alterarLixeira.isPending} onClick={() => void alterarLixeira(meta)}
-              className={botao + (meta.lixeiraEm ? " grow gap-2" : " grow gap-2 text-red-400")}>
-              {meta.lixeiraEm ? <><RotateCcw size={15} aria-hidden="true" /> Restaurar</> : <><Trash2 size={15} aria-hidden="true" /> Mover para a lixeira</>}
-            </button>
-          </div>} />)}
-      </div>
-    </section>
-    {metaAtual && <div ref={relatorioRef}><AcompanharMeta key={metaAtual.id} id={metaAtual.id} naLixeira={Boolean(metaAtual.lixeiraEm)}
-      editarAcompanhamento={acoes.editarAcompanhamento} liberarEdicao={acoes.liberarEdicao} onFechar={() => setSelecionada("")} /></div>}
     {confirmEl}
-  </>;
+  </div>;
 }
 
 function EnviarMeta({ pessoas, acao }: { pessoas: Saidas["equipe"]["pessoas"]; acao: Acoes["enviar"] }) {
@@ -313,29 +338,62 @@ function EnviarMeta({ pessoas, acao }: { pessoas: Saidas["equipe"]["pessoas"]; a
   </form>;
 }
 
-function Cartao({ meta, pessoa, acao, participacao }: { meta: MetaRecebida; pessoa?: string | null; acao: ReactNode; participacao?: number | null }) {
+function Cartao({ meta, pessoa, acao, acordo }: { meta: MetaRecebida; pessoa?: string | null; acao: ReactNode; acordo?: Meta["acordo"] }) {
   const dias = diasAtePrazo(meta.prazo, diaBrasil());
   const avisoPrazo = meta.lixeiraEm || meta.status === "finalizada" ? "" :
     dias < 0 ? " · Atrasada" : dias === 0 ? " · Vence hoje" : dias <= 2 ? " · Vence em " + dias + (dias === 1 ? " dia" : " dias") : "";
+  const detalhes = <>
+    <p className="break-words text-sm text-muted-foreground">{meta.plataforma}{pessoa ? " · " + pessoa : ""} · {meta.quantidade == null ? "Recarga" : "CPA"}</p>
+    <p className={"text-sm " + (avisoPrazo ? "font-bold text-amber-500" : "")}>Prazo: {dataBR(meta.prazo)}{avisoPrazo}</p>
+    <p className="text-sm">Alvo: <b>{dinheiro(meta.alvo)}</b>{meta.quantidade !== null && " · " + meta.quantidade + " depósitos"}</p>
+    <p className="text-sm">Depositado: <b>{dinheiro(meta.depositado)}</b>{meta.quantidade !== null && " · " + meta.depositos + " de " + meta.quantidade}</p>
+    <p className="text-sm">Resultado: <b className={meta.resultado >= 0 ? "text-green-500" : "text-red-400"}>{dinheiro(meta.resultado)}</b></p>
+    <p className="text-sm">Salário combinado: <b>{dinheiro(meta.salario)}</b></p>
+    <p className="text-xs text-muted-foreground">{meta.lixeiraEm ? "Na lixeira desde: " + quando(meta.lixeiraEm) : "Última atividade: " + quando(meta.atualizadaEm)}</p>
+  </>;
+  const edicao = <>
+    {!meta.lixeiraEm && meta.pedidoEdicaoEm && <p className="text-sm font-bold text-amber-500">Edição solicitada</p>}
+    {!meta.lixeiraEm && meta.status === "andamento" && meta.edicaoLiberadaEm && <p className="text-sm font-bold text-emerald-400">Edição liberada</p>}
+  </>;
+  if (acordo !== undefined) {
+    const participacao = calcularParticipacaoOperador(meta.resultado, acordo);
+    const finalizada = meta.status === "finalizada";
+    const Icone = finalizada ? Check : meta.status === "andamento" ? Clock3 : CalendarDays;
+    return <article>
+      <div className="cp-equipe-linha">
+        <span className="cp-equipe-icone"><Icone size={16} aria-hidden="true" /></span>
+        <div className="min-w-0">
+          <h4 className="font-extrabold">{meta.nome}</h4>
+          <small>{meta.lixeiraEm ? "Na lixeira · " : ""}{statusTexto[meta.status]}</small>
+          {pessoa && <small> · {pessoa}</small>}
+          {edicao}
+        </div>
+        {finalizada ? <ValorResultado valor={meta.resultado} /> :
+          <span className="cp-equipe-prazo">Até {dataBR(meta.prazo)}{avisoPrazo}</span>}
+      </div>
+      <div className="cp-equipe-acoes">
+        <details>
+          <summary>Detalhes da meta</summary>
+          <div className="space-y-1 pb-2">{detalhes}</div>
+        </details>
+        {acao}
+      </div>
+      <div className="cp-equipe-parte">
+        <span>{finalizada ? "Minha parte" : "Minha parte estimada"}</span>
+        {participacao === null ? <b>Sem acordo</b> : <ValorResultado valor={participacao} />}
+      </div>
+      {acordo && <small>Acordo de {(acordo.percentual / 100).toLocaleString("pt-BR")}% sobre
+        {acordo.base === "sobra" ? " a sobra de " + dinheiro(acordo.sobra) : " o resultado positivo"}. Não representa pagamento recebido.</small>}
+    </article>;
+  }
   return <article className="grid content-start gap-2 rounded-xl border border-border bg-background/50 p-3">
     <div className="flex flex-wrap items-baseline justify-between gap-2">
       <h4 className="min-w-0 break-words font-bold">{meta.nome}</h4><span className="text-xs font-bold text-[#d4a017]">
         {meta.lixeiraEm ? "Na lixeira · " : ""}{statusTexto[meta.status]}
       </span>
     </div>
-    <p className="break-words text-sm text-muted-foreground">{meta.plataforma}{pessoa ? " · " + pessoa : ""} · {meta.quantidade == null ? "Recarga" : "CPA"}</p>
-    <p className={"text-sm " + (avisoPrazo ? "font-bold text-amber-500" : "")}>Prazo: {dataBR(meta.prazo)}{avisoPrazo}</p>
-    <p className="text-sm">Alvo: <b>{dinheiro(meta.alvo)}</b>{meta.quantidade !== null && " · " + meta.quantidade + " depósitos"}</p>
-    <p className="text-sm">Depositado: <b>{dinheiro(meta.depositado)}</b>{meta.quantidade !== null && " · " + meta.depositos + " de " + meta.quantidade}</p>
-    <p className="text-sm">Resultado: <b className={meta.resultado >= 0 ? "text-green-500" : "text-red-400"}>{dinheiro(meta.resultado)}</b></p>
-    {participacao !== undefined && <p className="rounded-lg border border-[#d4a017]/25 bg-[#d4a017]/5 px-2 py-1.5 text-sm">
-      {meta.status === "finalizada" ? "Minha parte" : "Minha parte estimada"}: {participacao === null
-        ? <b className="text-amber-500">Sem acordo</b> : <ValorResultado valor={participacao} />}
-    </p>}
-    <p className="text-sm">Salário combinado: <b>{dinheiro(meta.salario)}</b></p>
-    <p className="text-xs text-muted-foreground">{meta.lixeiraEm ? "Na lixeira desde: " + quando(meta.lixeiraEm) : "Última atividade: " + quando(meta.atualizadaEm)}</p>
-    {!meta.lixeiraEm && meta.pedidoEdicaoEm && <p className="text-sm font-bold text-amber-500">Edição solicitada</p>}
-    {!meta.lixeiraEm && meta.status === "andamento" && meta.edicaoLiberadaEm && <p className="text-sm font-bold text-emerald-400">Edição liberada</p>}
+    {detalhes}
+    {edicao}
     {acao}
   </article>;
 }

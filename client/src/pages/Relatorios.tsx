@@ -1,3 +1,4 @@
+import { visualPrime } from "@/previa/modo";
 import { useApp } from "@/contexts/AppContext";
 import { trpc } from "@/lib/trpc";
 import { Plus, Trash2, Copy, Clock, ChevronDown, X, Check, CheckCircle2, Circle, CheckCheck, Tag, ArrowLeft, ArrowRight, ArrowUp, ArrowDown, ListOrdered, Ellipsis, Search } from "lucide-react";
@@ -16,6 +17,12 @@ import { moedaRelatorio, normalizarBuscaRelatorio, prazoDeRelatorio, progressoRe
 import { montanteDaOperacao, salarioRecargaValido } from "@shared/recarga";
 import type { RelatorioData } from "@/lib/types";
 
+if (visualPrime) void import("@/previa/operacao.css");
+
+function sinalDoResultado(valor: number, oculto: boolean) {
+  if (!visualPrime || oculto) return undefined;
+  return valor > 0 ? "lucro" : valor < 0 ? "prejuizo" : "neutro";
+}
 const ULTIMO_RELATORIO_KEY = "capital-prime:ultimo-relatorio";
 const NOVO_RELATORIO_VAZIO = { casaId: "", agente: "", salario: "" };
 const PRAZO_ETIQUETAS = {
@@ -82,11 +89,12 @@ function RelatorioCard({
   const resultadoTexto = ocultarValores ? "Valor oculto" : `${lucroTotal >= 0 ? "+" : ""}${moedaRelatorio.format(lucroTotal)}`;
 
   return (
-    <article
+    <article data-cpa={visualPrime ? "cartao" : undefined} data-destaque={visualPrime && (checked || isSelected) ? true : undefined}
       aria-label={nome}
       onClick={e => selectMode && onToggleCheck ? onToggleCheck(e) : onSelect()}
       className={`relative cursor-pointer rounded-2xl transition-colors ${compacto ? "p-3 md:p-4" : "p-4 md:p-5"}`}
       style={{
+        ...(visualPrime ? { "--cp-rel-cor": accent } : {}),
         backgroundColor: "#0c1524",
         backgroundImage: `linear-gradient(145deg, color-mix(in srgb, ${accent} 40%, #070e20), color-mix(in srgb, ${accent} 22%, #070e20))`,
         border: `1px solid ${checked || isSelected ? "#d4a017" : `color-mix(in srgb, ${accent} 55%, #070e20)`}`,
@@ -146,17 +154,17 @@ function RelatorioCard({
           {prazoDate && <span>Prazo: {prazoDate}{countdown && estadoPrazo !== "atrasado" ? ` · ${countdown}` : ""}</span>}
         </div>
         {progresso && metaRecarga != null ? (
-          <div className="mb-3 rounded-xl border border-emerald-400/25 bg-emerald-950/55 p-3 text-emerald-200">
+          <div data-cpa={visualPrime ? "meta" : undefined} className="mb-3 rounded-xl border border-emerald-400/25 bg-emerald-950/55 p-3 text-emerald-200">
             <p className="text-xs font-semibold">Montante a atingir</p>
             <p className="break-words text-2xl font-black md:text-3xl">{ocultarValores ? "Valor oculto" : moedaRelatorio.format(metaRecarga)}</p>
             {!ocultarValores && <>
               <progress className="h-1.5 w-full accent-emerald-400" aria-label="Progresso da recarga" value={progresso.percentual} max={100} />
               <p className="mt-1 text-xs text-white/85">{moedaRelatorio.format(progresso.realizado)} lançados · faltam {moedaRelatorio.format(progresso.falta)}</p>
-              <p className="mt-1 text-xs text-white/75">Resultado: {resultadoTexto}</p>
+              <p data-resultado={sinalDoResultado(lucroTotal, ocultarValores)} className="mt-1 text-xs text-white/75">Resultado: {resultadoTexto}</p>
             </>}
           </div>
         ) : (
-          <div className={`mb-3 rounded-xl border bg-black/25 p-3 ${ocultarValores ? "border-white/15 text-white/90" : lucroTotal >= 0 ? "border-emerald-400/25 text-[#4ade80]" : "border-red-400/25 text-[#f87171]"}`}>
+          <div data-resultado={sinalDoResultado(lucroTotal, ocultarValores)} className={`mb-3 rounded-xl border bg-black/25 p-3 ${ocultarValores ? "border-white/15 text-white/90" : lucroTotal >= 0 ? "border-emerald-400/25 text-[#4ade80]" : "border-red-400/25 text-[#f87171]"}`}>
             <p className="text-xs font-semibold">Resultado</p>
             <p className="break-words text-2xl font-black md:text-3xl">{resultadoTexto}</p>
           </div>
@@ -748,7 +756,7 @@ export default function Relatorios() {
   return (
     <div className="space-y-4 md:space-y-8">
       {/* Abas de Navegação */}
-      <div className="flex gap-1 p-1 rounded-xl border border-white/10 w-fit max-w-full overflow-x-auto"
+      <div data-cpa={visualPrime ? "abas" : undefined} className="flex gap-1 p-1 rounded-xl border border-white/10 w-fit max-w-full overflow-x-auto"
         style={{ background: "rgba(255,255,255,0.03)" }}
       >
         {[
@@ -757,7 +765,7 @@ export default function Relatorios() {
           { id: "reembolso-hist", label: `Histórico de Reembolso (${relatoriosReembolsoHist.length})` },
           { id: "lixeira", label: `Lixeira (${relatoriosLixeira.length})` },
         ].map((tab) => (
-          <button key={tab.id} onClick={() => setActiveTab(tab.id as any)}
+          <button aria-pressed={visualPrime ? activeTab === tab.id : undefined} key={tab.id} onClick={() => setActiveTab(tab.id as any)}
             className="shrink-0 px-5 py-2 rounded-lg text-xs font-bold transition-all whitespace-nowrap"
             style={activeTab === tab.id ? {
               background: "linear-gradient(135deg, #d4a017, #f59e0b)",
@@ -773,7 +781,7 @@ export default function Relatorios() {
         isVisible ? "page-transition-enter" : "page-transition-exit"
       }`}>
         {(relatoriosAtivos.length > 0 || relatoriosReembolso.length > 0 || ocultarValores) && (
-          <div className="mb-4 flex flex-wrap items-center gap-2">
+          <div data-cpa={visualPrime ? "atalhos" : undefined} className="mb-4 flex flex-wrap items-center gap-2">
             <button type="button" aria-pressed={ocultarValores} onClick={() => setOcultarValores(v => !v)}
               className="min-h-11 rounded-lg border border-white/15 bg-white/5 px-3 text-xs font-bold text-white/85 hover:bg-white/10">
               {ocultarValores ? "Mostrar valores" : "Ocultar valores"}
@@ -927,8 +935,8 @@ export default function Relatorios() {
 
             {/* Lista de Relatórios */}
             {relatoriosAtivos.length > 0 && (
-              <div className="rounded-2xl p-5 border border-white/8" style={{ background: "rgba(255,255,255,0.02)" }}>
-                <div className="flex items-center justify-between mb-5 gap-2 flex-wrap">
+              <div data-cpa={visualPrime ? "lista" : undefined} className="rounded-2xl p-5 border border-white/8" style={{ background: "rgba(255,255,255,0.02)" }}>
+                <div data-cpa={visualPrime ? "cabecalho" : undefined} className="flex items-center justify-between mb-5 gap-2 flex-wrap">
                   <h3 className="text-sm font-black text-white/70 uppercase tracking-wider">Relatórios Criados</h3>
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-bold text-white/65">{filtrando ? `${relatoriosVisiveis.length} de ${relatoriosAtivos.length}` : `${relatoriosAtivos.length} ativo(s)`}</span>
@@ -955,7 +963,8 @@ export default function Relatorios() {
                   </div>
                 </div>
 
-                <div className="mb-4 flex flex-wrap items-center gap-2">
+                <div data-cpa={visualPrime ? "filtros" : undefined} className="mb-4 flex flex-wrap items-center gap-2">
+                  {visualPrime && <Search aria-hidden="true" size={18} />}
                   <input type="search" aria-label="Buscar casa ou agente" placeholder="Buscar casa ou agente"
                     value={busca} onChange={e => setBusca(e.target.value)}
                     disabled={mostrarSetasRelatorios || selectMode}
@@ -987,7 +996,7 @@ export default function Relatorios() {
 
                 {/* Barra de ação em massa */}
                 {selectMode && (
-                  <div className="flex items-center justify-between gap-3 mb-4 p-3 rounded-xl flex-wrap"
+                  <div data-cpa={visualPrime ? "lote" : undefined} className="flex items-center justify-between gap-3 mb-4 p-3 rounded-xl flex-wrap"
                     style={{ background: "rgba(212,160,23,0.08)", border: "1px solid rgba(212,160,23,0.25)" }}
                   >
                     <span className="text-xs font-bold text-white/70">
@@ -1106,7 +1115,7 @@ export default function Relatorios() {
 
         {renderedTab === "reembolso" && (
           <div className="space-y-4">
-            <div className="rounded-2xl p-4 border border-orange-400/20" style={{ background: "rgba(251,146,60,0.06)" }}>
+            <div data-cpa={visualPrime ? "pendentes" : undefined} className="rounded-2xl p-4 border border-orange-400/20" style={{ background: "rgba(251,146,60,0.06)" }}>
               <p className="text-[10px] font-black uppercase tracking-widest text-orange-300/60">Relatórios em reembolso</p>
               <p className="text-2xl font-black text-orange-300">{relatoriosReembolso.length}</p>
             </div>
@@ -1118,10 +1127,10 @@ export default function Relatorios() {
                   const nome = `${getCasaNome(rel.casaId).replace(/[\s-]+$/, "").trim()}${rel.agente ? `-${rel.agente}` : ""}`;
                   const lucro = calculateTotalResultado(rel.rows, rel.cooperacao);
                   return (
-                    <div key={rel.id} className="rounded-2xl p-4 border border-orange-400/25 flex flex-col" style={{ background: "rgba(251,146,60,0.05)" }}>
+                    <div data-cpa={visualPrime ? "pendente" : undefined} key={rel.id} className="rounded-2xl p-4 border border-orange-400/25 flex flex-col" style={{ background: "rgba(251,146,60,0.05)" }}>
                       <p className="text-[10px] font-black uppercase tracking-wider text-orange-300/70">Atenção: reembolso pendente</p>
                       <h4 className="text-base font-black text-white mt-1 truncate">{nome}</h4>
-                      <p className="text-xs mt-1" style={{ color: ocultarValores ? undefined : lucro >= 0 ? "#4ade80" : "#f87171" }}>Resultado: {ocultarValores ? "Valor oculto" : moedaRelatorio.format(lucro)}</p>
+                      <p data-resultado={sinalDoResultado(lucro, ocultarValores)} className="text-xs mt-1" style={{ color: ocultarValores ? undefined : lucro >= 0 ? "#4ade80" : "#f87171" }}>Resultado: {ocultarValores ? "Valor oculto" : moedaRelatorio.format(lucro)}</p>
                       <div className="flex gap-2 mt-4">
                         <button onClick={() => { updateRelatorio(rel.id, { reembolso: null }); toast.success("Voltou pra ativo ↩️"); }}
                           className="flex-1 px-3 py-2 rounded-xl text-xs font-bold border border-white/12 text-white/70 hover:bg-white/5 transition-colors">↩️ Voltar</button>
@@ -1173,7 +1182,7 @@ export default function Relatorios() {
                   .map((rel) => {
                     const nome = `${getCasaNome(rel.casaId).replace(/[\s-]+$/, "").trim()}${rel.agente ? `-${rel.agente}` : ""}`;
                     return (
-                      <div key={rel.id} className="rounded-2xl p-4 border border-emerald-400/20 flex flex-col" style={{ background: "rgba(74,222,128,0.05)" }}>
+                      <div data-cpa={visualPrime ? "historico" : undefined} key={rel.id} className="rounded-2xl p-4 border border-emerald-400/20 flex flex-col" style={{ background: "rgba(74,222,128,0.05)" }}>
                         <p className="text-[10px] font-black uppercase tracking-wider text-emerald-300/70">✅ Reembolso concluído</p>
                         <h4 className="text-base font-black text-white mt-1 truncate">{nome}</h4>
                         {(rel as any).reembolsadoEm && <p className="text-xs text-white/40 mt-0.5">em {new Date((rel as any).reembolsadoEm).toLocaleDateString("pt-BR")}</p>}
@@ -1189,7 +1198,7 @@ export default function Relatorios() {
         )}
 
         {renderedTab === "lixeira" && (
-          <div className="space-y-6">
+          <div data-cpa={visualPrime ? "lixeira" : undefined} className="space-y-6">
             <div className="flex items-center justify-between">
               <h2 className="text-2xl font-bold text-foreground dark:text-white">Lixeira</h2>
               {relatoriosLixeira.length > 0 && (

@@ -1,3 +1,4 @@
+import { acessoCaktoPermitido } from "../../shared/acesso-assinatura";
 import { COOKIE_NAME, ONE_YEAR_MS } from "@shared/const";
 import { ForbiddenError } from "@shared/_core/errors";
 import { parse as parseCookieHeader } from "cookie";
@@ -114,7 +115,7 @@ class SDKServer {
       throw ForbiddenError("User not found");
     }
 
-    if (!user.isActive) {
+    if (!user.isActive || !acessoCaktoPermitido({...user, assinaturaCakto:user.loginMethod==="cakto"})) {
       throw ForbiddenError("User account is deactivated");
     }
 

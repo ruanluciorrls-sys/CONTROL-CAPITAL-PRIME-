@@ -24,6 +24,7 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider, useTheme } from "./contexts/ThemeContext";
 import "./prime-motion.css";
 import "./prime-identity.css";
+import { emPrevia, visualPrime } from "./previa/modo";
 
 // Páginas carregadas sob demanda (code-splitting) — deixa a 1ª carga mais leve
 const Dashboard = lazy(() => import("@/pages/Dashboard"));
@@ -109,9 +110,14 @@ function AppContent() {
   const ambient = usePrimeAmbient();
   const podeGerirOperadores = user?.isPrimaryAdmin === true && user.operadoresVisiveis !== false;
   const podeUsarAreaOperador = user?.podeUsarAreaOperador === true;
-  const podeVerRanking = user?.isPrimaryAdmin === true;
+  const podeVerRanking = !visualPrime && user?.isPrimaryAdmin === true;
+  const menu = visualPrime ? publicTabs.flatMap(tab => {
+    if (tab.id === "blogueiros-bonus" || tab.id === "slots") return [];
+    if (tab.id !== "gerenciar-casas") return [tab];
+    return [tab, { ...publicTabs.find(t => t.id === "blogueiros-bonus")!, group: tab.group }];
+  }) : publicTabs;
   const tabs = [
-    ...publicTabs.flatMap(tab => tab.id === "dashboard" && podeVerRanking ? [tab, rankingTab] : [tab]),
+    ...menu.flatMap(tab => tab.id === "dashboard" && podeVerRanking ? [tab, rankingTab] : [tab]),
     ...(podeGerirOperadores ? [operadoresTab] : []),
     ...(podeUsarAreaOperador ? [metasRecebidasTab] : []),
     ...(canUseAdmin ? [adminTab] : []),
@@ -121,7 +127,12 @@ function AppContent() {
     localStorage.setItem("lastActiveTab", activeTab);
   }, [activeTab]);
 
+  useEffect(() => {
+    if (visualPrime && (activeTab === "ranking" || activeTab === "slots")) setActiveTab("dashboard");
+  }, [activeTab]);
+
   const handleTabChange = (tabId: string) => {
+    if (visualPrime && (tabId === "ranking" || tabId === "slots")) return;
     setActiveTab(tabId);
   };
 
@@ -143,7 +154,7 @@ function AppContent() {
       case "chaves-pix": return <ChavesPix />;
       case "calendario": return <Calendario />;
       case "editar-dados": return <EditarDados />;
-      case "slots": return <Slots />;
+      case "slots": return visualPrime ? dashboard : <Slots />;
       case "operadores": return podeGerirOperadores ? <Operadores gestor /> : dashboard;
       case "metas-recebidas": return podeUsarAreaOperador ? <Operadores gestor={false} /> : dashboard;
       case "admin": return canUseAdmin ? <AdminPanel /> : dashboard;
@@ -171,10 +182,11 @@ function AppContent() {
   }
 
   if (!isAuthenticated || !user) return null;
+  if (emPrevia && user.isPrimaryAdmin !== true) return <p role="alert">Prévia restrita ao administrador principal.</p>;
 
   return (
     <div className="prime-shell relative min-h-screen bg-background flex flex-col md:flex-row w-full" data-ambient-paused={ambient.paused}>
-      <PrimeAtmosphere fundo={state.fundoUrl} paused={ambient.paused} forceMotion={ambient.forceMotion} />
+      <PrimeAtmosphere meteoros={visualPrime && activeTab === "dashboard"} fundo={state.fundoUrl} paused={ambient.paused} forceMotion={ambient.forceMotion} />
       <Celebracao />
 
       {/* ── MOBILE HEADER (ONLY VISIBLE ON MOBILE SCREENS) ── */}
@@ -204,7 +216,7 @@ function AppContent() {
           <PrimeEmblem />
           <div className="min-w-0">
             <h1 className="prime-wordmark">CAPITAL PRIME</h1>
-            <p className="prime-wordmark-sub">CONTROL</p>
+            <p className="prime-wordmark-sub">{emPrevia ? "PRÉVIA PRIVADA" : "CONTROL"}</p>
           </div>
         </div>
 
@@ -214,8 +226,12 @@ function AppContent() {
         </nav>
 
         <section className="prime-account-area" aria-label="Conta e atalhos">
+          {visualPrime ? <>
+            <ContaPrime alterarSenha={() => setIsChangePasswordOpen(true)} nome={user.name || user.email || ""} atualizar={handleRefreshSite} sair={logout} carregando={isRefreshing} />
+            <div className="cp-acoes-rodape"><InstallButton /><NotificationCenter atalho /></div>
+          </> : <>
           <div className="prime-account-profile">
-            <img src="/icon.svg" alt="" width="38" height="38" draggable={false} />
+            {visualPrime ? <PrimeEmblem /> : <img src="/icon.svg" alt="" width="38" height="38" draggable={false} />}
             <div className="min-w-0">
               <p className="prime-account-caption">Logado como</p>
               <p className="prime-account-email" title={user.email || user.name || undefined}>{user.email || user.name}</p>
@@ -260,6 +276,7 @@ function AppContent() {
           </div>
 
           <InstallButton />
+          </>}
           <AmbientControl {...ambient} />
           <p className="prime-account-update"><RefreshCw size={12} aria-hidden="true" /> Atualizações automáticas</p>
         </section>
@@ -269,10 +286,15 @@ function AppContent() {
       <div className="flex-1 flex flex-col min-h-screen overflow-x-hidden relative">
         <main
           ref={pageContainer}
+          data-prime-aba={visualPrime ? activeTab : undefined}
           data-prime-page={activeTab === "slots" ? undefined : ""}
           tabIndex={-1}
           className="relative z-10 mx-auto w-full max-w-7xl flex-1 overflow-y-auto p-4 focus:outline-none md:p-8"
         >
+          {emPrevia && <div className="previa-aviso">
+            <span><b>Teste privado · RC4</b> · Dados reais em leitura. Lançamentos e calendário de teste só nesta aba.</span>
+            <a href="https://control-capital-prime.vercel.app/" rel="noreferrer">Voltar ao painel ↗</a>
+          </div>}
           <BlocoNotasProvider key={user.id} contaId={user.id}>
             <Suspense fallback={
               <div className="flex items-center justify-center py-24">
@@ -394,6 +416,44 @@ function App() {
   );
 }
 
+function ContaPrime({ alterarSenha, nome, atualizar, sair, carregando }: { alterarSenha: () => void; nome: string; atualizar: () => void; sair: () => void; carregando: boolean }) {
+  const [aberto, setAberto] = useState(false);
+  const botao = useRef<HTMLButtonElement>(null);
+  return <DropdownMenu modal={false} open={aberto} onOpenChange={setAberto}>
+    <DropdownMenuTrigger
+      type="button"
+      ref={botao}
+      className="cp-perfil"
+      title={nome}
+      aria-label="Minha conta"
+      // Abre ao concluir o clique ou toque, não no início da rolagem.
+      onPointerDown={event => {
+        if (event.button === 0) event.preventDefault();
+      }}
+      onClick={event => {
+        if (!event.ctrlKey) setAberto(atual => !atual);
+      }}
+    >
+      <PrimeEmblem /><span className="min-w-0"><b className="block text-sm">Minha conta</b><small className="block min-w-0 truncate" title={nome}>{nome}</small></span><Ellipsis size={16} />
+    </DropdownMenuTrigger>
+    <DropdownMenuContent
+      side="top"
+      align="start"
+      sideOffset={8}
+      className="cp-menu-perfil min-w-52 border-white/20 bg-[#19191c] text-white"
+      collisionPadding={12}
+      onInteractOutside={event => {
+        // No próprio botão, somente o clique alterna o menu.
+        if (event.target instanceof Node && botao.current?.contains(event.target)) event.preventDefault();
+      }}
+    >
+      <DropdownMenuItem className="min-h-11" disabled={emPrevia} onSelect={alterarSenha}><Key /> Alterar senha {emPrevia && <small>(painel normal)</small>}</DropdownMenuItem>
+      <DropdownMenuItem className="min-h-11" onSelect={atualizar} disabled={carregando}><RefreshCw /> Recarregar dados</DropdownMenuItem>
+      <DropdownMenuItem className="min-h-11" onSelect={sair}><LogOut /> Sair da conta</DropdownMenuItem>
+    </DropdownMenuContent>
+  </DropdownMenu>;
+}
+
 function HeaderWithThemeToggle({
   nomeApp,
   activeTab,
@@ -444,9 +504,9 @@ function HeaderWithThemeToggle({
                 flexShrink: 0,
               }}
             >
-              <Crown style={{ color: "#ffe9a8", filter: "drop-shadow(0 0 12px rgba(243,208,120,0.95))" }}
+              {visualPrime ? <PrimeEmblem /> : <Crown style={{ color: "#ffe9a8", filter: "drop-shadow(0 0 12px rgba(243,208,120,0.95))" }}
                 size={20} strokeWidth={2} className="group-hover:scale-110 transition duration-300"
-              />
+              />}
             </div>
           </div>
           <div className="hidden lg:flex flex-col">
@@ -488,8 +548,8 @@ function HeaderWithThemeToggle({
         </div>
 
         {/* Right Side: Account and Utility Actions */}
-        <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 w-full md:w-1/4 justify-center md:justify-end">
-          {user && (
+        <div className={visualPrime ? "cp-cabecalho-conta flex flex-wrap items-center gap-2 justify-center" : "flex flex-wrap items-center gap-1.5 sm:gap-2 w-full md:w-1/4 justify-center md:justify-end"}>
+          {!visualPrime && user && (
             <div className="hidden sm:flex flex-col text-right mr-1">
               <span className="text-[10px] text-white/40 uppercase tracking-wider font-semibold">Logado como</span>
               <span className="text-xs font-semibold text-white/80">{user.email || user.name}</span>
@@ -498,7 +558,8 @@ function HeaderWithThemeToggle({
 
           <div className="h-6 w-[1px] bg-white/10 hidden sm:block"></div>
 
-          {user && (
+          {visualPrime && user && <><ContaPrime alterarSenha={onChangePasswordClick} nome={user.name || user.email || ""} atualizar={onRefresh} sair={logout} carregando={isRefreshing} /><InstallButton variant="compact" /></>}
+          {!visualPrime && user && (
             <button
               onClick={onChangePasswordClick}
               className="p-2 rounded-xl transition-all duration-300 min-h-[42px] min-w-[42px] flex items-center justify-center hover:scale-105 active:scale-95"
@@ -516,7 +577,7 @@ function HeaderWithThemeToggle({
 
           <NotificationCenter />
 
-          <button
+          {!visualPrime && <button
             onClick={onRefresh}
             disabled={isRefreshing}
             className="p-2 rounded-xl transition-all duration-300 min-h-[42px] min-w-[42px] flex items-center justify-center hover:scale-105 active:scale-95"
@@ -529,7 +590,7 @@ function HeaderWithThemeToggle({
             aria-label="Atualizar"
           >
             <RefreshCw size={18} className={isRefreshing ? "animate-spin" : ""} />
-          </button>
+          </button>}
 
           <button
             onClick={toggleTheme}
@@ -546,7 +607,7 @@ function HeaderWithThemeToggle({
             {theme === "light" ? <Moon size={19} /> : <Sun size={19} />}
           </button>
 
-          <button
+          {!visualPrime && <button
             onClick={logout}
             className="p-2 rounded-xl transition-all duration-300 min-h-[42px] min-w-[42px] flex items-center justify-center hover:bg-red-500/20 hover:scale-105 active:scale-95"
             style={{
@@ -559,7 +620,7 @@ function HeaderWithThemeToggle({
             aria-label="Fazer logout"
           >
             <LogOut size={19} />
-          </button>
+          </button>}
 
           <div className="md:hidden">
             <MobileNav tabs={tabs} activeTab={activeTab} onTabChange={onTabChange} ambientControl={ambientControl} />

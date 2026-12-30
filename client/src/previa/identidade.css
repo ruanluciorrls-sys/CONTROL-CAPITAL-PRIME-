@@ -1,0 +1,314 @@
+/* O marcador identifica o tema; não concede acesso ou altera a sessão. */
+:root[data-prime-teste] {
+  color-scheme: dark;
+  --background:#080809; --foreground:#f8f8f9; --primary:#ed3048; --primary-foreground:white;
+  --card:#121214; --card-foreground:#fff; --popover:#151518; --popover-foreground:white;
+  --muted:#242427; --muted-foreground:#c0bec3; --secondary:#202023; --secondary-foreground:#fafafa;
+  --accent:#e32640; --accent-foreground:white; --ring:#ff6479; --border:#ffffff24; --input:#3e3e42;
+  --sidebar:#0a0a0b; --sidebar-foreground:#fff; --sidebar-primary:#ff4258; --prime-gold:#f73149;
+  --prime-gold2:#ff6373; --prime-navy:#111113; --prime-blue:#bd1b32;
+  --card-bg-gradient:linear-gradient(125deg,#18181a,#101011); --card-border-highlight:#ffffff20;
+  --cp-verm:#fa304b; --cp-cereja:#d91432; --cp-suave:#ff7988; --cp-linha:#ffffff21;
+  --chart-1:#ee2945; --chart-2:#fff; --chart-3:#afacb1; --chart-4:#ff8995; --chart-5:#6d6973;
+}
+[data-prime-teste] .prime-atmosphere { background:radial-gradient(ellipse at 86% 3%,#310e16,transparent 50%),#050506 }
+[data-prime-teste] .prime-wallpaper { display:none }
+[data-prime-teste] .prime-star-drift { filter:grayscale(1); opacity:.44 }
+[data-prime-teste] .prime-sky-streak { background:linear-gradient(90deg,#fff,#f3294600) }
+[data-prime-teste] .prime-sidebar, [data-prime-teste] .prime-mobile-drawer {
+  background:#0a0a0cf7 !important; border-color:#ffffff18 !important; backdrop-filter:none !important;
+}
+[data-prime-teste] .prime-sidebar-brand { padding:23px 18px; gap:14px; }
+[data-prime-teste] .prime-wordmark { color:white; letter-spacing:.08em }
+[data-prime-teste] .prime-wordmark-sub, [data-prime-teste] .prime-account-caption { color:var(--cp-suave) }
+[data-prime-teste] .prime-nav-group-label { color:#aaa7af; letter-spacing:.19em; padding-bottom:8px }
+[data-prime-teste] .prime-nav-item { min-height:46px; border-radius:9px; color:#d0cfd2; margin-bottom:2px }
+[data-prime-teste] .prime-nav-item .prime-nav-icon { color:#bbb9be; border:0; background:transparent }
+[data-prime-teste] .prime-nav-item:hover { background:#ffffff0c; color:white }
+[data-prime-teste] .prime-nav-item[aria-current] {
+  color:#fff; background:linear-gradient(95deg,#d91432,#a70e26); border-color:#ff53614d;
+  box-shadow:0 5px 18px #a900211f;
+}
+[data-prime-teste] .prime-nav-item[aria-current] .prime-nav-icon { color:white; background:none; box-shadow:none }
+[data-prime-teste] .prime-nav-rail { background:white }
+[data-prime-teste] .prime-account-area, [data-prime-teste] .prime-account-profile,
+[data-prime-teste] .prime-account-action, [data-prime-teste] .prime-ambient-control {
+  background:#141416; color:#fff; border-color:var(--cp-linha); box-shadow:none;
+}
+[data-prime-teste] .prime-account-area { background:#0b0b0c; }
+[data-prime-teste] .prime-account-action:hover, [data-prime-teste] .prime-account-signout { background:#300e14; color:#ff8699 }
+[data-prime-teste] .prime-account-area button[title*="Instalar"] { background:#fff !important; color:#111 !important; box-shadow:none !important }
+[data-prime-teste] .prime-medallion { background:none; border:none; box-shadow:none; border-radius:0 }
+[data-prime-teste] .prime-medallion img { border-radius:0; width:100%; height:auto; filter:drop-shadow(0 3px 9px #faad1733) }
+[data-prime-teste] .prime-account-profile .prime-medallion { width:33px; height:33px }
+[data-prime-teste] .prime-profit-card {
+  background:radial-gradient(ellipse at 93% 120%, #5a0a18,transparent 58%),linear-gradient(130deg,#1d1d20,#0f0f11) !important;
+  border-color:#ffffff29; box-shadow:0 16px 45px #0004;
+}
+[data-prime-teste] .prime-profit-card::before, [data-prime-teste] .prime-global-goal::before,
+[data-prime-teste] .prime-operations-head::before { background:linear-gradient(90deg,#fa304b,transparent 84%) }
+[data-prime-teste] .prime-profit-decoration { background:none; border-color:#ffffff16; opacity:.85 }
+[data-prime-teste] .prime-profit-decoration::before { border-color:#ffffff22 }
+[data-prime-teste] .prime-profit-label, [data-prime-teste] .prime-section-kicker { color:#ff8495 }
+[data-prime-teste] .prime-profit-value, [data-prime-teste] .prime-shell :is(h1,h2,h3,p,span)[style*="background-clip: text"] {
+  background:none !important; color:white !important; -webkit-text-fill-color:currentColor !important; text-shadow:none !important;
+}
+[data-prime-teste] .prime-shell :is(main,header) [data-prime-entrada]:not(.prime-profit-card,[data-cpa],[data-arquivo], [data-rede-aviso]),
+[data-prime-teste] .prime-shell main :is(section,article,header,[class*="rounded-2xl"][class*="border"],[class*="rounded-3xl"][class*="border"]):not(.prime-profit-card,[data-cpa],[data-arquivo], [data-rede-aviso]),
+[data-prime-teste] .prime-shell > div > div.sticky > div,
+[data-prime-teste] [data-slot=dialog-content]:not(.cp-editor) {
+  background:linear-gradient(130deg,#171719,#0e0e10) !important;
+  border-color:var(--cp-linha) !important;
+}
+[data-prime-teste] :is(.prime-shell,[data-slot=dialog-content],.login-page) :is([class*="text-[#d4a017]"],[class*="text-[#f3d078]"],[class*="text-[#efcf8a]"],[class*="text-amber"],[class*="text-yellow"],[style*="color: rgb(212, 160, 23)"],[style*="color: rgb(243, 208, 120)"]) { color:#fff !important; text-shadow:none !important }
+[data-prime-teste] :is(.prime-shell,[data-slot=dialog-content],.login-page) :is([class*="bg-[#d4a017]"],[class*="bg-[#f3d078]"],[class*="bg-amber"],[class*="bg-[#070e20]"],[class*="bg-[#0f1e45]"]) {
+  background:#262628 !important; border-color:#ffffff29 !important; color:white !important;
+}
+[data-prime-teste] .prime-shell :is(button[class*="bg-[#d4a017]"]:not([class*="bg-[#d4a017]/"]),.cp-bonus) {
+  background:var(--cp-cereja) !important; color:#fff !important; border-color:#ff70817a !important; box-shadow:none !important;
+}
+[data-prime-teste] :is(.prime-shell,[data-slot=dialog-content]) :is([class*="border-[#d4a017]"],[class*="border-[#f3d078]"]) { border-color:#ffffff29 !important }
+[data-prime-teste] .prime-shell :is(input,select,textarea) { background-color:#121214 !important; color:white; border-color:#ffffff2b !important }
+[data-prime-teste] .prime-shell :is([style*="rgba(212, 160, 23"],[style*="rgb(212, 160, 23)"],[style*="rgba(15, 30, 69"],[style*="rgba(7, 14, 32"]):not(.prime-sidebar) {
+  background:#1c1c20 !important; border-color:#ffffff21 !important; color:white !important; box-shadow:none !important;
+}
+[data-prime-teste] .prime-shell :is([class*="text-red-"],[class*="text-rose-"]) { color:#ff8393 !important }
+[data-prime-teste] .prime-shell :is(button,a,input,textarea,select):focus-visible, .cp-editor :is(button,input,textarea,select,summary):focus-visible {
+  outline:2px solid #ff637b !important; outline-offset:2px;
+}
+[data-prime-teste] .prime-shell :is(header,main) h1 { letter-spacing:-.03em; }
+[data-prime-teste] .prime-shell main h1 { font-size:clamp(1.6rem,3.4vw,2.6rem); line-height:1.1 }
+[data-prime-teste] .prime-shell main section[aria-label="Totais do período"] dl > div { background:#ffffff06; border:1px solid #ffffff1e; border-radius:13px }
+[data-prime-teste] .prime-shell main section[aria-label="Totais do período"] dl > div:last-child { background:linear-gradient(125deg,#390f16,#1e0e12); border-color:#ff405146 }
+[data-prime-teste] .prime-shell main section[aria-label="Totais do período"] dd { font-variant-numeric:tabular-nums; letter-spacing:-.035em }
+[data-prime-teste] .prime-shell main .prime-global-goal { background:linear-gradient(110deg,#19191a,#170e11) !important }
+[data-prime-teste] .prime-shell main [class*="bg-gradient-"]:not(button):not(.prime-profit-card) { background:linear-gradient(120deg,#1b1b1d,#101011) !important }
+.cp-acesso { position:absolute; z-index:2; top:18px; left:0; width:100%; text-align:center; font-size:.8rem; color:#ff9aa7 }
+[data-prime-teste] .prime-shell .prime-profit-card span[style*="background-clip: text"] { background:none !important; color:#fff !important; -webkit-text-fill-color:white !important; filter:none !important }
+[data-prime-teste] :is(.prime-shell .prime-profit-card,.prime-shell .cp-financas) :is([class*="text-emerald"],[class*="text-green-"],[class*="text-blue-"],[class*="text-amber-"],[class*="text-purple-"]) { color:#f0eef3 !important }
+[data-prime-teste] .prime-shell .cp-financas :is([style*="color: rgb(74, 222, 128)"],[style*="color: rgb(96, 165, 250)"],[style*="color: rgb(167, 139, 250)"],[style*="color: rgb(245, 158, 11)"]) { color:#fff !important }
+[data-prime-teste] .prime-shell .cp-financas :is([style*="linear-gradient(135deg, rgb(255, 255, 255)"],[style*="background-clip: text"]) { background-image:none !important; color:#fff !important; -webkit-text-fill-color:currentColor !important }
+[data-prime-teste] .prime-shell .cp-financas .prime-profit-card .w-1\.5 { background:#f8314b !important }
+[data-prime-teste] .prime-shell .prime-account-area .prime-ambient-control * { color:#eee }
+[data-prime-teste] .prime-shell :is(.prime-nav-rail,.prime-sidebar-brand > .absolute) { background:linear-gradient(90deg,#f63250,transparent) !important }
+[data-prime-teste] .prime-shell .cp-financas .prime-profit-card .prime-profit-decoration::before { opacity:.3 }
+[data-prime-teste] .prime-shell .cp-financas .prime-profit-card .prime-medallion { width:110px; height:105px }
+[data-prime-teste] .prime-shell .cp-financas .prime-profit-card .prime-medallion img { width:90px; height:auto }
+[data-prime-teste] .prime-shell .sticky h1, [data-prime-teste] .cp-financas h1 {
+  color:#fff !important; background:none !important; -webkit-text-fill-color:#fff !important; filter:none !important; text-shadow:none !important;
+}
+[data-prime-teste] .prime-shell .sticky :is(.prime-medallion,.prime-medallion img) { width:42px; max-height:42px }
+[data-prime-teste] .prime-shell .prime-sidebar-brand > div:first-child,
+[data-prime-teste] .prime-shell .sticky > div > .absolute:first-child { background:linear-gradient(90deg,#e42841,transparent) !important }
+[data-prime-teste] .prime-shell .sticky :is([class*=blur-lg],[class~=h-px]) { display:none }
+[data-prime-teste] .prime-shell .sticky :has(>.prime-medallion):not(.cp-perfil) { border:none !important; box-shadow:none !important; background:none !important }
+[data-prime-teste] .prime-account-area :is(.prime-ambient-state,.prime-ambient-spark) { color:#eee }
+[data-prime-teste] .prime-shell .cp-financas :is([class*="text-green-"],[class*="text-emerald-"],[class*="text-blue-"],[class*="text-purple-"],
+[style*="color: rgb(74, 222, 128)"],[style*="color: rgb(96, 165, 250)"],[style*="color: rgb(167, 139, 250)"],
+[style*="color: rgb(245, 158, 11)"],[style*="color: rgb(244, 114, 182)"]) { color:#f7f7f8 !important }
+[data-prime-teste] .prime-shell .cp-financas :is([style*="background: rgb(74, 222, 128)"],[style*="background: rgb(96, 165, 250)"],
+[style*="background: rgb(167, 139, 250)"],[style*="background: rgb(245, 158, 11)"],[style*="background: rgb(244, 114, 182)"],
+[style*="background: rgb(212, 160, 23)"]) { background:#f62744 !important }
+[data-prime-teste] .prime-shell .cp-financas :is(.prime-profit-card time,span[style*="color: rgb(74, 222, 128)"]) { color:#fff !important }
+[data-prime-teste] .cp-financas :is(.text-white\/30,.text-white\/35,.text-white\/40,.text-white\/45,.text-white\/50) { color:#b8b7bb }
+[data-prime-teste] .cp-financas :is(p,span,button,strong)[style*="text-shadow"] { text-shadow:none !important }
+[data-prime-teste] .cp-financas .prime-profit-card [style*="background-clip"] { color:white !important; -webkit-text-fill-color:#fff !important }
+[data-prime-teste] .prime-shell .cp-financas .prime-profit-card [class*="text-red"] { color:#ff8294 !important }
+@media(max-width:767px) {
+  [data-prime-teste] .prime-shell .sticky > div > .flex { padding-block:10px; gap:8px }
+  [data-prime-teste] .prime-shell .sticky > div > .flex > div:first-child:not(:has(h1)) { display:none }
+  [data-prime-teste] .prime-shell .sticky .group:has(> h1) { display:flex !important; align-items:center; }
+  [data-prime-teste] .prime-shell .sticky > div > .flex > div:has(h1) { display:flex !important }
+  [data-prime-teste] .prime-shell .sticky h1 { display:block !important; font-size:18px !important; letter-spacing:.11em !important; padding:0; }
+  [data-prime-teste] .prime-shell .sticky h1::before { background:url(./coroa.svg) center / contain no-repeat; display:inline-block; width:31px; height:27px; vertical-align:middle; margin-right:9px; content:"" }
+  [data-prime-teste] .prime-shell .sticky h1 + div { display:none }
+  [data-prime-teste] .prime-shell .sticky .group:has(>h1) + div { display:none }
+  .previa-aviso { font-size:11px; gap:3px; margin-bottom:12px }
+}
+[data-prime-teste] .login-card { background:#111113 !important; border-color:#ffffff26 !important }
+[data-prime-teste] .login-card :is(h1,h2,p,label) { color:#fff !important; -webkit-text-fill-color:#fff; text-shadow:none }
+[data-prime-teste] .login-card button[type=submit] { background:#ce1930 !important; color:white !important }
+.previa-aviso {
+  display:flex; justify-content:space-between; flex-wrap:wrap; align-items:center; gap:4px 12px;
+  padding:9px 14px; background:#170e10; border:1px solid #ff526536; border-radius:10px;
+  color:#dedde1; font-size:12px; line-height:1.5; margin-bottom:20px;
+}
+.previa-aviso b { color:var(--cp-suave) }
+.previa-aviso a { color:#fff; font-weight:700; text-decoration:underline; text-underline-offset:3px }
+
+[data-prime-teste] [data-slot=dialog-content].cp-editor {
+  display:flex; flex-direction:column; gap:0; overflow:hidden;
+  width:min(670px,calc(100vw - 26px)); max-width:none; max-height:94dvh;
+  padding:0; background:#101012; border-radius:22px; border:1px solid #ffffff2a;
+  color:#f9f9fb; box-shadow:0 26px 100px #000b;
+}
+.cp-editor [data-slot=dialog-header] {
+  background:linear-gradient(108deg,#24171b,#111113 72%);
+  border-top:3px solid #f22c46; border-bottom:1px solid var(--cp-linha);
+  padding:20px 24px 18px; text-align:left; gap:5px;
+}
+.cp-editor [data-slot=dialog-title] { font-size:1.55rem; letter-spacing:-.04em; font-weight:850 }
+.cp-editor .cp-eyebrow { color:var(--cp-suave); font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:.16em }
+.cp-editor form { overflow-y:auto; overscroll-behavior:contain; min-width:0; scrollbar-width:thin; scrollbar-color:#444 transparent; }
+.cp-editor fieldset { display:grid; gap:18px; min-width:0; padding:19px 24px 12px; }
+.cp-editor label { display:grid; gap:6px; min-width:0; font-size:.86rem; color:#ededee; font-weight:650 }
+.cp-editor small { display:block; font-size:12px; color:#b3b0b6; font-weight:500 }
+.cp-editor input, .cp-editor textarea, .cp-editor select, .cp-busca-campo, .cp-dinheiro {
+  display:flex; align-items:center; min-width:0; width:100%; min-height:46px;
+  border-radius:10px; padding:9px 12px; font-size:16px; font-weight:550; background:#19191c; color:white;
+  border:1px solid #ffffff24;
+}
+.cp-editor input::placeholder, .cp-editor textarea::placeholder { color:#aaa7ae; font-size:14px; font-weight:400 }
+.cp-editor input:focus, .cp-editor textarea:focus { border-color:#ff667a }
+.cp-editor button, .cp-editor summary { min-height:44px; cursor:pointer; font-size:14px; font-weight:700 }
+.cp-editor button:disabled { opacity:.55; cursor:default }
+.cp-editor button[data-slot=dialog-close] { width:44px; right:11px; top:12px; display:grid; place-items:center }
+.cp-editor .cp-switch { display:flex; align-items:center; padding:4px; gap:4px; background:#070708; border:1px solid var(--cp-linha); border-radius:13px }
+.cp-switch button { flex:1; color:#c5c4c9; border-radius:9px; padding:5px 10px }
+.cp-switch button[aria-pressed=true] { background:#322126; color:#fff; box-shadow:inset 0 0 0 1px #ff516766 }
+.cp-switch button[aria-pressed=true]::before { display:inline-block; content:""; width:7px; height:7px; background:#ff425e; margin:0 7px 2px 0; border-radius:50% }
+.cp-valores { display:grid; gap:13px }
+.cp-trio, .cp-dupla { display:grid; gap:10px; grid-template-columns:repeat(3,minmax(0,1fr)) }
+.cp-dupla { grid-template-columns:repeat(2,minmax(0,1fr)) }
+.cp-editor .cp-dinheiro, .cp-editor .cp-busca-campo { gap:7px; padding:0 10px; color:#aeacb2; font-variant-numeric:tabular-nums }
+.cp-editor :is(.cp-dinheiro,.cp-busca-campo) input { border:none; padding:0; background:none; outline:0 !important; min-height:46px; font-variant-numeric:tabular-nums }
+.cp-editor :is(.cp-dinheiro,.cp-busca-campo):focus-within { border-color:#ff405c; box-shadow:0 0 0 3px #ff32451c; }
+.cp-dinheiro span { font-size:12px; font-weight:bold }
+.cp-resultado { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; background:#222224; border-radius:12px; padding:12px 16px }
+.cp-resultado strong { font-size:1.6rem; font-weight:850; letter-spacing:-.035em; font-variant-numeric:tabular-nums; overflow-wrap:anywhere }
+.cp-resultado[data-negativo=true] strong, .cp-editor [role=alert] { color:var(--cp-suave) }
+.cp-busca { min-width:0; position:relative }
+.cp-busca label { display:flex; gap:8px; align-items:center; margin-bottom:5px }
+.cp-busca svg { flex-shrink:0 }
+.cp-busca-campo button { width:44px; margin-right:-9px; display:grid; place-items:center; flex-shrink:0 }
+.cp-lista { position:absolute; z-index:5; inset:auto 0; margin-top:5px; border-radius:12px; padding:5px; border:1px solid var(--cp-linha); background:#1b1b1f; max-height:min(158px,28dvh); overflow:auto; overscroll-behavior:contain; box-shadow:0 10px 20px #0007 }
+.cp-busca:focus-within { z-index:2; scroll-margin-bottom:215px; }
+.cp-editor:has(.cp-lista) footer { z-index:3 }
+.cp-editor [data-slot=dialog-header] { flex-shrink:0 }
+.cp-lista button { display:flex; width:100%; text-align:left; align-items:center; justify-content:space-between; padding:6px 9px; overflow-wrap:anywhere; border-radius:8px }
+.cp-lista button:hover,.cp-lista button[aria-selected=true] { background:#ffffff10; color:#ff9aa5 }
+.cp-lista p, .cp-cadastro p { font-size:14px; padding:7px; overflow-wrap:anywhere }
+.cp-cadastro { padding:10px; margin-top:6px; background:#ffffff08; border-radius:10px }
+.cp-cadastro button,.cp-salvos button { display:inline-flex; align-items:center; gap:5px; padding:6px 12px; border:1px solid var(--cp-linha); border-radius:9px; margin:2px; font-size:13px; overflow-wrap:anywhere }
+.cp-cadastro button[aria-pressed=true],.cp-salvos button[aria-pressed=true] { background:#fff; color:#111 }
+.cp-cadastro .cp-dupla { margin-top:12px }
+.cp-cadastro label { display:grid; gap:3px; margin:0 }
+.cp-referencia { display:grid; align-items:end; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:9px }
+.cp-referencia > p { grid-column:1/-1; font-size:13px; color:#c6c3cb }
+.cp-referencia > div:only-child { grid-column:1/-1 }
+.cp-referencia .cp-switch:last-of-type:not(:first-child) { grid-column:1/-1; }
+.cp-editor summary { display:flex; align-items:center; gap:8px; color:#e9e9ed; }
+.cp-editor summary span { font-size:12px; border-radius:5px; padding:2px 8px; background:#ffffff12 }
+.cp-salvos div { display:flex; flex-wrap:wrap; max-height:136px; overflow:auto }
+.cp-salvos button { max-width:100%; font-size:12px; margin:0 6px 5px 0 }
+.cp-editor footer { position:sticky; bottom:0; background:#101012; border-top:1px solid var(--cp-linha); display:flex; gap:8px; padding:12px 24px; justify-content:flex-end }
+.cp-editor footer button { padding:10px 18px; border-radius:11px; background:#242428; color:#fff }
+.cp-editor footer button:last-child { background:#d71936 }
+.cp-editor [role=alert] { padding:0 24px 12px; font-size:14px }
+.cp-editor :is(input,textarea,select,button,summary) { scroll-margin-block:15px 78px }
+@media(max-width:620px) {
+  .cp-editor fieldset { gap:13px; padding:14px }
+  .cp-editor [data-slot=dialog-header] { padding:16px 14px 13px }
+  .cp-editor [data-slot=dialog-title] { font-size:1.32rem }
+  .cp-trio, .cp-dupla,.cp-referencia { grid-template-columns:minmax(0,1fr) }
+  .cp-editor .cp-trio label { display:grid; grid-template-columns:1fr minmax(0,59%); align-items:center }
+  .cp-editor footer { padding:10px 14px; }
+  .cp-editor footer button { padding-inline:12px; flex:1 }
+  .cp-resultado { padding:10px }
+  .cp-resultado strong { font-size:1.34rem }
+  .cp-cadastro .cp-dupla { grid-template-columns:1fr }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .cp-editor button { transition:background-color .15s, color .15s }
+  .cp-editor button:hover:not(:disabled) { box-shadow:inset 0 0 0 1px #ffffff57 }
+}
+
+[data-prime-teste] .prime-shell .cp-financas :is(.prime-profit-card span[style*="background-clip"],[class*=text-emerald-]:not([data-saldo])) {
+  background:none !important; color:#fff !important; -webkit-text-fill-color:#fff !important; filter:none !important;
+}
+[data-prime-teste] .prime-shell .cp-financas .prime-profit-card .rounded-full[class*="bg-"] { background:#f73149 !important }
+[data-prime-teste] .prime-shell > aside > div:first-child > .absolute { background:linear-gradient(90deg,#ed1a35,transparent) !important }
+[data-prime-teste] .prime-shell .cp-financas .prime-profit-card :is([class*="text-red-"],[class*="text-rose-"]) { color:#ff94a3 !important }
+[data-prime-teste] .prime-shell .cp-financas :is([class*="text-white/30"],[class*="text-white/40"],[class*="text-white/50"]) { color:#c0bdc2 }
+[data-prime-teste] .prime-shell .cp-financas :is([style*="rgb(74, 222, 128)"],[style*="rgb(96, 165, 250)"],[style*="rgb(167, 139, 250)"],[style*="rgb(245, 158, 11)"]):not(svg) { color:#fff !important }
+[data-prime-teste] .prime-shell .cp-financas .prime-profit-card .prime-medallion { width:115px; height:115px }
+[data-prime-teste] .prime-shell .cp-financas .prime-profit-card .prime-medallion img { width:91px; height:auto }
+[data-prime-teste] .prime-shell .cp-financas .prime-profit-decoration { bottom:-33px }
+[data-prime-teste] .prime-shell .cp-financas .prime-profit-card .prime-profit-label { color:#ff91a2 !important }
+[data-prime-teste] .prime-shell :is(.prime-account-area,.prime-account-block,.prime-account-footer) .prime-ambient-control > * { color:#ddd !important }
+[data-prime-teste] .prime-shell main header:has(>section[aria-label="Totais do período"]) {
+  display:flex; flex-direction:column; gap:16px;
+}
+[data-prime-teste] .prime-shell main header > section[aria-label="Totais do período"] { order:3; margin-top:0; padding-top:14px }
+[data-prime-teste] .prime-shell main header:has(>section[aria-label="Totais do período"]) > div:last-child {
+  border-top:none; padding:0; margin:0
+}
+[data-prime-teste] .prime-shell main header button.cp-bonus { background:#fff !important; color:#141416 !important; border-color:white !important }
+[data-prime-teste] .prime-shell :is(.prime-sidebar,.sticky) :is([class*="text-amber"],[style*="rgb(212, 160, 23)"]) { color:white !important; border-color:#fff2 !important }
+@media(max-width:500px) {
+  [data-prime-teste] .prime-shell main header:has(>section[aria-label="Totais do período"]) > div:last-child {
+    display:grid; grid-template-columns:1fr 1fr;
+  }
+  [data-prime-teste] .prime-shell main header:has(>section[aria-label="Totais do período"]) > div:last-child button {
+    font-size:13px; padding-inline:6px; gap:5px;
+  }
+  [data-prime-teste] .prime-shell main header:has(>section[aria-label="Totais do período"]) > div:last-child button:last-child { grid-column:1/-1 }
+  [data-prime-teste] .prime-shell main header:has(>section[aria-label="Totais do período"]) > div:first-child { gap:10px }
+  [data-prime-teste] .prime-shell main header:has(>section[aria-label="Totais do período"]) > div:first-child > button { width:100% }
+}
+
+/* A cor financeira não depende do tema. */
+/* Monetary meaning takes precedence over the decorative theme, including text gradients. */
+html[data-prime-teste] [data-saldo=positivo] { --cor-saldo: #52e498 }
+html[data-prime-teste] [data-saldo=negativo] { --cor-saldo: #ff6782 }
+html[data-prime-teste] [data-saldo=neutro] { --cor-saldo: #dddde1 }
+html[data-prime-teste] :is(.prime-shell .cp-financas, .prime-shell, [role=dialog]) [data-saldo][data-saldo][data-saldo] {
+  color: var(--cor-saldo) !important; -webkit-text-fill-color: var(--cor-saldo) !important;
+  background-image: none !important; text-shadow: none !important;
+}
+
+/* Conta e central (o painel de avisos abre em um portal fora da barra). */
+[data-prime-teste] .cp-perfil {
+  display:grid; grid-template-columns:36px minmax(0,1fr) 18px; align-items:center;
+  gap:10px; min-width:0; max-width:100%; min-height:58px; padding:9px 12px;
+  text-align:left; color:#fff; border:1px solid #ffffff24; border-radius:13px;
+  background:linear-gradient(115deg,#211d20,#121214);
+}
+[data-prime-teste] .cp-perfil:is(:hover,[data-state=open]) {border-color:#ff536a}
+[data-prime-teste] .prime-sidebar .cp-perfil {width:100%}
+[data-prime-teste] .cp-perfil small {font-size:12px;color:#c6c3c8}
+[data-prime-teste] .prime-shell .cp-perfil .prime-medallion {width:34px;height:34px}
+[data-prime-teste] .cp-acoes-rodape {display:flex; gap:8px}
+[data-prime-teste] .cp-acoes-rodape button {flex:1;min-width:0;min-height:44px}
+[data-prime-teste] .cp-acoes-rodape button[title*=Instalar] {flex:1.5}
+[data-prime-teste] .cp-acoes-rodape button[aria-label="Notificações"] {flex-direction:row;gap:7px;font-size:12px}
+[data-prime-teste] .cp-menu-perfil {background:#161618!important;border:1px solid #ffffff2b;box-shadow:0 12px 32px #000a}
+[data-prime-teste] .cp-menu-perfil [role=menuitem]:focus {background:#9d122b;color:#fff}
+[data-prime-teste] .cp-cabecalho-conta {min-width:0;max-width:100%}
+[data-prime-teste] .cp-cabecalho-conta button[title*=Instalar]{background:white!important; color:#121214!important;box-shadow:none!important}
+[data-prime-teste] [data-prime-avisos] {background:#111114!important; border-color:#ffffff30}
+[data-prime-teste] [data-prime-avisos] > div:first-child {background:#ff3958!important}
+[data-prime-teste] [data-prime-avisos] :is([class*=text-blue],[class*=text-amber],[class*=text-yellow],[class*=text-sky],[style*="rgb(212, 160, 23)"],[style*="rgb(96, 165, 250)"]){color:#ff95a5!important}
+[data-prime-teste] [data-prime-avisos] :is([class*=bg-blue],[class*=bg-amber],[style*="rgba(212, 160, 23"],[style*="rgb(7, 14, 32)"]){background:#24181b!important;border-color:#ff637b61!important}
+[data-prime-teste] [data-prime-avisos] button {min-height:36px;color:#fff!important}
+[data-prime-teste] [data-prime-avisos] :is([class*="text-white/20"],[class*="text-white/30"],[class*="text-white/40"]){color:#b3b1b8!important}
+[data-prime-teste] [data-prime-avisos] [class*="text-[#d4a017]"] {color:#ff657e!important}
+[data-prime-teste] .prime-shell main:is([data-prime-aba=admin],[data-prime-aba=operadores],[data-prime-aba=metas-recebidas]) {
+  & :is(section,header,.rounded-2xl.border){border-color:#ffffff25!important;background:#151517!important}
+  & header:first-child {background:linear-gradient(120deg,#3b0d1e,#171518 67%)!important;border-inline-start:3px solid #fa3a50!important}
+  & :is([class*="text-blue-"],[class*="text-sky-"],[class*="text-yellow-"],[class*="text-white/40"]){color:#dedce1!important}
+  & :is([class*="bg-[#0c1524]"],[class*="bg-blue-"],[style*="rgb(7, 14, 32)"]){background:#1a181d!important;border-color:#ffffff22!important}
+  & :is(button,select,input) { min-height:42px; max-width:100%; }
+  & button[style*="linear-gradient"] {background:#ae1130!important;color:#fff!important}
+  & :is(td,dd) {font-variant-numeric:tabular-nums}
+}
+[data-prime-teste] [data-prime-aba=admin] :is(th,td) {padding-block:14px;border-color:#ffffff18}
+[data-prime-teste] [data-prime-aba=admin] tr:hover {background:#ffffff06}
+[data-prime-teste] .prime-shell main :is([data-rede-aviso], [aria-label*="Avisos"]) {background:#1a1014!important;border-color:#992436!important}
+[data-prime-teste] .prime-shell main :is([data-rede-aviso], [aria-label*="Avisos"]) :is([class*="text-blue-"],[class*="text-sky-"]){color:#f1ebef!important}
+[data-prime-teste] [data-prime-avisos] :focus-visible {outline:2px solid #ff8094; outline-offset:-2px}
+@media(max-width:767px){
+  [data-prime-teste] .cp-cabecalho-conta .cp-perfil {grid-template-columns:minmax(0,1fr) 16px;min-height:44px;padding:8px}
+  [data-prime-teste] .cp-cabecalho-conta .cp-perfil :is(.prime-medallion,small){display:none}
+  [data-prime-teste] .cp-cabecalho-conta .cp-perfil b {font-size:12px}
+}

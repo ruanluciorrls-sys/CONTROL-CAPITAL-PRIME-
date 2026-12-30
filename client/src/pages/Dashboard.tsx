@@ -1,13 +1,18 @@
+import Observatorio from "@/components/Observatorio";
+import { sinalSaldo } from "../lib/sinalSaldo";
+import { visualPrime } from "../previa/modo";
 import { useState, useEffect, useRef, useMemo } from "react";
 import PrimeEntrada from "@/components/PrimeEntrada";
 import { PrimeEmblem } from "@/components/PrimeAtmosphere";
 import { apurarMovimentosPorDia, totaisNoPeriodo } from "@shared/faturamento-diario";
-import { dataFinanceira, diaEmBrasilia, somarDias } from "@shared/meta-faturamento";
+import { diaEmBrasilia, somarDias } from "@shared/meta-faturamento";
 import { useApp } from "@/contexts/AppContext";
 import { trpc } from "@/lib/trpc";
-import { Calendar, Home, FileText, DollarSign, Wallet, TrendingUp, Clock, Zap, ArrowRight } from "lucide-react";
+import { Calendar, Clock, ArrowRight } from "lucide-react";
 import DashboardCalendar from "@/components/DashboardCalendar";
 import ResultadoEquipeDashboard from "@/components/ResultadoEquipeDashboard";
+
+if (visualPrime) void import("../previa/dashboard.css");
 import { navigateToTab } from "@/lib/navigate";
 
 const fusoBrasilia = "America/Sao_Paulo";
@@ -17,7 +22,7 @@ const relogio = new Intl.DateTimeFormat("pt-BR", {
 const moeda = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
 export default function Dashboard({ mostrarOperadores = false }: { mostrarOperadores?: boolean }) {
-  const { state, isLoading } = useApp();
+  const { state, isLoading, relatoriosSincronizadosEm } = useApp();
   const entrada = useRef<HTMLDivElement>(null);
 
   // Relógio ao vivo
@@ -30,22 +35,20 @@ export default function Dashboard({ mostrarOperadores = false }: { mostrarOperad
   const dataRelogio = agora.toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long", timeZone: fusoBrasilia });
 
   const consultaGastos = trpc.gastosProxy.list.useQuery();
-  const { data: contasData = [] } = trpc.contas.list.useQuery();
   const consultaReceitas = trpc.receitas.list.useQuery();
   const { data: notasRede = [] } = trpc.notasRede.list.useQuery();
 
   const { data: plataformas = [] } = trpc.plataformas.list.useQuery();
 
   // Dados
-  const relatoriosFinalizados = state.relatorios.filter((r) => r.status === "finalizado");
 
   const diaHoje = diaEmBrasilia(agora);
   const diaOntem = somarDias(diaHoje, -1);
   const inicioMes = diaHoje.slice(0, 7) + "-01";
-  const ehDesteMes = (data: string | null) => data !== null && data >= inicioMes && data <= diaHoje;
   const movimento = useMemo(() => apurarMovimentosPorDia(state.relatorios, consultaReceitas.data ?? [], consultaGastos.data ?? []),
     [state.relatorios, consultaReceitas.data, consultaGastos.data]);
   const totaisMes = totaisNoPeriodo(movimento, inicioMes, diaHoje);
+  const confirmado = !isLoading && Boolean(relatoriosSincronizadosEm) && consultaReceitas.isSuccess && consultaGastos.isSuccess;
   const lucroCaixa = totaisMes.lucro / 100;
   const gastosDoMes = totaisMes.despesas / 100;
   const lucroRealMes = totaisMes.liquido / 100;
@@ -61,62 +64,96 @@ export default function Dashboard({ mostrarOperadores = false }: { mostrarOperad
     .filter((p) => p.dia === diaSemanaHoje)
     .sort((a, b) => b.diasPrazo - a.diasPrazo);
 
-  const COR_DIA: Record<string, string> = {
-    "SEGUNDA-FEIRA": "#60a5fa", "TERÇA-FEIRA": "#34d399", "QUARTA-FEIRA": "#a78bfa",
-    "QUINTA-FEIRA": "#f59e0b", "SEXTA-FEIRA": "#f87171", "SÁBADO": "#fb923c", "DOMINGO": "#e879f9",
-  };
-  const corHoje = COR_DIA[diaSemanaHoje] || "#d4a017";
+  const avisosDasRedes = ((notasRede as any[]).filter((n) => n.texto && n.texto.trim()).length > 0 && (
+          <div data-rede-aviso={visualPrime || undefined} className="cpa-avisos rounded-2xl p-5 border border-white/8 relative overflow-hidden" style={{ background: "linear-gradient(135deg, rgba(8,14,32,0.95), rgba(12,21,36,0.85))" }}>
+            <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#ef3654]/50 to-transparent" />
+            <div className="flex items-center gap-2 mb-4">
 
-  // Métricas
-  const metricas = [
-    {
-      title: "Operação CPA",
-      value: state.casas.filter((c) => c.status === "ativa").length,
-      icon: Home,
-      color: "#60a5fa",
-      tab: "gerenciar-casas",
-      desc: "casas ativas",
-    },
-    {
-      title: "Casas Finalizadas",
-      value: state.casas.filter((c) => c.status === "finalizada" && ehDesteMes(dataFinanceira(c.dataFim))).length,
-      icon: TrendingUp,
-      color: "#4ade80",
-      tab: "gerenciar-casas",
-      desc: "neste mês",
-    },
-    {
-      title: "Relatórios Criados",
-      value: state.relatorios.filter((r) => r.status !== "finalizado" && r.status !== "lixeira").length,
-      icon: FileText,
-      color: "#a78bfa",
-      tab: "gerenciar-casas",
-      desc: "em andamento",
-    },
-    {
-      title: "Contas para Sacar",
-      value: (contasData as any[]).filter((c) => c.status !== "bloqueado").length,
-      icon: Wallet,
-      color: "#f472b6",
-      tab: "contas",
-      desc: "pendentes",
-    },
-    {
-      title: "Gastos / Despesas",
-      value: `R$ ${Number(gastosDoMes).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`,
-      icon: Zap,
-      color: "#f59e0b",
-      tab: "gasto-proxy",
-      desc: "neste mês",
-    },
-  ];
+              <h2 className="text-sm font-black text-white">Avisos das Redes</h2>
+              <span className="text-[10px] text-white/30 font-bold uppercase tracking-wider">compartilhados por todos</span>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+              {(notasRede as any[]).filter((n) => n.texto && n.texto.trim()).map((n) => {
+                const cor = n.tom === "bom" ? "#52e498" : n.tom === "ruim" ? "#ff6782" : "#dddde1";
+                return (
+                  <div key={n.rede} className="rounded-xl p-3 border flex items-start gap-2" style={{ borderColor: `${cor}33`, background: `${cor}0f` }}>
+                    <span aria-hidden="true" className="mt-1 size-2 shrink-0 rounded-full" style={{ background: cor }} />
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-black uppercase tracking-wider" style={{ color: cor }}>{n.rede}</p>
+                      <p className="text-xs text-white/80 break-words whitespace-pre-wrap">{n.texto}</p>
+                      {n.atualizadoPor && <p className="text-[9px] text-white/25 mt-0.5">por {n.atualizadoPor}</p>}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ));
 
   return (
-    <div ref={entrada} className="min-h-screen p-4 md:p-6">
+    <div ref={entrada} className={visualPrime ? "cp-financas cpa-painel min-h-screen p-4 md:p-6" : "cp-financas min-h-screen p-4 md:p-6"}>
       <PrimeEntrada scope={entrada} />
       <div className="max-w-7xl mx-auto space-y-6">
 
 
+        {visualPrime ? <>
+          <div className="cpa-fechamento prime-profit-card" data-prime-entrada="intro">
+            <div className="cpa-mes">
+              <div className="cpa-cabecalho">
+                <h2>Saldo líquido em {nomeMes}</h2>
+                <time aria-label={dataRelogio + ", horário de Brasília"}>
+                  <Clock size={15} /> {hh}:{mm}<small>:{ss}</small>
+                </time>
+              </div>
+              <p className="cpa-total prime-profit-value" data-saldo={sinalSaldo(confirmado ? lucroRealMes : null)}>
+                {confirmado ? "R$ " + lucroRealMes.toLocaleString("pt-BR", { minimumFractionDigits: 2 }) : "—"}
+              </p>
+              {!confirmado && <p role="status">{consultaReceitas.isError || consultaGastos.isError || (!isLoading && !relatoriosSincronizadosEm) ? "Saldo indisponível. Confira o Faturamento." : "Conferindo dados…"}</p>}
+              {confirmado && <small>Até {Number(diaHoje.slice(8))}/{diaHoje.slice(5,7)}, após despesas</small>}
+            </div>
+            {confirmado && <Observatorio movimento={movimento} hoje={diaHoje} mes={nomeMes} />}
+          </div>
+
+          <div className="cpa-resumos">
+            {confirmado && <section aria-label="Resultado do mês" className="cpa-composicao">
+              <h2>Resultado do mês</h2>
+              <dl className="cpa-liquido">
+                {([
+                  ["Operações CPA / Recarga", totaisMes.ganhosOperacoes, totaisMes.perdasOperacoes],
+                  ["Blogueiros / Bônus", totaisMes.bonus, totaisMes.perdasBlogueiros],
+                ] as const).map(([nome, ganho, perda]) => <div key={nome} className="cpa-origem">
+                  <dt>{nome}</dt>
+                  <dd><small>Lucros</small><b data-saldo={sinalSaldo(ganho)}>{moeda.format(ganho/100)}</b></dd>
+                  <dd><small>Perdas</small><b data-saldo={sinalSaldo(perda)}>{moeda.format(perda/100)}</b></dd>
+                </div>)}
+                {totaisMes.outrasReceitas !== 0 && <div><dt>Outras receitas</dt>
+                  <dd data-saldo={sinalSaldo(totaisMes.outrasReceitas)}>{moeda.format(totaisMes.outrasReceitas/100)}</dd>
+                </div>}
+                <div><dt>Despesas do mês</dt><dd data-saldo={sinalSaldo(-gastosDoMes)}>{moeda.format(-gastosDoMes || 0)}</dd></div>
+                <div className="cpa-final"><dt>Saldo líquido</dt><dd data-saldo={sinalSaldo(lucroRealMes)}>{moeda.format(lucroRealMes)}</dd></div>
+              </dl>
+            </section>}
+            {confirmado &&
+              <section aria-label="Lucro confirmado por dia" className="cpa-dias">
+                <h2>Lucro confirmado por dia</h2>
+                <p>Antes das despesas</p>
+                <dl>
+                  {[{ nome: "Hoje", dia: diaHoje, valor: totaisHoje.lucro }, { nome: "Ontem", dia: diaOntem, valor: totaisOntem.lucro }].map(item =>
+                    <div key={item.nome}>
+                      <dt>{item.nome} <time dateTime={item.dia}>{item.dia.slice(8, 10)}/{item.dia.slice(5, 7)}</time></dt>
+                      <dd data-saldo={sinalSaldo(item.valor)}>{moeda.format(item.valor / 100)}</dd>
+                    </div>)}
+                </dl>
+                <button type="button" onClick={() => navigateToTab("faturamento")}>
+                  Conferir bônus, prejuízos e meta <ArrowRight size={16} />
+                </button>
+              </section>}
+          </div>
+
+          {mostrarOperadores && <ResultadoEquipeDashboard />}
+
+          {avisosDasRedes}
+        </> : <>
         {/* Lucro em Caixa — card principal */}
         <div data-prime-entrada="intro" className="prime-profit-card relative overflow-hidden rounded-3xl p-6 md:p-8 border border-[#e2b95e]/25">
           <div className="prime-profit-decoration" aria-hidden="true">
@@ -129,7 +166,7 @@ export default function Dashboard({ mostrarOperadores = false }: { mostrarOperad
                 <div className="w-1.5 h-1.5 rounded-full bg-[#efcf8a]" aria-hidden="true" />
                 <p className="prime-profit-label">Lucro do Mês · {nomeMes}</p>
               </div>
-              <p className="prime-profit-value font-black tabular-nums tracking-tighter mb-2"
+              <p data-saldo={sinalSaldo(lucroCaixa)} className="prime-profit-value font-black tabular-nums tracking-tighter mb-2"
                 style={{
                   background: lucroCaixa < 0
                     ? "linear-gradient(135deg, #ffd4d4, #f87171)"
@@ -224,177 +261,32 @@ export default function Dashboard({ mostrarOperadores = false }: { mostrarOperad
           </section>}
         {mostrarOperadores && <ResultadoEquipeDashboard />}
 
-        {/* Métricas */}
-        <div data-prime-entrada="rolagem">
-          <div className="flex items-center gap-2 mb-4">
-            <div className="w-1 h-4 rounded-full" style={{ background: "#d4a017" }} />
-            <h2 className="text-base font-extrabold text-slate-100 tracking-wide">Métricas principais</h2>
-          </div>
-          <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3">
-            {metricas.map((m, i) => {
-              const Icon = m.icon;
-              return (
-                <button
-                  key={i}
-                  onClick={() => navigateToTab(m.tab)}
-                  className="group relative text-left rounded-2xl p-4 border border-white/8 transition-all duration-300 hover:-translate-y-1 hover:bg-white/[0.05] overflow-hidden"
-                  style={{ background: "rgba(255,255,255,0.03)" }}
-                  onMouseEnter={(e) => { const el = e.currentTarget as HTMLElement; el.style.borderColor = m.color + "55"; el.style.boxShadow = `0 14px 34px ${m.color}1f`; }}
-                  onMouseLeave={(e) => { const el = e.currentTarget as HTMLElement; el.style.borderColor = "rgba(255,255,255,0.08)"; el.style.boxShadow = "none"; }}
-                >
-                  {/* Barra de cor no topo */}
-                  <div className="absolute top-0 left-0 w-full h-[2px] opacity-60 group-hover:opacity-100 transition-opacity"
-                    style={{ background: m.color }} />
-                  {/* Glow sutil no canto */}
-                  <div className="absolute -top-8 -right-8 w-24 h-24 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"
-                    style={{ background: `radial-gradient(circle, ${m.color}22, transparent 70%)` }} />
+        </>}
 
-                  <div className="relative flex items-start justify-between mb-3">
-                    <div className="w-8 h-8 rounded-xl flex items-center justify-center border border-white/8 transition-transform duration-300 group-hover:scale-110"
-                      style={{ background: m.color + "15", color: m.color }}
-                    >
-                      <Icon size={15} />
-                    </div>
-                    <ArrowRight size={12} className="text-white/15 group-hover:text-white/40 group-hover:translate-x-0.5 transition-all mt-1" />
-                  </div>
-
-                  <p className="relative text-[9px] font-black uppercase tracking-widest text-white/35 mb-1">{m.title}</p>
-                  <p className="relative text-2xl font-black"
-                    style={{
-                      background: `linear-gradient(135deg, #ffffff 35%, ${m.color})`,
-                      WebkitBackgroundClip: "text",
-                      backgroundClip: "text",
-                      WebkitTextFillColor: "transparent",
-                    }}
-                  >{m.value}</p>
-                  <p className="relative text-[9px] text-white/20 mt-0.5">{m.desc}</p>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Lançamentos de Hoje */}
-        <div data-prime-entrada="rolagem" className="rounded-2xl p-5 border border-white/8 relative overflow-hidden"
-          style={{ 
-            background: "linear-gradient(135deg, rgba(8, 14, 32, 0.95) 0%, rgba(12, 21, 36, 0.85) 100%)",
-            backdropFilter: "blur(10px)"
-          }}
-        >
-          {/* Decorative multi-color gradient line at the top */}
-          <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-cyan-400 via-emerald-400 via-amber-400 via-rose-400 to-indigo-400" />
-
-          <div className="flex items-center justify-between mb-5">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl flex items-center justify-center border border-white/10"
-                style={{ 
-                  background: "linear-gradient(135deg, rgba(212,160,23,0.15), rgba(245,158,11,0.05))", 
-                  color: "#d4a017",
-                  boxShadow: "0 0 10px rgba(212,160,23,0.2)"
-                }}
-              >
-                <Calendar size={16} />
-              </div>
-              <div>
-                <h2 className="text-sm font-black text-white" style={{ textShadow: "0 0 10px rgba(255,255,255,0.1)" }}>Lançamentos de Hoje</h2>
-                <p className="text-[10px] text-white/40 font-bold uppercase tracking-wider">{dataFormatada}</p>
-              </div>
+        <section className="cpa-agenda" aria-label="Lançamentos de hoje" data-prime-entrada="rolagem">
+          <header>
+            <Calendar aria-hidden="true" size={23} />
+            <div>
+              <h2>Lançamentos de hoje</h2>
+              <time dateTime={diaHoje}>{dataFormatada}</time>
             </div>
-            <span className="text-[10px] font-black uppercase tracking-widest px-3 py-1.5 rounded-lg border border-[#d4a017]/20"
-              style={{ 
-                background: "rgba(212,160,23,0.08)", 
-                color: "#d4a017",
-                boxShadow: "0 0 10px rgba(212,160,23,0.05)"
-              }}
-            >
-              {plataformasDeHoje.length} plataforma{plataformasDeHoje.length !== 1 ? "s" : ""}
-            </span>
-          </div>
+            <span>{plataformasDeHoje.length} {plataformasDeHoje.length === 1 ? "plataforma" : "plataformas"}</span>
+          </header>
+          {plataformasDeHoje.length ? <ul>
+            {plataformasDeHoje.map(plat =>
+              <li key={plat.id}>
+                <span aria-hidden="true">{plat.nome.slice(0, 2).toUpperCase()}</span>
+                <strong>{plat.nome}</strong>
+                <small>{plat.diasPrazo === 0 ? "Imediato" : "+" + plat.diasPrazo + (plat.diasPrazo === 1 ? " dia" : " dias")}</small>
+              </li>)}
+          </ul> : <p>Nenhum lançamento agendado para hoje.</p>}
+        </section>
 
-          {plataformasDeHoje.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2">
-              {(() => {
-                const CORES_DIVERSAS = [
-                  { text: "#38bdf8", bg: "rgba(56, 189, 248, 0.08)", border: "rgba(56, 189, 248, 0.25)" }, // Blue
-                  { text: "#4ade80", bg: "rgba(74, 222, 128, 0.08)", border: "rgba(74, 222, 128, 0.25)" }, // Green
-                  { text: "#fb7185", bg: "rgba(251, 113, 133, 0.08)", border: "rgba(251, 113, 133, 0.25)" }, // Pink/Rose
-                  { text: "#f59e0b", bg: "rgba(245, 158, 11, 0.08)", border: "rgba(245, 158, 11, 0.25)" }, // Gold
-                  { text: "#a78bfa", bg: "rgba(167, 139, 250, 0.08)", border: "rgba(167, 139, 250, 0.25)" }, // Purple
-                  { text: "#22d3ee", bg: "rgba(34, 211, 238, 0.08)", border: "rgba(34, 211, 238, 0.25)" }, // Cyan
-                  { text: "#f43f5e", bg: "rgba(244, 63, 94, 0.08)", border: "rgba(244, 63, 94, 0.25)" }, // Red
-                  { text: "#fb923c", bg: "rgba(251, 146, 60, 0.08)", border: "rgba(251, 146, 60, 0.25)" }, // Orange
-                ];
-                return plataformasDeHoje.map((plat, idx) => {
-                  const colorConfig = CORES_DIVERSAS[idx % CORES_DIVERSAS.length];
-                  return (
-                    <div key={plat.id}
-                      className="flex items-center justify-between px-4 py-3 rounded-xl border transition-all duration-300 hover:-translate-y-0.5"
-                      style={{ 
-                        background: "rgba(255,255,255,0.02)", 
-                        borderColor: colorConfig.border,
-                        boxShadow: `0 4px 20px -8px ${colorConfig.text}10`
-                      }}
-                    >
-                      <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-lg flex items-center justify-center font-black text-xs"
-                          style={{ background: colorConfig.bg, color: colorConfig.text, border: `1px solid ${colorConfig.border}` }}
-                        >
-                          {plat.nome.slice(0, 2)}
-                        </div>
-                        <span className="font-extrabold text-sm text-white/90">{plat.nome}</span>
-                      </div>
-                      <span className="text-[10px] font-black px-2 py-1 rounded-lg border"
-                        style={{
-                          background: plat.diasPrazo === 0 ? "rgba(255,255,255,0.03)" : colorConfig.bg,
-                          color: plat.diasPrazo === 0 ? "rgba(255,255,255,0.4)" : colorConfig.text,
-                          borderColor: plat.diasPrazo === 0 ? "rgba(255,255,255,0.08)" : colorConfig.border
-                        }}
-                      >
-                        {plat.diasPrazo === 0 ? "Imediato" : `+${plat.diasPrazo}d`}
-                      </span>
-                    </div>
-                  );
-                });
-              })()}
-            </div>
-          ) : (
-            <div className="py-10 text-center rounded-xl border border-dashed border-white/8">
-              <p className="text-white/20 text-sm">✨ Nenhum lançamento agendado para hoje</p>
-            </div>
-          )}
-        </div>
-
-        {/* Avisos das Redes (compartilhados por todos os operadores) */}
-        {(notasRede as any[]).filter((n) => n.texto && n.texto.trim()).length > 0 && (
-          <div className="rounded-2xl p-5 border border-white/8 relative overflow-hidden" style={{ background: "linear-gradient(135deg, rgba(8,14,32,0.95), rgba(12,21,36,0.85))" }}>
-            <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#d4a017]/50 to-transparent" />
-            <div className="flex items-center gap-2 mb-4">
-              <span className="text-base">📣</span>
-              <h2 className="text-sm font-black text-white">Avisos das Redes</h2>
-              <span className="text-[10px] text-white/30 font-bold uppercase tracking-wider">compartilhados por todos</span>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-              {(notasRede as any[]).filter((n) => n.texto && n.texto.trim()).map((n) => {
-                const cor = n.tom === "bom" ? "#4ade80" : n.tom === "ruim" ? "#f87171" : "#94a3b8";
-                const emoji = n.tom === "bom" ? "🟢" : n.tom === "ruim" ? "🔴" : "⚪";
-                return (
-                  <div key={n.rede} className="rounded-xl p-3 border flex items-start gap-2" style={{ borderColor: `${cor}33`, background: `${cor}0f` }}>
-                    <span className="text-sm leading-none mt-0.5">{emoji}</span>
-                    <div className="min-w-0">
-                      <p className="text-[10px] font-black uppercase tracking-wider" style={{ color: cor }}>{n.rede}</p>
-                      <p className="text-xs text-white/80 break-words whitespace-pre-wrap">{n.texto}</p>
-                      {n.atualizadoPor && <p className="text-[9px] text-white/25 mt-0.5">por {n.atualizadoPor}</p>}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
+        {!visualPrime && avisosDasRedes}
 
         {/* Calendário */}
-        <div data-prime-entrada="rolagem">
-          <DashboardCalendar plataformas={plataformas} />
+        <div className={visualPrime ? "cpa-semana" : undefined} data-prime-entrada="rolagem">
+          <DashboardCalendar diaAtual={diaSemanaHoje} plataformas={plataformas} />
         </div>
       </div>
     </div>

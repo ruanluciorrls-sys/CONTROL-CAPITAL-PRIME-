@@ -1675,3 +1675,179 @@ export async function getAllPushSubscriptions(): Promise<PushSubscriptionRow[]> 
 }
 
 // TODO: add feature queries here as your schema grows.
+
+import {protegerCakto, hashCakto, codigoCakto, prazoCakto, origemCakto, enviarAcessoCakto, conciliarPedido, type ConfigCakto, type EventoCakto, type CompraCakto} from "./cakto";
+
+// Integração Cakto: nenhuma mudança nas tabelas de clientes existentes.
+type BancoCakto = NonNullable<Awaited<ReturnType<typeof getDb>>>;
+type TxCakto = Parameters<Parameters<BancoCakto["transaction"]>[0]>[0];
+let preparandoCakto:Promise<void>|undefined;
+async function bancoCakto(criar = false) {
+  const banco=await getDb();
+  if(!banco)throw new TRPCError({code:"SERVICE_UNAVAILABLE",message:"Banco indisponível."});
+  if(!preparandoCakto && !criar){
+    const [tabela]=await banco.execute(sql`select to_regclass('prime_cakto_config') as nome`);
+    if(!tabela?.nome)return null;
+  }
+  preparandoCakto ??=banco.transaction(async t=>{
+    await t.execute(sql`select pg_advisory_xact_lock(hashtext('prime:cakto:schema'))`);
+    await t.execute(sql`CREATE TABLE IF NOT EXISTS prime_cakto_config (
+      id integer PRIMARY KEY CHECK(id=1), config jsonb NOT NULL, alterado_por integer NOT NULL REFERENCES users(id),
+      atualizado_em timestamptz NOT NULL DEFAULT now())`);
+    await t.execute(sql`CREATE TABLE IF NOT EXISTS prime_cakto_pedidos (
+      pedido text PRIMARY KEY, comprador text NOT NULL, registro jsonb NOT NULL,
+      usuario integer REFERENCES users(id) ON DELETE SET NULL, recebido_em timestamptz NOT NULL DEFAULT now())`);
+    await t.execute(sql`CREATE INDEX IF NOT EXISTS prime_cakto_cliente ON prime_cakto_pedidos(comprador)`);
+    await t.execute(sql`CREATE TABLE IF NOT EXISTS prime_cakto_eventos (
+      chave text PRIMARY KEY, pedido text NOT NULL, tipo text NOT NULL, recebido_em timestamptz NOT NULL DEFAULT now())`);
+    await t.execute(sql`CREATE TABLE IF NOT EXISTS prime_cakto_convites (
+      comprador text PRIMARY KEY, codigo_hash text UNIQUE NOT NULL, expira timestamptz NOT NULL)`);
+    await t.execute(sql`ALTER TABLE prime_cakto_convites ENABLE ROW LEVEL SECURITY`);
+    await t.execute(sql`ALTER TABLE prime_cakto_config ENABLE ROW LEVEL SECURITY`);
+    await t.execute(sql`ALTER TABLE prime_cakto_pedidos ENABLE ROW LEVEL SECURITY`);
+    await t.execute(sql`ALTER TABLE prime_cakto_eventos ENABLE ROW LEVEL SECURITY`);
+  }).catch(e=>{preparandoCakto=undefined;throw e;});
+  await preparandoCakto;
+  return banco;
+}
+
+export async function configCakto(){
+  const banco=await bancoCakto();
+  if(!banco)return null;
+  const [atual]=await banco.execute(sql`select config from prime_cakto_config where id=1`);
+  return (atual?.config as ConfigCakto|undefined)??null;
+}
+
+export async function gravarConfigCakto(admin:number, opcoes:Omit<ConfigCakto,"segredo"> & {segredo?:string}){
+  const banco=await bancoCakto(true);
+  if(!banco)throw Error("Banco indisponível");
+  return banco.transaction(async t=>{
+    await t.execute(sql`select pg_advisory_xact_lock(hashtext('prime:cakto:config'))`);
+    const [linha]=await t.execute(sql`select config from prime_cakto_config where id=1`);
+    const anterior=linha?.config as ConfigCakto|undefined;
+    if(anterior && anterior.produtoId!==opcoes.produtoId){
+      const [existe]=await t.execute(sql`select 1 from prime_cakto_pedidos limit 1`);
+      if(existe) throw new TRPCError({code:"CONFLICT",message:"Já existem pedidos deste produto."});
+    }
+    if(!opcoes.segredo&&!anterior?.segredo)throw new TRPCError({code:"BAD_REQUEST",message:"Informe o segredo da integração."});
+    const config={...opcoes,segredo:opcoes.segredo?protegerCakto(opcoes.segredo):anterior!.segredo};
+    await t.execute(sql`INSERT INTO prime_cakto_config(id,config,alterado_por) VALUES (1,${JSON.stringify(config)}::jsonb,${admin})
+      ON CONFLICT(id) DO UPDATE SET config=excluded.config, alterado_por=excluded.alterado_por, atualizado_em=now()`);
+    return {ok:true as const};
+  });
+}
+
+type RegistroPedido={registro:unknown;usuario:unknown};
+function lerCompraCakto(linha:RegistroPedido):CompraCakto{
+  const compra=linha.registro as CompraCakto;
+  return {...compra,usuarioId:linha.usuario==null?null:Number(linha.usuario),
+    ocorridoEm:new Date(compra.ocorridoEm),vencimento:compra.vencimento ? new Date(compra.vencimento) : null};
+}
+export async function vendasCakto(){
+  const banco=await bancoCakto();
+  if(!banco)return [];
+  const lista=await banco.execute<RegistroPedido>(sql`SELECT registro,usuario FROM prime_cakto_pedidos ORDER BY (registro->>'ocorridoEm') DESC LIMIT 500`);
+  return lista.map(lerCompraCakto);
+}
+async function comprasDoEmail(t:TxCakto,email:string){
+  await t.execute(sql`SELECT pg_advisory_xact_lock(hashtext('prime:cakto:email:'||${email}::text))`);
+  const lista=await t.execute<RegistroPedido>(sql`SELECT registro,usuario FROM prime_cakto_pedidos WHERE comprador=${email} FOR UPDATE`);
+  return lista.map(lerCompraCakto);
+}
+async function contaDoEmail(t:TxCakto,email:string){
+  const contas=await t.select().from(users).where(sql`lower(btrim(${users.email}))=${email}`).limit(2).for("update");
+  if(contas.length>1)throw new TRPCError({code:"CONFLICT",message:"Há mais de uma conta com esse e-mail."});
+  return contas[0];
+}
+async function aplicarPlanoCakto(t:TxCakto,email:string,usuarioId:number,fim:Date|null){
+  await t.update(users).set({loginMethod:"cakto",subscriptionStatus:fim?"active":"inactive",subscriptionExpiresAt:fim,updatedAt:new Date()})
+    .where(and(eq(users.id,usuarioId),eq(users.role,"user")));
+  await t.execute(sql`UPDATE prime_cakto_pedidos SET usuario=${usuarioId} WHERE comprador=${email}`);
+  await t.execute(sql`DELETE FROM prime_cakto_convites WHERE comprador=${email}`);
+}
+
+async function gerarConviteCakto(t:TxCakto,email:string){
+  const codigo=codigoCakto();
+  await t.execute(sql`INSERT INTO prime_cakto_convites(comprador,codigo_hash,expira)
+    VALUES(${email},${hashCakto(codigo)},now()+interval '24 hours')
+    ON CONFLICT(comprador) DO UPDATE SET codigo_hash=excluded.codigo_hash, expira=excluded.expira`);
+  return origemCakto()+"/login#ativar="+codigo;
+}
+
+export async function registrarEventoCakto(evento:EventoCakto,config:ConfigCakto){
+  const banco=await bancoCakto();
+  if(!banco)throw Error("Cakto indisponível");
+  const email=evento.email;
+  return banco.transaction(async t=>{
+    const [cfg]=await t.execute(sql`SELECT config FROM prime_cakto_config WHERE id=1 FOR SHARE`);
+    const vigente=cfg?.config as ConfigCakto|undefined;
+    if(vigente?.produtoId!==evento.produtoId||vigente.segredo!==config.segredo)throw Error("Configuração mudou");
+    const pedidos=await comprasDoEmail(t,email);
+    const [entrega]=await t.execute(sql`INSERT INTO prime_cakto_eventos(chave,pedido,tipo)
+      VALUES(${evento.eventoId},${evento.pedidoId},${evento.evento}) ON CONFLICT DO NOTHING RETURNING chave`);
+    if(!entrega)return null;
+    const anterior=pedidos.find(p=>p.pedidoId===evento.pedidoId);
+    const atual=conciliarPedido(anterior,evento,vigente.diasPlano);
+    if(!atual)return null;
+    if(anterior)await t.execute(sql`UPDATE prime_cakto_pedidos SET registro=${JSON.stringify(atual)}::jsonb,
+       recebido_em=now() WHERE pedido=${evento.pedidoId} AND comprador=${email}`);
+    else await t.execute(sql`INSERT INTO prime_cakto_pedidos (pedido,comprador,registro)
+      VALUES(${evento.pedidoId},${email},${JSON.stringify(atual)}::jsonb)`);
+    const fim=prazoCakto([...pedidos.filter(p=>p.pedidoId!==evento.pedidoId),atual]);
+    const conta=await contaDoEmail(t,email);
+    if(conta?.role==="user" && conta.loginMethod==="cakto"){
+      await aplicarPlanoCakto(t,email,conta.id,fim);
+      return null;
+    }
+    if(!fim)await t.execute(sql`DELETE FROM prime_cakto_convites WHERE comprador=${email}`);
+    // Nunca assumir o controle de uma conta avulsa só por receber um e-mail.
+    if(conta||!fim||atual.status!=="aprovado"||anterior?.status==="aprovado"||!process.env.RESEND_API_KEY||!process.env.CAKTO_EMAIL_FROM)return null;
+    return gerarConviteCakto(t,email);
+  });
+}
+
+export async function vincularCompraCakto(pedidoId:string){
+  const banco=await bancoCakto();
+  const negado=()=>new TRPCError({code:"BAD_REQUEST",message:"Verifique o pedido e a situação da conta."});
+  if(!banco)throw negado();
+  const [compra]=await banco.execute(sql`SELECT comprador FROM prime_cakto_pedidos WHERE pedido=${pedidoId}`);
+  if(!compra)throw negado();
+  const email=String(compra.comprador);
+  const acesso=await banco.transaction(async t=>{
+    const pedidos=await comprasDoEmail(t,email);
+    const pedido=pedidos.find(p=>p.pedidoId===pedidoId);
+    if(!pedido||pedido.status!=="aprovado"||!prazoCakto([pedido])||pedido.usuarioId!==null)throw negado();
+    const conta=await contaDoEmail(t,email);
+    if(conta){
+      if(conta.role!=="user"||!conta.isActive)throw negado();
+      await aplicarPlanoCakto(t,email,conta.id,prazoCakto(pedidos));
+      return {usuarioId:conta.id,link:null};
+    }
+    return {usuarioId:null, link:await gerarConviteCakto(t,email)};
+  });
+  const enviado=acesso.link?await enviarAcessoCakto(email,acesso.link):false;
+  return {...acesso,enviado,link:enviado?null:acesso.link};
+}
+
+export async function ativarCompraCakto(input:{codigo:string;nome:string;senha:string}){
+  const negar=()=>new TRPCError({code:"BAD_REQUEST",message:"Link indisponível ou expirado."});
+  const banco=await bancoCakto();
+  if(!banco)throw negar();
+  const hash=hashCakto(input.codigo);
+  const [convite]=await banco.execute(sql`SELECT comprador FROM prime_cakto_convites WHERE codigo_hash=${hash} AND expira>now()`);
+  if(!convite)throw negar();
+  const email=String(convite.comprador);
+  const passwordHash=await bcrypt.hash(input.senha,12);
+  return banco.transaction(async t=>{
+    const pedidos=await comprasDoEmail(t,email);
+    const [uso]=await t.execute(sql`DELETE FROM prime_cakto_convites WHERE comprador=${email} AND codigo_hash=${hash} AND expira>now() RETURNING comprador`);
+    const fim=prazoCakto(pedidos);
+    if(!uso||!fim||pedidos.some(p=>p.usuarioId!=null)||await contaDoEmail(t,email))throw negar();
+    const [novo]=await t.insert(users).values({
+      openId:"cakto_"+codigoCakto(), name:input.nome,email,passwordHash,role:"user",loginMethod:"cakto",
+      subscriptionStatus:"active",subscriptionExpiresAt:fim,isActive:1
+    }).returning({id:users.id});
+    await aplicarPlanoCakto(t,email,novo.id,fim);
+    return {ok:true as const};
+  });
+}

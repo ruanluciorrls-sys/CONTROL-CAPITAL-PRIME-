@@ -1,3 +1,6 @@
+import { acessoCaktoPermitido } from "../shared/acesso-assinatura";
+import { ativarCaktoInput, configurarCaktoInput, podeConfigurarCakto, origemCakto, abrirCakto } from "./cakto";
+import { configCakto, gravarConfigCakto, vendasCakto, ativarCompraCakto, vincularCompraCakto } from "./db";
 import { COOKIE_NAME } from "@shared/const";
 import { concluirReembolsoRelatorio, salvarValorReembolso } from "./db";
 import { META_RECARGA_DECIMAL } from "@shared/recarga";
@@ -105,6 +108,42 @@ export const appRouter = router({
         : somarDias(fim, input.periodo === "7dias" ? -6 : input.periodo === "30dias" ? -29 : 0);
       return { inicio, fim, ...await obterRankingFinanceiro(inicio, fim) };
     }),
+  cakto: router({
+    oferta: publicProcedure.query(async () => {
+      const cfg = process.env.CAKTO_PUBLICAR_LOGIN === "1" && podeConfigurarCakto() ? await configCakto() : null;
+      return cfg
+        ? { checkout: cfg.checkout, convite: cfg.convite }
+        : { checkout: null, convite: null };
+    }),
+    ativar: publicProcedure.input(ativarCaktoInput).mutation(({ctx,input}) => {
+      ctx.res.setHeader("Cache-Control","private, no-store");
+      return ativarCompraCakto(input);
+    }),
+    painel: primaryAdminProcedure.query(async ({ctx})=>{
+      ctx.res.setHeader("Cache-Control","private, no-store");
+      const cfg=await configCakto();
+      const podeConfigurar=podeConfigurarCakto();
+      let temSegredo=false;
+      if(cfg && podeConfigurar){
+        try { temSegredo=!!abrirCakto(cfg.segredo); } catch { /* chave do servidor pode ter mudado */ }
+      }
+      return {
+        configurado: Boolean(temSegredo && cfg?.produtoId), podeConfigurar, temSegredo,
+        urlWebhook: origemCakto()+"/api/cakto/webhook",
+        produtoId: cfg?.produtoId ?? null, diasPlano: cfg?.diasPlano ?? 0,
+        checkout:cfg?.checkout??null, convite:cfg?.convite??null, eventos:cfg ? await vendasCakto():[],
+      };
+    }),
+    configurar: primaryAdminProcedure.input(configurarCaktoInput).mutation(({ctx,input})=>{
+      if(!podeConfigurarCakto())throw new TRPCError({code:"PRECONDITION_FAILED",message:"Configure a proteção de segredos do servidor."});
+      return gravarConfigCakto(ctx.user.id,input);
+    }),
+    vincular: primaryAdminProcedure.input(z.object({pedidoId:z.string().regex(/^[\w-]{1,128}$/)}).strict())
+      .mutation(({ctx,input})=>{
+        ctx.res.setHeader("Cache-Control","private, no-store");
+        return vincularCompraCakto(input.pedidoId);
+      }),
+  }),
   auth: router({
     me: publicProcedure.query(async ({ ctx }) => {
       if (!ctx.user) return null;
@@ -126,6 +165,7 @@ export const appRouter = router({
         if (!user) {
           throw new Error("Email ou senha incorretos");
         }
+        if (!acessoCaktoPermitido({...user, assinaturaCakto:user.loginMethod==="cakto"})) throw new TRPCError({code:"FORBIDDEN",message:"Seu acesso expirou ou foi suspenso. Confira sua assinatura."});
         // Check subscription
         if (user.subscriptionStatus === 'inactive' && user.role !== 'admin') {
           throw new Error("Sua assinatura está inativa. Entre em contato com o administrador.");

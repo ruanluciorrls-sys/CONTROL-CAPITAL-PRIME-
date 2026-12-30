@@ -2,3 +2,10 @@ node_modules
 .git
 .env
 dist
+docs/kit-skills
+
+dados-locais/
+
+.manus/
+*.xlsx
+client/public/data.json

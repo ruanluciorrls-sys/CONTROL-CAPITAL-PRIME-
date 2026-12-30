@@ -1,3 +1,4 @@
+import { sinalSaldo } from "../lib/sinalSaldo";
 import { useRef, useState } from "react";
 import { ArrowDownRight, ArrowRight, ArrowUpRight, BookOpenText, Coins, Plus, Search, SlidersHorizontal, Trash2 } from "lucide-react";
 import { createPortal } from "react-dom";
@@ -6,6 +7,7 @@ import { useAcoesReceitasManuais } from "@/contexts/AppContext";
 import { useConfirm } from "@/hooks/useConfirm";
 import { useDiaEmBrasilia } from "@/hooks/useDiaEmBrasilia";
 import { usePrimeFlip } from "@/hooks/usePrimeFlip";
+import { visualPrime, emPrevia } from "@/previa/modo";
 import { celebrar } from "@/lib/celebrar";
 import { navigateToTab } from "@/lib/navigate";
 import { trpc } from "@/lib/trpc";
@@ -79,7 +81,7 @@ export default function BlogueirosBonus() {
     if (editando) await acoes.editar.mutateAsync({ ...dados, id: editando.id });
     setEditor(null);
     if (criada && Number(criada.valor) > 0) celebrar({ valor: Number(criada.valor), mensagem: "Receita adicionada!" });
-    else toast.success("Lançamento salvo também no Faturamento.");
+    else toast.success(emPrevia ? "Salvo no Faturamento de teste." : "Lançamento salvo também no Faturamento.");
   }
 
   async function excluir(item: ReceitaManual) {
@@ -121,7 +123,7 @@ export default function BlogueirosBonus() {
           ].map(({ rotulo, valor, cor, icone: Icone }) => <div key={rotulo} className={"min-w-0 rounded-2xl border p-3 sm:p-4 " +
             (rotulo === "Saldo" ? "col-span-2 border-[#d4a017]/40 bg-gradient-to-br from-[#34301f] to-[#152035] sm:col-span-1" : "border-white/12 bg-[#0a1426]/80")}>
             <dt className={"flex items-center gap-2 text-sm font-semibold " + cor}><Icone size={17} aria-hidden="true" /> {rotulo}</dt>
-            <dd className={"mt-1 break-words font-black tabular-nums " +
+            <dd data-saldo={sinalSaldo(consulta.data ? valor : 0)} className={"mt-1 break-words font-black tabular-nums " +
               (rotulo === "Saldo" ? "text-3xl lg:text-4xl " : "text-xl sm:text-2xl lg:text-3xl ") + cor}>{consulta.data ? formatarLancamentoManual(valor) : "—"}</dd>
           </div>)}
         </dl>
@@ -130,6 +132,8 @@ export default function BlogueirosBonus() {
       <div className="mt-4 flex flex-wrap gap-2 border-t border-white/10 pt-4">
         <button type="button" className={botao + " border-[#d4a017] bg-[#d4a017] text-[#050b18] hover:bg-[#eab632]"}
           onClick={() => setEditor({ receita: null, movimento: "receita" })}><Plus size={17} aria-hidden="true" /> Adicionar receita</button>
+        {visualPrime && <button type="button" className={botao + " cp-bonus"}
+          onClick={() => setEditor({ receita: null, movimento: "bonus" })}><Coins size={17} aria-hidden="true" /> Adicionar bônus</button>}
         <button type="button" className={botao + " border-red-400/40 bg-red-400/10 text-red-200 hover:bg-red-400/20"}
           onClick={() => setEditor({ receita: null, movimento: "prejuizo" })}><ArrowDownRight size={17} aria-hidden="true" /> Registrar prejuízo</button>
       </div>
@@ -198,13 +202,14 @@ export default function BlogueirosBonus() {
                     <span className="block break-words text-xs text-muted-foreground">
                       {item.origem === "blogueiros" ? "Blogueiros / Bônus" : "Receita manual"}
                       {item.composicao && " · Cálculo automático"}
+                      {visualPrime && <ResumoReferencia item={item} />}
                       {item.blogueiro && item.casaNome && " · " + item.blogueiro}{item.quantidadeDeps != null && " · " + item.quantidadeDeps + " DEPs"}
                     </span>
                     {(item.jogos || item.descricao && item.descricao !== nome) && <span className="mt-1 block line-clamp-2 whitespace-pre-line break-words text-sm text-muted-foreground">
                       {item.jogos ? "Jogos: " + item.jogos : item.descricao}
                     </span>}
                   </span>
-                  <strong className={"text-sm tabular-nums sm:text-base " + (valor < 0 ? "text-red-400" : valor > 0 ? "text-emerald-500" : "text-muted-foreground")}>{formatarLancamentoManual(valor)}</strong>
+                  <strong data-saldo={sinalSaldo(valor)} className={"text-sm tabular-nums sm:text-base " + (valor < 0 ? "text-red-400" : valor > 0 ? "text-emerald-500" : "text-muted-foreground")}>{formatarLancamentoManual(valor)}</strong>
                 </button>
                 <button type="button" onClick={() => void excluir(item)} disabled={acoes.excluir.isPending}
                   className="grid size-11 shrink-0 place-items-center rounded-lg text-muted-foreground hover:bg-red-400/10 hover:text-red-400 disabled:opacity-50"
@@ -224,4 +229,11 @@ export default function BlogueirosBonus() {
     }} />}
     {confirmEl && createPortal(confirmEl, document.body)}
   </div>;
+}
+
+function ResumoReferencia({ item }: { item: ReceitaManual & import("@/previa/LancamentoPrime").ReferenciaPrime }) {
+  const brl = (valor: string) => Number(valor).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  if (item.tipoReceita === "montante" && item.montanteAlvo) return <> · {brl(item.montanteAlvo)} × {item.multiplicador ?? 1}</>;
+  if (item.tipoReceita === "dep" && item.valorDep) return <> · {brl(item.valorDep)}</>;
+  return null;
 }

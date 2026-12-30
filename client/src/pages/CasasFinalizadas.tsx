@@ -1,3 +1,7 @@
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { sinalSaldo } from "@/lib/sinalSaldo";
+import { visualPrime } from "@/previa/modo";
+import { Maximize2 } from "lucide-react";
 import { useApp } from "@/contexts/AppContext";
 import { trpc } from "@/lib/trpc";
 import {
@@ -28,6 +32,62 @@ function getLinkContaFilha(value: string) {
   }
 }
 
+const moeda = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+
+function normalizarNome(nome: string) {
+  return nome.trim().normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+}
+
+function ResumoFinalizadas({ total, saldos, contexto }: {
+  total: number;
+  saldos: number[];
+  contexto: string;
+}) {
+  const lucros = saldos.reduce((soma, valor) => soma + Math.max(0, valor), 0);
+  const prejuizos = saldos.reduce((soma, valor) => soma + Math.min(0, valor), 0);
+  const contagem = saldos.length === 1 ? "1 casa finalizada" : saldos.length + " casas finalizadas";
+
+  return (
+    <section className="flex flex-wrap items-center justify-between gap-5 rounded-3xl border border-white/15 border-l-4 border-l-red-500 bg-zinc-950 p-5 text-white sm:p-7">
+      <div className="min-w-0" role="status">
+        <h2 className="text-xs font-bold uppercase tracking-widest">Saldo das casas finalizadas</h2>
+        <p data-saldo={sinalSaldo(total)} className="mt-2 break-words text-3xl font-black tabular-nums sm:text-5xl">
+          {moeda.format(total || 0)}
+        </p>
+        <p className="mt-2 text-sm text-white/80">{contagem} · {contexto}</p>
+      </div>
+      <Dialog>
+        <DialogTrigger className="flex min-h-11 items-center gap-2 rounded-xl bg-red-700 px-4 text-sm font-bold hover:bg-red-800 focus-visible:outline-2 focus-visible:outline-offset-4">
+          <Maximize2 size={16} aria-hidden="true" /> Expandir apresentação
+        </DialogTrigger>
+        <DialogContent showCloseButton={false} className="max-h-[90dvh] overflow-y-auto rounded-3xl bg-black p-5 text-white sm:max-w-3xl sm:p-10">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <DialogTitle className="text-xl font-black">Casas finalizadas</DialogTitle>
+            <DialogClose className="min-h-11 rounded-xl border border-white/40 px-4 font-bold hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2">
+              Fechar apresentação
+            </DialogClose>
+          </div>
+          <DialogDescription className="break-words text-white/80">{contagem} · {contexto}</DialogDescription>
+          <dl className="grid gap-4 border-t border-red-500 pt-6 sm:grid-cols-2">
+            <div className="sm:col-span-2">
+              <dt>Saldo líquido das casas</dt>
+              <dd data-saldo={sinalSaldo(total)} className="break-words text-4xl font-black tabular-nums sm:text-6xl">{moeda.format(total || 0)}</dd>
+            </div>
+            <div>
+              <dt>Lucros</dt>
+              <dd data-saldo={sinalSaldo(lucros)} className="break-words text-2xl font-bold tabular-nums">{moeda.format(lucros)}</dd>
+            </div>
+            <div>
+              <dt>Prejuízos</dt>
+              <dd data-saldo={sinalSaldo(prejuizos)} className="break-words text-2xl font-bold tabular-nums">{moeda.format(prejuizos)}</dd>
+            </div>
+          </dl>
+        </DialogContent>
+      </Dialog>
+    </section>
+  );
+}
+
 export default function CasasFinalizadas() {
   const { state, updateCasa, deletePermanentementeCasa, esvaziarLixeiraCasas } = useApp();
   const { confirm, confirmEl } = useConfirm();
@@ -36,6 +96,7 @@ export default function CasasFinalizadas() {
   const [editData, setEditData] = useState<(CasaData & { agente: string }) | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [activeTab, setActiveTab] = useState<"finalizadas" | "lixeira">("finalizadas");
+  const [busca, setBusca] = useState("");
   const [filtroNomeInicial, setFiltroNomeInicial] = useState("");
   const [filtroMes, setFiltroMes] = useState<string | null>(null);
   const [selectedLixeira, setSelectedLixeira] = useState<Set<string>>(new Set());
@@ -44,12 +105,13 @@ export default function CasasFinalizadas() {
     "relative overflow-hidden rounded-2xl border border-white/10 bg-[#071226]/80 shadow-[0_18px_60px_rgba(0,0,0,0.28)] backdrop-blur-xl";
   const subtlePanelClass =
     "relative overflow-hidden rounded-2xl border border-white/10 bg-white/[0.035] shadow-[0_14px_42px_rgba(0,0,0,0.22)] backdrop-blur-xl";
-  const goldButtonStyle = {
+  const goldButtonStyle = visualPrime && activeTab === "finalizadas" ? { background: "#b91c1c", color: "#fff", minHeight: 44 } : {
     background: "linear-gradient(135deg, #d4a017, #f6b51b)",
     color: "#050b18",
     boxShadow: "0 10px 24px rgba(212,160,23,0.24)",
   };
   const ghostButtonStyle = {
+    ...(visualPrime && { minHeight: 44 }),
     background: "rgba(255,255,255,0.055)",
     color: "rgba(255,255,255,0.68)",
     border: "1px solid rgba(255,255,255,0.10)",
@@ -90,10 +152,15 @@ export default function CasasFinalizadas() {
   const casasFiltradas =
     filtroMes === null || filtroMes === "todas" ? casasFinalizadas : getCasasMes(filtroMes);
 
-  const casasFiltroNome =
+  const casasDoRecorte =
     filtroNomeInicial === ""
       ? casasFiltradas
       : casasFiltradas.filter((casa) => getNomeInicial(casa.nome) === filtroNomeInicial);
+
+  const termo = visualPrime ? normalizarNome(busca) : "";
+  const casasFiltroNome = termo
+    ? casasDoRecorte.filter((casa) => normalizarNome(casa.nome).includes(termo))
+    : casasDoRecorte;
 
   const totaisPorCasa = new Map<string, { lucro: number; reembolso: number | null }>();
   for (const relatorio of state.relatorios) {
@@ -217,57 +284,71 @@ export default function CasasFinalizadas() {
 
       {activeTab === "finalizadas" && (
         <>
+            {visualPrime ? (
+            <ResumoFinalizadas
+              total={totalLucrosTodosFiltrados}
+              saldos={casasFiltroNome.map((casa) => totaisPorCasa.get(casa.id)?.lucro ?? 0)}
+              contexto={[
+                filtroMes && filtroMes !== "todas"
+                  ? new Date(filtroMes + "-01T12:00:00").toLocaleString("pt-BR", { month: "long", year: "numeric" })
+                  : "Todos os meses",
+                filtroNomeInicial ? "Grupo: " + filtroNomeInicial : "Todos os grupos",
+                termo && "Busca por nome ativa",
+              ].filter(Boolean).join(" · ")}
+            />
+          ) : (
           <div className={`grid grid-cols-1 ${gastosDoFiltro > 0 ? "md:grid-cols-2" : ""} gap-4`}>
-            <div
-              className="relative overflow-hidden rounded-3xl border border-emerald-400/20 p-7 shadow-[0_20px_70px_rgba(6,95,70,0.18)]"
-              style={{ background: "linear-gradient(135deg, rgba(6,26,28,0.94), rgba(7,33,56,0.9))" }}
-            >
-              <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-emerald-300/45 to-transparent" />
-              <div className="absolute -right-10 -top-10 h-36 w-36 rounded-full bg-emerald-400/10 blur-3xl" />
-              <div className="relative flex items-start justify-between gap-4">
-                <div>
-                  <p className="mb-3 text-[10px] font-black uppercase tracking-[0.22em] text-emerald-300/55">
-                    Lucro Total - Casas Finalizadas
-                  </p>
-                  <p className="font-mono text-4xl font-black tracking-tighter text-emerald-300 sm:text-5xl">
-                    R$ {(totalLucrosTodosFiltrados || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
-                  </p>
-                  <p className="mt-4 flex items-center gap-2 text-xs text-emerald-200/45">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 animate-pulse" />
-                    {casasFiltradas.length} casas {filtroNomeInicial ? "filtradas" : "finalizadas"}
-                  </p>
-                </div>
-                <div className="hidden h-12 w-12 items-center justify-center rounded-2xl border border-emerald-300/20 bg-emerald-300/10 text-emerald-200 sm:flex">
-                  <Trophy size={22} />
-                </div>
-              </div>
-            </div>
-
-            {gastosDoFiltro > 0 && (
               <div
-                className="relative overflow-hidden rounded-3xl border border-orange-400/20 p-7 shadow-[0_20px_70px_rgba(251,146,60,0.14)]"
-                style={{ background: "linear-gradient(135deg, rgba(34,18,10,0.94), rgba(47,27,10,0.88))" }}
+                className="relative overflow-hidden rounded-3xl border border-emerald-400/20 p-7 shadow-[0_20px_70px_rgba(6,95,70,0.18)]"
+                style={{ background: "linear-gradient(135deg, rgba(6,26,28,0.94), rgba(7,33,56,0.9))" }}
               >
-                <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-orange-300/45 to-transparent" />
-                <p className="mb-3 text-[10px] font-black uppercase tracking-[0.22em] text-orange-300/55">
-                  Lucro Real (desconto gasto/despesas)
-                </p>
-                <p className="font-mono text-4xl font-black tracking-tighter text-orange-300 sm:text-5xl">
-                  R$ {((totalLucrosTodosFiltrados || 0) - gastosDoFiltro).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
-                </p>
-                <p className="mt-4 flex items-center gap-2 text-xs text-orange-200/45">
-                  <span className="h-1.5 w-1.5 rounded-full bg-orange-300 animate-pulse" />
-                  Gasto/Despesas: - R$ {gastosDoFiltro.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
-                </p>
+                <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-emerald-300/45 to-transparent" />
+                <div className="absolute -right-10 -top-10 h-36 w-36 rounded-full bg-emerald-400/10 blur-3xl" />
+                <div className="relative flex items-start justify-between gap-4">
+                  <div>
+                    <p className="mb-3 text-[10px] font-black uppercase tracking-[0.22em] text-emerald-300/55">
+                      Lucro Total - Casas Finalizadas
+                    </p>
+                    <p className="font-mono text-4xl font-black tracking-tighter text-emerald-300 sm:text-5xl">
+                      R$ {(totalLucrosTodosFiltrados || 0).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+                    </p>
+                    <p className="mt-4 flex items-center gap-2 text-xs text-emerald-200/45">
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 animate-pulse" />
+                      {casasFiltradas.length} casas {filtroNomeInicial ? "filtradas" : "finalizadas"}
+                    </p>
+                  </div>
+                  <div className="hidden h-12 w-12 items-center justify-center rounded-2xl border border-emerald-300/20 bg-emerald-300/10 text-emerald-200 sm:flex">
+                    <Trophy size={22} />
+                  </div>
+                </div>
               </div>
-            )}
-          </div>
+
+              {gastosDoFiltro > 0 && (
+                <div
+                  className="relative overflow-hidden rounded-3xl border border-orange-400/20 p-7 shadow-[0_20px_70px_rgba(251,146,60,0.14)]"
+                  style={{ background: "linear-gradient(135deg, rgba(34,18,10,0.94), rgba(47,27,10,0.88))" }}
+                >
+                  <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-orange-300/45 to-transparent" />
+                  <p className="mb-3 text-[10px] font-black uppercase tracking-[0.22em] text-orange-300/55">
+                    Lucro Real (desconto gasto/despesas)
+                  </p>
+                  <p data-saldo={visualPrime ? sinalSaldo(totalLucrosTodosFiltrados - gastosDoFiltro) : undefined} className="font-mono text-4xl font-black tracking-tighter text-orange-300 sm:text-5xl">
+                    R$ {((totalLucrosTodosFiltrados || 0) - gastosDoFiltro).toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+                  </p>
+                  <p className="mt-4 flex items-center gap-2 text-xs text-orange-200/45">
+                    <span className="h-1.5 w-1.5 rounded-full bg-orange-300 animate-pulse" />
+                    Gasto/Despesas: - R$ {gastosDoFiltro.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
 
           <div className={`${subtlePanelClass} p-5`}>
             <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#d4a017]/35 to-transparent" />
             <div className="mb-3 flex items-center gap-2">
               <CalendarDays size={15} className="text-[#d4a017]" />
-              <span className="text-[10px] font-bold uppercase tracking-widest text-white/45">Filtrar por Mes</span>
+              <span className="text-[10px] font-bold uppercase tracking-widest text-white/45">{visualPrime ? "Filtrar por mês" : "Filtrar por Mes"}</span>
             </div>
             <div className="flex flex-wrap gap-2">
               <button
@@ -301,7 +382,21 @@ export default function CasasFinalizadas() {
 
           <div className={`${subtlePanelClass} p-5`}>
             <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-blue-300/25 to-transparent" />
-            <label className="mb-3 block text-sm font-bold text-white/85">Filtrar por Nome da Casa</label>
+            {visualPrime ? (
+              <label className="mb-4 block text-sm font-bold text-white">
+                Buscar por nome da casa
+                <input
+                  type="search"
+                  value={busca}
+                  onChange={(event) => setBusca(event.target.value)}
+                  placeholder="Digite parte do nome"
+                  autoComplete="off"
+                  className="mt-2 min-h-11 w-full rounded-xl border border-white/30 bg-black px-4 text-base font-normal focus-visible:outline-2 focus-visible:outline-red-400"
+                />
+              </label>
+            ) : (
+              <label className="mb-3 block text-sm font-bold text-white/85">Filtrar por Nome da Casa</label>
+            )}
             <div className="flex flex-wrap gap-2">
               <button
                 onClick={() => setFiltroNomeInicial("")}
@@ -340,13 +435,14 @@ export default function CasasFinalizadas() {
 
             {casasFiltroNome.length === 0 ? (
               <p className="text-white/45">
-                {filtroNomeInicial ? "Nenhuma casa encontrada com esse nome inicial" : "Nenhuma casa finalizada ainda"}
+                {termo ? "Nenhuma casa encontrada com os filtros atuais." : filtroNomeInicial ? "Nenhuma casa encontrada com esse nome inicial" : "Nenhuma casa finalizada ainda"}
               </p>
             ) : (
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
                 {casasFiltroNome.map((casa) => {
                   const totais = totaisPorCasa.get(casa.id);
                   const lucrosCasa = totais?.lucro ?? 0;
+                  const sinal = visualPrime ? sinalSaldo(lucrosCasa) : undefined;
                   const isLucro = lucrosCasa > 0;
                   const linkContaFilha = getLinkContaFilha(casa.linkContaFilha);
 
@@ -361,7 +457,7 @@ export default function CasasFinalizadas() {
                         <div className="mb-4 flex items-start justify-between gap-3">
                           <div className="flex min-w-0 items-center gap-3">
                             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-base font-black text-[#050b18]"
-                              style={{ background: "linear-gradient(135deg, #f3d078, #d4a017)", boxShadow: "0 4px 14px rgba(212,160,23,0.35)" }}
+                              style={visualPrime ? { background: "#b91c1c", color: "#fff" } : { background: "linear-gradient(135deg, #f3d078, #d4a017)", boxShadow: "0 4px 14px rgba(212,160,23,0.35)" }}
                             >
                               {casa.nome.trim()[0]?.toUpperCase() || "?"}
                             </div>
@@ -374,26 +470,27 @@ export default function CasasFinalizadas() {
                             </div>
                           </div>
                           <span
+                            data-saldo={sinal}
                             className={`shrink-0 rounded-full border px-3 py-1 text-[10px] font-black uppercase tracking-wide ${
-                              isLucro
+                              visualPrime ? "border-white/15 bg-white/5" : isLucro
                                 ? "border-emerald-300/20 bg-emerald-300/10 text-emerald-300"
                                 : "border-red-300/20 bg-red-300/10 text-red-300"
                             }`}
                           >
-                            {isLucro ? "Lucro" : "Prejuizo"}
+                            {sinal === "neutro" ? "Neutro" : isLucro ? "Lucro" : visualPrime ? "Prejuízo" : "Prejuizo"}
                           </span>
                         </div>
 
                         <div className="rounded-2xl border border-white/8 bg-white/[0.035] p-4">
-                          <p className="text-[10px] font-bold uppercase tracking-widest text-white/35">Lucro</p>
-                          <p className={`mt-1 font-mono text-2xl font-black ${isLucro ? "text-emerald-300" : "text-red-300"}`}>
+                          <p className="text-[10px] font-bold uppercase tracking-widest text-white/35">{visualPrime ? "Saldo" : "Lucro"}</p>
+                          <p data-saldo={sinal} className={`mt-1 font-mono text-2xl font-black ${visualPrime ? "break-words" : isLucro ? "text-emerald-300" : "text-red-300"}`}>
                             R$ {(lucrosCasa || 0).toLocaleString("pt-BR", {
                               minimumFractionDigits: 2,
                               maximumFractionDigits: 2,
                             })}
                           </p>
                           {totais?.reembolso != null && (
-                            <p className="mt-1 text-xs text-blue-200">
+                            <p className={visualPrime ? "mt-1 text-xs text-white/80" : "mt-1 text-xs text-blue-200"}>
                               Reembolso recebido: R$ {totais.reembolso.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                             </p>
                           )}

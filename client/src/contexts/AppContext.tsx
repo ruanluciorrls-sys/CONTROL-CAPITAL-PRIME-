@@ -793,3 +793,16 @@ export function useApp() {
   }
   return context;
 }
+
+export function useCompraCakto() {
+  const oferta = trpc.cakto.oferta.useQuery(undefined, { staleTime: 60_000, retry: false, refetchOnWindowFocus: false });
+  const ativar = trpc.cakto.ativar.useMutation({ retry: false, gcTime: 0 });
+  return { oferta, ativar };
+}
+export function useCaktoAdmin() {
+  const utils = trpc.useUtils();
+  const consulta = trpc.cakto.painel.useQuery(undefined, { retry: false, refetchInterval: 60_000, gcTime: 0 });
+  const vincular = trpc.cakto.vincular.useMutation({gcTime:0, onSuccess: () => { void utils.admin.users.list.invalidate(); } });
+  const configurar = trpc.cakto.configurar.useMutation({gcTime:0, onSuccess: () => { void utils.cakto.oferta.invalidate(); } });
+  return { consulta, vincular, configurar };
+}

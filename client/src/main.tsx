@@ -9,6 +9,20 @@ import { getLoginUrl } from "./const";
 import { isEditingActive } from "./lib/syncLock";
 import { iniciarAutoUpdate } from "./lib/autoUpdate";
 import "./index.css";
+import { emPrevia, visualPrime } from "./previa/modo";
+import { laboratorio } from "./previa/laboratorio";
+
+if (visualPrime) {
+  document.documentElement.dataset.primeTeste = "on";
+  void import("./previa/identidade.css");
+}
+if (emPrevia) {
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) void trpcClient.auth.me.query().then(perfil => {
+      if (perfil?.isPrimaryAdmin !== true) window.location.replace("/login");
+    }).catch(() => window.location.replace("/login"));
+  });
+}
 
 // Sincronização automática entre dispositivos, SEM atrapalhar a edição:
 // - Atualiza a cada 12s (sincroniza dados entre computadores/celular)
@@ -56,6 +70,7 @@ queryClient.getMutationCache().subscribe(event => {
 
 const trpcClient = trpc.createClient({
   links: [
+    ...(emPrevia ? [laboratorio] : []),
     httpBatchLink({
       url: "/api/trpc",
       transformer: superjson,
@@ -78,10 +93,10 @@ createRoot(document.getElementById("root")!).render(
 );
 
 // Auto-update: recarrega o app quando uma nova versão é publicada (todos pegam as atualizações)
-iniciarAutoUpdate();
+if (!emPrevia) iniciarAutoUpdate();
 
 // Registra o service worker (necessário para notificações push no celular)
-if ("serviceWorker" in navigator) {
+if (!emPrevia && "serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("/sw.js").catch(() => {});
   });
