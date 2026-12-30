@@ -1,6 +1,6 @@
 import type { RequestHandler } from "express";
 import {
-  assinaturaValida,
+  autenticarEntregaCakto,
   abrirCakto,
   enviarAcessoCakto,
   podeConfigurarCakto,
@@ -17,27 +17,56 @@ export const receberWebhookCakto: RequestHandler = async (req, res) => {
   }
   const instante = req.get("x-cakto-timestamp") ?? "";
   const assinatura = req.get("x-cakto-signature") ?? "";
-  if (!instante || !assinatura) {
+  if (!instante && !assinatura && !req.body.includes('"secret"')) {
     res.sendStatus(401);
     return;
   }
   try {
-    const cfg = await configCakto();
-    if (!cfg || !podeConfigurarCakto()) {
-      res.sendStatus(503);
-      return;
-    }
-    if (
-      !assinaturaValida(req.body, instante, assinatura, abrirCakto(cfg.segredo))
-    ) {
-      res.sendStatus(401);
-      return;
-    }
     let body;
     try {
       body = JSON.parse(req.body.toString("utf8"));
     } catch {
       res.sendStatus(400);
+      return;
+    }
+    const cfg = await configCakto();
+    if (!cfg || !podeConfigurarCakto()) {
+      res.sendStatus(503);
+      return;
+    }
+    const chave = abrirCakto(cfg.segredo);
+    if (
+      !autenticarEntregaCakto(
+        req.body,
+        instante,
+        assinatura,
+        chave,
+        body?.secret
+      )
+    ) {
+      // Só classificar falhas, sem incluir valores de cabeçalhos nem dados da compra.
+      const motivo =
+        !instante && !assinatura
+          ? "credencial"
+          : !instante || !assinatura
+            ? "cabecalho-parcial"
+            : !/^\d{10}$/.test(instante)
+              ? "formato-tempo"
+              : Math.abs(Date.now() / 1000 - Number(instante)) > 300
+                ? "tempo-expirado"
+                : !assinatura
+                      .split(",")
+                      .some(s => /^v1=[a-f0-9]{64}$/i.test(s.trim()))
+                  ? "formato-assinatura"
+                  : "hmac";
+      const origem =
+        typeof body?.secret !== "string"
+          ? "ausente"
+          : autenticarEntregaCakto(req.body, "", "", chave, body.secret)
+            ? "corresponde"
+            : "divergente";
+      console.warn("[Cakto] Validacao: " + motivo + " / " + origem);
+      res.sendStatus(401);
       return;
     }
     if (!body || typeof body.event !== "string") {
@@ -51,6 +80,9 @@ export const receberWebhookCakto: RequestHandler = async (req, res) => {
       body.data?.isTest === true ||
       String(body.data?.product?.id) !== cfg.produtoId
     ) {
+      console.info(
+        "[Cakto] Entrega autenticada, sem lançamento: simulação ou produto diferente."
+      );
       res.sendStatus(204);
       return;
     }

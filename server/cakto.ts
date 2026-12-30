@@ -232,3 +232,22 @@ export async function enviarAcessoCakto(email: string, link: string) {
     return false;
   }
 }
+
+/** Entregas sem os dois cabeçalhos usam o segredo do corpo, conforme o contrato da Cakto.
+ * Com qualquer cabeçalho presente, a assinatura completa continua obrigatória. */
+export function autenticarEntregaCakto(
+  corpo: Buffer,
+  instante: string,
+  assinatura: string,
+  chave: string,
+  segredoCorpo: unknown
+) {
+  if (instante || assinatura)
+    return assinaturaValida(corpo, instante, assinatura, chave);
+  if (!chave || typeof segredoCorpo !== "string" || !segredoCorpo) return false;
+  const enviado = Buffer.from(segredoCorpo, "utf8");
+  const esperado = Buffer.from(chave, "utf8");
+  return (
+    enviado.length === esperado.length && timingSafeEqual(enviado, esperado)
+  );
+}

@@ -1,6 +1,7 @@
 import { createHmac } from "node:crypto";
 import { expect, it, vi, afterEach } from "vitest";
 import {
+  autenticarEntregaCakto,
   assinaturaValida,
   protegerCakto,
   abrirCakto,
@@ -49,6 +50,31 @@ it("valida o checkout e rejeita links fora do provedor", () => {
     "http://pay.cakto.com.br/a",
   ]) {
     expect(configurarCaktoInput.safeParse({ ...cfg, checkout }).success).toBe(
+      false
+    );
+  }
+});
+
+it("aceita a credencial oficial do corpo apenas na ausência completa dos cabeçalhos", () => {
+  const chave = "segredo-ficticio-para-teste";
+  const corpo = Buffer.from(JSON.stringify({ secret: chave }));
+  expect(autenticarEntregaCakto(corpo, "", "", chave, chave)).toBe(true);
+  for (const incorreto of [
+    "",
+    null,
+    {},
+    undefined,
+    chave.slice(1),
+    "x".repeat(chave.length),
+  ]) {
+    expect(autenticarEntregaCakto(corpo, "", "", chave, incorreto)).toBe(false);
+  }
+  for (const [tempo, assinatura] of [
+    ["123", ""],
+    ["", "v1=errada"],
+    ["123", "v1=errada"],
+  ]) {
+    expect(autenticarEntregaCakto(corpo, tempo, assinatura, chave, chave)).toBe(
       false
     );
   }
