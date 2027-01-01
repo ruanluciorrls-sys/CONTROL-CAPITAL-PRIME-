@@ -236,7 +236,7 @@ export function prazoCakto(pedidos: CompraCakto[], agora = new Date()) {
 
 export function origemCakto() {
   const origem =
-    process.env.CAKTO_APP_URL || "https://control-capital-prime.vercel.app";
+    process.env.CAKTO_APP_URL || "https://capitalprime.site";
   const url = new URL(origem);
   if (url.protocol !== "https:" || url.username || url.password)
     throw Error("Origem Cakto inválida");

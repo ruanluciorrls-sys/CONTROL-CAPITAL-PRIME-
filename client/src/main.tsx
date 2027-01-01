@@ -7,6 +7,7 @@ import superjson from "superjson";
 import App from "./App";
 import { getLoginUrl } from "./const";
 import { isEditingActive } from "./lib/syncLock";
+import { destinoNovo, receberMudanca } from "./lib/endereco";
 import { iniciarAutoUpdate } from "./lib/autoUpdate";
 import "./index.css";
 import { emPrevia, visualPrime } from "./previa/modo";
@@ -88,16 +89,23 @@ const trpcClient = trpc.createClient({
   ],
 });
 
-createRoot(document.getElementById("root")!).render(
-  <trpc.Provider client={trpcClient} queryClient={queryClient}>
-    <QueryClientProvider client={queryClient}>
-      <App />
-    </QueryClientProvider>
-  </trpc.Provider>
-);
+// Um endereço só: quem abrir o antigo vai para capitalprime.site.
+const novoEndereco = destinoNovo(window.location, window.localStorage);
+if (novoEndereco) window.location.replace(novoEndereco);
+else {
+  if (receberMudanca(window.location.hash, window.localStorage))
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+  createRoot(document.getElementById("root")!).render(
+    <trpc.Provider client={trpcClient} queryClient={queryClient}>
+      <QueryClientProvider client={queryClient}>
+        <App />
+      </QueryClientProvider>
+    </trpc.Provider>
+  );
+}
 
 // Auto-update: recarrega o app quando uma nova versão é publicada (todos pegam as atualizações)
-if (!emPrevia) iniciarAutoUpdate();
+if (!emPrevia && !novoEndereco) iniciarAutoUpdate();
 
 // Registra o service worker (necessário para notificações push no celular)
 if (!emPrevia && "serviceWorker" in navigator) {

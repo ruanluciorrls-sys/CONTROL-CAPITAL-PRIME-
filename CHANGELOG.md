@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.53.6 · capitalprime.site como endereço padrão
+
+- Abrir o painel em control-capital-prime.vercel.app leva à mesma página em capitalprime.site. Links de ativação e de nova senha são preservados.
+- Histórico mensal manual e jogos favoritos, salvos só no aparelho, vão junto na primeira mudança, sem substituir o que já existir no endereço novo.
+- A API do endereço antigo (/api) continua respondendo: o webhook da Cakto pode estar cadastrado nela. Não remover esse domínio da Vercel.
+- Reversão: voltar ao painel 1.53.5.
+
 ## 1.53.5 · Correção de falhas
 
 - Painel Admin: definir ou renovar o prazo de uma conta manual voltou a funcionar. O driver do banco recusava datas em consultas diretas.

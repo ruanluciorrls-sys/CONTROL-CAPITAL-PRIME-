@@ -342,7 +342,7 @@ function AppContent() {
         >
           {emPrevia && <div className="previa-aviso">
             <span><b>Teste privado · RC4</b> · Dados reais em leitura. Lançamentos e calendário de teste só nesta aba.</span>
-            <a href="https://control-capital-prime.vercel.app/" rel="noreferrer">Voltar ao painel ↗</a>
+            <a href="https://capitalprime.site/" rel="noreferrer">Voltar ao painel ↗</a>
           </div>}
           <BlocoNotasProvider key={user.id} contaId={user.id}>
             <Suspense fallback={
