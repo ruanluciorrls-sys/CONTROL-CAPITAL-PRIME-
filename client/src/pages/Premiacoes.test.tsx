@@ -48,3 +48,9 @@ it("mostra pagamento, rastreio, recusa e faixa ainda fechada", () => {
   expect(screen.getByText(/abrem em breve/)).toBeInTheDocument();
   expect(screen.getByText("Você liberou todas as placas!")).toBeInTheDocument();
 });
+it("avisa que os pedidos são em breve e não mostra valor enquanto nenhuma taxa existe", () => {
+  mostrar([placa(10_000, { liberada: true, taxaCentavos: null }), placa(20_000, { taxaCentavos: null })]);
+  expect(screen.getByText("Pedidos em breve")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /Pedir/ })).toBeNull();
+  expect(screen.queryByText(/Taxa|Pagar/)).toBeNull();
+});

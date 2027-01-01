@@ -150,6 +150,7 @@ export default function Premiacoes() {
       <header>
         <h1 className="text-2xl font-black tracking-tight sm:text-3xl">Premiações</h1>
         <p className="mt-1 max-w-2xl text-sm text-white/75">Bata cada faixa de faturamento e libere a sua placa Capital Prime.</p>
+        {dados.placas.every(p => p.taxaCentavos == null) && <p className="mt-3 inline-block rounded-full border border-[#e5b94d]/50 bg-black/60 px-4 py-1.5 text-sm font-bold text-[#e5b94d]">Pedidos em breve</p>}
       </header>
       <section className={painel + " bg-gradient-to-r from-[#3b0b18] to-transparent"}>
         <p className="text-sm text-white/75">Seu faturamento acumulado</p>
