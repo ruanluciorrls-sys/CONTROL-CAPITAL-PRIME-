@@ -37,6 +37,20 @@ describe("leitura e acoes da planilha", () => {
     expect(onPreviaOperador).toHaveBeenLastCalledWith({ edicao: null, receita: null, nova: { deposito: 0, redeposito: 0, saque: 0, bau: 8.7 } });
   });
 
+  it("salva uma vez a linha em edicao ao abrir outra, sem gravar quando nada mudou", () => {
+    const props = propriedades();
+    const segunda = { numero: 2, deposito: 10, redeposito: 0, saque: 0, bau: 0, resultado: -10 };
+    render(<RelatorioSpreadsheet {...props} rows={[...props.rows, segunda]} />);
+    fireEvent.click(screen.getByRole("button", { name: "Editar linha 1" }));
+    fireEvent.change(screen.getByRole("spinbutton", { name: "Editar saque da linha 1" }), { target: { value: "2000" } });
+    fireEvent.click(screen.getByRole("button", { name: "Editar linha 2" }));
+    expect(props.onUpdateRow).toHaveBeenCalledTimes(1);
+    expect(props.onUpdateRow).toHaveBeenCalledWith(1, expect.objectContaining({ saque: 2000 }));
+    expect(screen.getByRole("spinbutton", { name: "Editar deposito da linha 2" })).toHaveValue(10);
+    fireEvent.click(screen.getByRole("button", { name: "Editar linha 1" }));
+    expect(props.onUpdateRow).toHaveBeenCalledTimes(1);
+  });
+
   it("mantem os alvos de tipografia e a edicao das linhas com os mesmos calculos", () => {
     const props = propriedades();
     const { container } = render(<RelatorioSpreadsheet {...props} />);

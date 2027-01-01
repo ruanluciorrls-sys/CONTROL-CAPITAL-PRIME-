@@ -160,6 +160,13 @@ export default function RelatorioSpreadsheet({
     return true;
   };
 
+  // Trocar de linha confirma o que foi digitado; só o X descarta.
+  const abrirLinha = (row: RelatorioRow) => {
+    const original = rows.find(r => r.numero === editingId);
+    if (original && editRow && camposValores.some(campo => editRow[campo] !== original[campo])) handleEditSave();
+    iniciarEdicao(row);
+  };
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>, campo: CampoValor, rowNumero: number) => {
     if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
     e.preventDefault();
@@ -468,7 +475,7 @@ export default function RelatorioSpreadsheet({
                       background: ocultarValores ? "transparent" : row.resultado < 0 ? "rgba(248,113,113,0.04)" : row.resultado > 0 ? "rgba(74,222,128,0.04)" : "transparent",
                       cursor: ocultarValores ? undefined : "pointer",
                     }}
-                    onClick={ocultarValores ? undefined : () => iniciarEdicao(row)}
+                    onClick={ocultarValores ? undefined : () => abrirLinha(row)}
                   >
                     <td className="px-4 py-3 text-white/40 font-bold text-sm">{row.numero}</td>
                     {[row.deposito, row.redeposito, row.saque, row.bau].map((v, i) => (
@@ -481,7 +488,7 @@ export default function RelatorioSpreadsheet({
                     </td>
                     <td className="px-4 py-3 text-center">
                       {!ocultarValores && <div className="planilha-acoes-linha flex gap-1.5 justify-center">
-                        <button aria-label={`Editar linha ${row.numero}`} onClick={() => iniciarEdicao(row)}
+                        <button aria-label={`Editar linha ${row.numero}`} onClick={e => { e.stopPropagation(); abrirLinha(row); }}
                           className="planilha-acao-icone planilha-acao-editar w-7 h-7 rounded-lg flex items-center justify-center border transition-colors"
                         ><Edit2 size={18} /></button>
                         <button aria-label={`Excluir linha ${row.numero}`} onClick={e => { e.stopPropagation(); onDeleteRow(row.numero); }}

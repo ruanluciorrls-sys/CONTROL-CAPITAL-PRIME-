@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useState, useEffect, useRef } from "react";
 import { replaceEqualDeep } from "@tanstack/react-query";
 import { AppState, CasaData, RelatorioData } from "@/lib/types";
+import { toast } from "sonner";
 import { trpc } from "@/lib/trpc";
 import { celebrar } from "@/lib/celebrar";
 import { criarFilaSalvamentoRelatorios, type SalvamentoRelatorios } from "@/lib/salvamentoRelatorios";
@@ -492,6 +493,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setCasaStatusOtimista(id, "lixeira");
     gravarCasa({ id, status: "lixeira" as any }).catch((error) => {
       console.error("Erro ao deletar casa:", error);
+      toast.error("Não foi possível mover a casa para a lixeira.");
       casasQuery.refetch();
     });
   };
@@ -500,6 +502,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setCasaStatusOtimista(id, "ativa");
     gravarCasa({ id, status: "ativa" }).catch((error) => {
       console.error("Erro ao restaurar casa:", error);
+      toast.error("Não foi possível restaurar a casa.");
       casasQuery.refetch();
     });
   };
@@ -510,6 +513,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     removeCasaCache(id);
     deleteCasaMutation.mutateAsync({ id }).catch((error) => {
       console.error("Erro ao deletar permanentemente casa:", error);
+      toast.error("Não foi possível excluir a casa.");
       casasQuery.refetch();
     });
   };
@@ -523,6 +527,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       await casasQuery.refetch();
     } catch (error) {
       console.error("Erro ao esvaziar lixeira de casas:", error);
+      toast.error("Não foi possível esvaziar a lixeira.");
     }
   };
 
@@ -532,6 +537,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setCasaStatusOtimista(id, "finalizada", { dataFim: hoje } as any);
     gravarCasa({ id, status: "finalizada", dataFim: hoje }).catch((error) => {
       console.error("Erro ao finalizar casa:", error);
+      toast.error("Não foi possível finalizar a casa.");
       casasQuery.refetch();
     });
   };
@@ -655,6 +661,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     removeRelCache(id);
     deleteRelatorioMutation.mutateAsync({ id }).catch((error) => {
       console.error("Erro ao deletar relatório:", error);
+      toast.error("Não foi possível excluir o relatório.");
       filaSalvamentoRelatorios.solicitarReconciliacao();
     });
   };
@@ -744,6 +751,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       filaSalvamentoRelatorios.solicitarReconciliacao();
     } catch (error) {
       console.error("Erro ao esvaziar lixeira:", error);
+      toast.error("Não foi possível esvaziar a lixeira.");
     }
   };
 

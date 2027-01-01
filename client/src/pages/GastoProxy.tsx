@@ -3,6 +3,7 @@ import { useDiaEmBrasilia } from "@/hooks/useDiaEmBrasilia";
 import { visualPrime } from "@/previa/modo";
 import { trpc } from "@/lib/trpc";
 import { toast } from "sonner";
+import { useConfirm } from "@/hooks/useConfirm";
 import { Plus, X, Edit2, Trash2, ChevronLeft, ChevronRight, DollarSign, Calendar, Wifi, MessageSquare, Camera, Bot, Server, MoreHorizontal } from "lucide-react";
 import { addMonths, format, getDaysInMonth, getISODay, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -327,6 +328,12 @@ export default function GastoProxy() {
     onError: (e) => toast.error(`Erro: ${e.message}`),
   });
 
+  const { confirm, confirmEl } = useConfirm();
+  const excluir = async (custo: Custo) => {
+    if (await confirm({ titulo: "Excluir despesa", mensagem: `${decodeTipo(custo.descricao).tipo}, ${fmt(Number(custo.valor))}. Esta exclusão não pode ser desfeita.`, confirmar: "Excluir", perigo: true }))
+      deleteMutation.mutate({ id: custo.id });
+  };
+
   const doDia = gastos.filter(g => g.data === hoje);
   const nesteMes = (data: string) => data.startsWith(mesAtual + "-") && data <= hoje;
   const doMes = gastos.filter(g => nesteMes(g.data));
@@ -577,7 +584,7 @@ export default function GastoProxy() {
                     >
                       <Edit2 size={12} />
                     </button>
-                    <button aria-label="Excluir custo" onClick={() => deleteMutation.mutate({ id: g.id })}
+                    <button aria-label="Excluir custo" onClick={() => excluir(g)}
                       className="w-7 h-7 rounded-lg flex items-center justify-center border border-red-500/12 text-red-400/35 hover:text-red-400 hover:border-red-500/30 transition-colors"
                       style={{ background: "rgba(239,68,68,0.04)" }}
                     >
@@ -591,6 +598,7 @@ export default function GastoProxy() {
         )}
       </div>
 
+      {confirmEl}
       {showModal && (
         <ModalCusto
           onClose={() => { setShowModal(false); setEditItem(null); }}

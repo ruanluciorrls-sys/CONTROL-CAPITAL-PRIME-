@@ -10,6 +10,8 @@
 - Plataforma compartilhada excluída pelo administrador não volta quando o servidor reinicia.
 - Cadastrar uma casa não envia mais uma cópia, com login e senha, ao armazenamento de arquivos. Cópias antigas não foram apagadas.
 - Salvar um ciclo não espera mais a entrega da notificação. Alterar uma casa inexistente retorna erro.
+- Planilha: abrir outra linha salva a que estava em edição, em vez de descartar. O X continua cancelando.
+- Excluir uma despesa pede confirmação. Falha ao finalizar, excluir ou restaurar uma casa mostra aviso.
 - Sem mudanças no formato do banco, nos preços ou na Cakto. Reversão: voltar ao painel e à API 1.53.4.
 
 ## 1.53.4 · Entrada e suporte
