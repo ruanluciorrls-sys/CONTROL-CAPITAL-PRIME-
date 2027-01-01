@@ -1,3 +1,4 @@
+import { pedirSenhaInput, novaSenhaInput, solicitarSenha, trocarSenhaPorLink } from "./recuperar-senha";
 import { fimCadastro } from "./gestao-contas";
 import { excluirConta } from "./db";
 import { checkoutMensal, painelMensal, meuContato, salvarContato, preferenciaTelefone } from "./mensalidade";
@@ -185,6 +186,16 @@ export const appRouter = router({
         operadoresVisiveis: principal && await obterVisibilidadeOperadores(ctx.user.id).catch(() => true),
         podeUsarAreaOperador: await podeUsarAreaOperador(ctx.user),
       };
+    }),
+    pedirSenha: publicProcedure.input(pedirSenhaInput).mutation(({ctx,input}) => {
+      ctx.res.setHeader("Cache-Control","no-store");
+      return solicitarSenha(input.email,ctx.req.ip || "publico");
+    }),
+    novaSenha: publicProcedure.input(novaSenhaInput).mutation(async ({ctx,input}) => {
+      ctx.res.setHeader("Cache-Control","no-store");
+      const resultado=await trocarSenhaPorLink(input,ctx.req.ip || "publico");
+      ctx.res.clearCookie(COOKIE_NAME, { ...getSessionCookieOptions(ctx.req), maxAge: -1 });
+      return resultado;
     }),
     login: publicProcedure
       .input(z.object({

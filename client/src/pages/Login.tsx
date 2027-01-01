@@ -2,29 +2,74 @@ import { useCompraCakto } from "@/contexts/AppContext";
 import { emPrevia } from "@/previa/modo";
 import { useLayoutEffect, useState } from "react";
 import { trpc } from "@/lib/trpc";
-import { AmbientControl, PrimeAtmosphere, PrimeEmblem } from "@/components/PrimeAtmosphere";
-import { usePrimeAmbient } from "@/hooks/usePrimeAmbient";
+import { PrimeAtmosphere, PrimeEmblem } from "@/components/PrimeAtmosphere";
+import { ArrowLeft, ArrowUpRight, Eye, EyeOff, MessageCircle } from "lucide-react";
+import "./Entrada.css";
 
-function LinksCompra() {
-  const { oferta } = useCompraCakto();
-  const { checkout, convite } = oferta?.data ?? {};
-  const links = [
-    { titulo: "Assinar · R$ 24,99 hoje e R$ 30,99/mês depois", url: checkout },
-    { titulo: "Ser afiliado", url: convite },
-  ].filter(({ url }) => url && /^https:\/\/[^/\s]/i.test(url));
+function Compra() {
+  const {oferta}=useCompraCakto();
+  const {checkout,convite}=oferta.data ?? {};
+  const seguro=(u?:string|null)=>!!u && /^https:\/\/[^/\s]/i.test(u);
+  return <div className="cp-plano">
+    {seguro(checkout) ? <>
+      <div className="cp-plano-topo"><span>Plano mensal</span><span className="cp-desconto">−20% no 1º mês</span></div>
+      <div className="cp-preco"><strong>R$ 24,99</strong><span>hoje · depois R$ 30,99/mês</span></div>
+      <a className="cp-assinar" href={checkout!} target="_blank" rel="noopener noreferrer">Assinar agora <ArrowUpRight size={17}/></a>
+      <details><summary>Desconto, taxas e acesso</summary>
+        <div>O cupom PRIME20 já está aplicado. São R$ 24,00 no primeiro mês e R$ 30,00 nas renovações. Os totais acima já incluem a taxa de R$ 0,99 da Cakto por cobrança. Após o pagamento, a equipe libera o acesso pelo e-mail da compra.</div>
+      </details>
+    </> : <span role="status">{oferta.isLoading ? "Consultando plano…" : "Assinatura indisponível no momento. Fale com o suporte."}</span>}
+    {seguro(convite) && <a href={convite!} target="_blank" rel="noopener noreferrer">Ser afiliado</a>}
+  </div>;
+}
 
-  if (!links.length) return <p className="mt-3 text-center text-xs leading-relaxed text-white/75">Novo plano mensal · R$ 24,00 na primeira ativação (20% de desconto). Depois, R$ 30,00 por mês. Vendas ainda não liberadas.</p>;
-  return (
-    <nav aria-label="Cakto" className="mt-2 flex flex-wrap justify-center gap-x-5 text-sm text-[#efcf8a]">
-      <p className="w-full text-center text-xs leading-relaxed text-white/80">PRIME20: 20% só na primeira mensalidade. R$ 24,00 na entrada e R$ 30,00 nas renovações, mais R$ 0,99 de taxa da Cakto por cobrança, já incluída nos totais abaixo. Após o pagamento, a equipe libera o acesso pelo e-mail da compra.</p>
-      {links.map(({ titulo, url }) => (
-        <a key={titulo} href={url ?? undefined} target="_blank" rel="noopener noreferrer"
-          className="inline-flex min-h-11 items-center hover:underline">
-          {titulo}
-        </a>
-      ))}
-    </nav>
-  );
+function Recuperar({email,token,voltar}: {email:string;token:string;voltar:(aviso?:string)=>void}) {
+  const pedir=trpc.auth.pedirSenha.useMutation({retry:false,gcTime:0});
+  const redefinir=trpc.auth.novaSenha.useMutation({retry:false,gcTime:0});
+  const [erro,alertar]=useState("");
+  const [enviou,confirmar]=useState(false);
+  const esperando=pedir.isPending||redefinir.isPending;
+  async function enviar(e:React.FormEvent<HTMLFormElement>){
+    e.preventDefault();
+    if(esperando)return;
+    const form=new FormData(e.currentTarget);
+    alertar("");
+    try{
+      if(!token){
+        await pedir.mutateAsync({email:String(form.get("email")).trim()});
+        confirmar(true);
+        return;
+      }
+      const senha=String(form.get("senha"));
+      if(senha.trim().length===0 || senha.length<10 || new TextEncoder().encode(senha).length>72)return alertar("Use ao menos 10 caracteres e no máximo 72 bytes.");
+      if(senha!==form.get("repetir"))return alertar("As senhas não coincidem.");
+      await redefinir.mutateAsync({codigo:token,senha});
+      voltar("Senha atualizada! Entre com a nova senha.");
+    }catch{
+      alertar(!token ? "O envio por e-mail está indisponível no momento. Fale com o suporte pelo WhatsApp." : "Link inválido, vencido ou já usado. Peça um novo link.");
+    }
+  }
+  return <>
+    <h2 className="cp-recovery-title">{token?"Crie uma nova senha":enviou?"Confira seu e-mail":"Recuperar senha"}</h2>
+    {enviou?<div role="status" className="cp-instrucao">Se esse e-mail estiver cadastrado e a conta estiver habilitada, você receberá um link de uso único válido por 20 minutos. Confira também o spam.</div>:
+      <form className="login-form" onSubmit={enviar} aria-busy={esperando}>
+        {!token?<><div className="cp-instrucao">Informe o e-mail que você usa para entrar no painel. Vamos enviar um link para trocar sua senha.</div>
+          <label className="login-field"><span className="login-label">E-mail cadastrado</span>
+            <input name="email" required type="email" maxLength={320} defaultValue={email} placeholder="seu@email.com" autoComplete="email" className="login-input" />
+          </label></>:<>
+          <div className="cp-instrucao">Use pelo menos 10 caracteres. Sua conta e seu plano continuam os mesmos.</div>
+          <label className="login-field"><span className="login-label">Nova senha</span>
+            <input name="senha" required type="password" minLength={10} maxLength={72} autoComplete="new-password" className="login-input" />
+          </label>
+          <label className="login-field"><span className="login-label">Confirmar nova senha</span>
+            <input name="repetir" required type="password" minLength={10} maxLength={72} autoComplete="new-password" className="login-input" />
+          </label>
+        </>}
+        {erro && <div className="login-error" role="alert">{erro}</div>}
+        <button className="login-btn" type="submit" disabled={esperando}>{esperando?"Aguarde…":token?"Salvar nova senha":"Enviar link por e-mail"}</button>
+      </form>}
+    <button type="button" className="cp-voltar" disabled={esperando} onClick={()=>voltar()}><ArrowLeft size={15}/> Voltar para o login</button>
+  </>;
 }
 
 function Ativacao({ codigo, concluir }: { codigo: string; concluir: () => void }) {
@@ -92,12 +137,21 @@ function Ativacao({ codigo, concluir }: { codigo: string; concluir: () => void }
 }
 
 export default function Login() {
-  const ambient = usePrimeAmbient();
+  const [recuperar,setRecuperar]=useState(false);
+  const [tokenSenha,setTokenSenha]=useState("");
+  const [mostrar,ver]=useState(false);
   const [codigo, setCodigo] = useState("");
   const [aviso, setAviso] = useState("");
 
   useLayoutEffect(() => {
     const { hash, pathname, search } = window.location;
+    if (hash.startsWith("#redefinir=")) {
+      window.history.replaceState(window.history.state, "", pathname + search);
+      const match = /^#redefinir=([A-Za-z0-9_-]{43})$/.exec(hash);
+      if (match && !emPrevia) {setTokenSenha(match[1]);setRecuperar(true);}
+      else setAviso("Link inválido. Solicite um novo link de recuperação.");
+      return;
+    }
     if (!hash.startsWith("#ativar=")) return;
     window.history.replaceState(window.history.state, "", pathname + search);
     if (emPrevia) return;
@@ -129,12 +183,12 @@ export default function Login() {
     e.preventDefault();
     setError("");
     setLoading(true);
-    loginMutation.mutate({ email, password });
+    loginMutation.mutate({ email: email.trim().toLowerCase(), password });
   };
 
   return (
-    <div className="login-page">
-      <PrimeAtmosphere paused={ambient.paused} forceMotion={ambient.forceMotion} />
+    <div className="login-page cp-entrada">
+      <PrimeAtmosphere forceMotion />
 
       <div className="login-card">
         {/* Logo / Brand */}
@@ -146,15 +200,17 @@ export default function Login() {
           </div>
         </div>
 
-        {codigo ? (
+        {recuperar ? <Recuperar email={email} token={tokenSenha} voltar={msg=>{
+          setRecuperar(false); setTokenSenha(""); setAviso(msg ?? ""); setPassword(""); ver(false); setError("");
+        }} /> : codigo ? (
           <Ativacao codigo={codigo} concluir={concluir} />
         ) : (
           <>
-            <p className="login-desc" role={aviso ? "status" : undefined}>{aviso || "Acesse sua conta para continuar"}</p>
+            <p className="login-desc" role={aviso ? "status" : undefined}>{aviso || "Acesse sua conta"}</p>
 
             <form onSubmit={handleSubmit} className="login-form" aria-busy={loading}>
               <div className="login-field">
-                <label htmlFor="login-email" className="login-label">Email</label>
+                <label htmlFor="login-email" className="login-label">E-mail</label>
                 <input
                   id="login-email"
                   type="email"
@@ -168,10 +224,14 @@ export default function Login() {
               </div>
 
               <div className="login-field">
-                <label htmlFor="login-password" className="login-label">Senha</label>
+                <div className="cp-senha-topo">
+                  <label htmlFor="login-password" className="login-label">Senha</label>
+                  {!emPrevia && <button type="button" className="cp-esqueci" onClick={()=>{setRecuperar(true);ver(false);setPassword("");}}>Esqueci minha senha</button>}
+                </div>
+                <div className="cp-senha-input">
                 <input
                   id="login-password"
-                  type="password"
+                  type={mostrar ? "text" : "password"}
                   className="login-input"
                   placeholder="••••••••"
                   value={password}
@@ -179,6 +239,8 @@ export default function Login() {
                   required
                   autoComplete="current-password"
                 />
+                <button type="button" className="cp-ver" aria-label={mostrar?"Ocultar senha":"Mostrar senha"} onClick={()=>ver(!mostrar)}>{mostrar?<EyeOff size={18}/>:<Eye size={18}/>}</button>
+                </div>
               </div>
 
               {error && (
@@ -208,14 +270,13 @@ export default function Login() {
                 )}
               </button>
             </form>
-            {!emPrevia && <LinksCompra />}
+            {!emPrevia && <Compra />}
           </>
         )}
 
-        <div className="prime-login-ambient">
-          <AmbientControl {...ambient} />
-        </div>
-
+        <a className="cp-ajuda" href="https://wa.me/5521985720912?text=Ol%C3%A1%21%20Preciso%20de%20ajuda%20com%20o%20acesso%20ao%20Capital%20Prime." target="_blank" rel="noopener noreferrer" aria-label="Falar com o suporte no WhatsApp, (21) 98572-0912">
+          <MessageCircle size={19}/><span>Falar com o suporte</span><ArrowUpRight size={15}/>
+        </a>
         <p className="login-footer">
           Capital Prime © {new Date().getFullYear()}
         </p>

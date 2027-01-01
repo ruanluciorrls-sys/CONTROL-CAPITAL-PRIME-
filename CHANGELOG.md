@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.53.4 · Entrada e suporte
+
+- Login com oferta mensal resumida, informações de taxa expansíveis, exibição de senha, suporte WhatsApp e animação ativa. A preferência das telas internas não muda.
+- Recuperação somente para contas locais elegíveis. Link único por 20 minutos, limites compartilhados, revogação de sessões e nova senha sem reativar plano. Sem RESEND_API_KEY e CAKTO_EMAIL_FROM o acesso alternativo é pelo suporte.
+- Reversão: voltar ao painel e API 1.53.3 sem remover dados ou assinaturas.
+
 ## 1.53.3 · Papel de parede Capital Prime
 
 - Login e painel: arte original das fitas pretas, vermelhas e douradas sem marca no fundo. WebP com enquadramento vertical para celulares.
