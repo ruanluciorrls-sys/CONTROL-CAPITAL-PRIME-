@@ -1,5 +1,11 @@
 // Cálculo de prazo e utilitários do calendário de plataformas (compartilhado entre telas)
 
+import { dataFinanceira } from "@shared/meta-faturamento";
+
+/** "2026-12-31" vira 31/12/2026. new Date() leria como UTC e mostraria o dia anterior no Brasil. */
+export const formatarDia = (data?: string | Date | null) =>
+  dataFinanceira(data)?.split("-").reverse().join("/") ?? "";
+
 export const DIAS_SEMANA_MAP: Record<string, number> = {
   "DOMINGO": 0, "SEGUNDA-FEIRA": 1, "TERÇA-FEIRA": 2,
   "QUARTA-FEIRA": 3, "QUINTA-FEIRA": 4, "SEXTA-FEIRA": 5, "SÁBADO": 6,

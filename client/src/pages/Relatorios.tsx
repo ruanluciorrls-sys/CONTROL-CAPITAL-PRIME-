@@ -1,3 +1,4 @@
+import { formatarDia } from "@/lib/prazo";
 import { visualPrime } from "@/previa/modo";
 import { useApp } from "@/contexts/AppContext";
 import { trpc } from "@/lib/trpc";
@@ -1243,7 +1244,7 @@ export default function Relatorios() {
                           {relatorio.agente}
                         </td>
                         <td className="py-3 px-4 text-foreground dark:text-white">
-                          {relatorio.prazo ? new Date(relatorio.prazo).toLocaleDateString('pt-BR') : '-'}
+                          {formatarDia(relatorio.prazo) || '-'}
                         </td>
                         <td className="py-3 px-4 text-center">
                           <div className="flex gap-2 justify-center">

@@ -1,3 +1,5 @@
+import { formatarDia } from "@/lib/prazo";
+import { dataFinanceira } from "@shared/meta-faturamento";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { sinalSaldo } from "@/lib/sinalSaldo";
 import { visualPrime } from "@/previa/modo";
@@ -142,10 +144,7 @@ export default function CasasFinalizadas() {
 
   const getCasasMes = (mesKey: string) => {
     return casasFinalizadas.filter((casa) => {
-      if (!casa.dataFim) return false;
-      const dataCasa = new Date(casa.dataFim);
-      const casaMesKey = `${dataCasa.getFullYear()}-${String(dataCasa.getMonth() + 1).padStart(2, "0")}`;
-      return casaMesKey === mesKey;
+      return dataFinanceira(casa.dataFim)?.slice(0, 7) === mesKey;
     });
   };
 
@@ -500,7 +499,7 @@ export default function CasasFinalizadas() {
                           <div>
                             <p className="text-[10px] font-bold uppercase tracking-widest text-white/35">Finalizada em</p>
                             <p className="mt-1 text-sm font-bold text-white/80">
-                              {casa.dataFim ? new Date(casa.dataFim).toLocaleDateString("pt-BR") : "N/A"}
+                              {formatarDia(casa.dataFim) || "N/A"}
                             </p>
                           </div>
                           <div className="flex gap-1.5">

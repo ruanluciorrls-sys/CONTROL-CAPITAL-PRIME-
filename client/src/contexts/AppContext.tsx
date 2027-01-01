@@ -6,6 +6,7 @@ import { celebrar } from "@/lib/celebrar";
 import { criarFilaSalvamentoRelatorios, type SalvamentoRelatorios } from "@/lib/salvamentoRelatorios";
 import { isEditingActive } from "@/lib/syncLock";
 import { valorRecebidoDoReembolso } from "@shared/reembolso";
+import { diaEmBrasilia } from "@shared/meta-faturamento";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "../../../server/routers";
 
@@ -527,7 +528,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
 
   const finalizarCasa = async (id: string) => {
-    const hoje = new Date().toISOString().split('T')[0]; // Formato YYYY-MM-DD
+    const hoje = diaEmBrasilia(); // em UTC, depois das 21h já seria o dia seguinte
     setCasaStatusOtimista(id, "finalizada", { dataFim: hoje } as any);
     gravarCasa({ id, status: "finalizada", dataFim: hoje }).catch((error) => {
       console.error("Erro ao finalizar casa:", error);

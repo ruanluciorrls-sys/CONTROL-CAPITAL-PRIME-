@@ -1,9 +1,16 @@
 # Changelog
 
-## 1.53.5 · Proteção de Gastos / Despesas
+## 1.53.5 · Correção de falhas
 
-- Editar ou excluir uma despesa agora exige, no servidor, que ela pertença à conta conectada. Antes, a API conferia somente o código do lançamento.
-- Sem mudanças na tela, nos valores ou no banco. Reversão: voltar à API 1.53.4.
+- Painel Admin: definir ou renovar o prazo de uma conta manual voltou a funcionar. O driver do banco recusava datas em consultas diretas.
+- Notificações: os resumos de lançamentos, do dia, de 7 e de 30 dias somam o resultado das metas finalizadas. Pela mesma falha, antes consideravam zero metas.
+- Gastos / Despesas: editar ou excluir exige, no servidor, que o lançamento pertença à conta conectada. Desativar notificações também só remove a inscrição da própria conta.
+- Datas: prazo e fim da meta não aparecem mais um dia antes, e finalizar depois das 21h grava o dia de Brasília.
+- Login aceita o e-mail com maiúsculas ou espaços. Não escolhe entre contas com e-mails equivalentes.
+- Plataforma compartilhada excluída pelo administrador não volta quando o servidor reinicia.
+- Cadastrar uma casa não envia mais uma cópia, com login e senha, ao armazenamento de arquivos. Cópias antigas não foram apagadas.
+- Salvar um ciclo não espera mais a entrega da notificação. Alterar uma casa inexistente retorna erro.
+- Sem mudanças no formato do banco, nos preços ou na Cakto. Reversão: voltar ao painel e à API 1.53.4.
 
 ## 1.53.4 · Entrada e suporte
 

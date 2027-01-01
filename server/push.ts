@@ -76,7 +76,7 @@ export async function sendPushToUser(userId: number, payload: PushPayload): Prom
     } catch (err: any) {
       // 404/410 = inscrição expirada -> remove
       if (err?.statusCode === 404 || err?.statusCode === 410) {
-        await deletePushSubscription(s.endpoint);
+        await deletePushSubscription(s.endpoint, userId);
         result.removed++;
       } else {
         result.failed++;
@@ -150,7 +150,7 @@ async function enviarResumoDiario(): Promise<void> {
     if (metas === 0 && lucro === 0) return;
     await sendPushToUser(userId, {
       title: "📊 Resumo do dia",
-      body: `Hoje você ${lucro >= 0 ? "lucrou" : "teve prejuízo de"} ${fmtBRL(lucro)} em ${metas} meta(s) finalizada(s).`,
+      body: `Hoje você ${lucro >= 0 ? "lucrou" : "teve prejuízo de"} ${fmtBRL(Math.abs(lucro))} em ${metas} meta(s) finalizada(s).`,
       tag: `resumo-${dia}`,
       url: "/",
     });
@@ -217,7 +217,7 @@ async function enviarResumoFinalizados(titulo: string, prefixo: string, ini: Dat
 
 /** Lucro do dia IGUAL ao "Hoje" do Faturamento: metas finalizadas hoje + cooperação + receitas de hoje. */
 async function lucroDoDia(userId: number, dia: string): Promise<{ lucro: number; metas: number }> {
-  const fin = await getResumoFinalizadosPeriodo(userId, brtData(dia, "00:00:00"), brtData(dia, "23:59:59"));
+  const fin = await getResumoFinalizadosPeriodo(userId, brtData(dia, "00:00:00"), brtData(dia, "23:59:59.999"));
   const receitas = await getReceitasPeriodo(userId, dia, dia);
   return { lucro: fin.lucro + receitas, metas: fin.metas };
 }
@@ -235,7 +235,7 @@ export async function enviarResumoDiaTeste(userId: number): Promise<PushResult> 
   const dia = diaBrasil();
   const { lucro, metas } = await lucroDoDia(userId, dia);
   const body = (metas > 0 || lucro !== 0)
-    ? `Hoje você ${lucro >= 0 ? "lucrou" : "teve prejuízo de"} ${fmtBRL(lucro)} em ${metas} meta(s) finalizada(s).`
+    ? `Hoje você ${lucro >= 0 ? "lucrou" : "teve prejuízo de"} ${fmtBRL(Math.abs(lucro))} em ${metas} meta(s) finalizada(s).`
     : "Nenhuma meta finalizada hoje ainda — quando finalizar, o lucro real do dia aparece aqui.";
   return sendPushToUser(userId, {
     title: "📊 Resumo do dia (teste)",
@@ -321,7 +321,7 @@ export async function executarTickAgendador(): Promise<void> {
     if (h >= 17 && h < 20) await enviarPlataformasDoDia(17);
 
     if (h >= 23) {
-      const fim = brtData(dia, "23:59:59");
+      const fim = brtData(dia, "23:59:59.999");
       await enviarResumoFinalizados("📊 Relatório do dia", "Hoje", brtData(dia, "00:00:00"), fim, dia, dia, `dia2359-${dia}`);
       if (wd === 0) { // domingo → últimos 7 dias
         const ini7 = new Date(b.getTime() - 6 * 86400000).toISOString().slice(0, 10);

@@ -21,7 +21,6 @@ import { getReceitasByUserId, createReceita, updateReceita, deleteReceita, resol
 import { calcularComposicaoReceita, criarReceitaManualInput, editarReceitaManualInput } from "@shared/receitas-manuais";
 import { getIdsRelatoriosReordenaveis, getOrdemRelatorios, salvarOrdemRelatorios } from "./db";
 import { getPushPublicKey, sendPushToUser, fmtBRL, nomeDaMeta, enviarResumoDiaTeste, enviarLancamentosTeste, enviarPlataformasTeste } from "./push";
-import { supabaseUploadJSON } from "./storage";
 import { InsertRelatorio } from "../drizzle/schema";
 import { nanoid } from "nanoid";
 import { sdk } from "./_core/sdk";
@@ -199,7 +198,7 @@ export const appRouter = router({
     }),
     login: publicProcedure
       .input(z.object({
-        email: z.string().email(),
+        email: z.string().trim().email(),
         password: z.string().min(1),
       }))
       .mutation(async ({ ctx, input }) => {
@@ -380,15 +379,6 @@ export const appRouter = router({
           status: "ativa",
         });
         
-        if (casa) {
-          try {
-            const fileName = `${ctx.user.id}/${casaId}.json`;
-            await supabaseUploadJSON("casas", casa, fileName);
-          } catch (error) {
-            console.error("Error uploading casa to Supabase:", error);
-          }
-        }
-        
         return casa || { success: false };
       }),
     update: protectedProcedure
@@ -565,7 +555,8 @@ export const appRouter = router({
                 const tinhaSaqueAntes = rowAntes ? (Number(rowAntes.saque) || 0) > 0 : false;
                 const resultadoAntes = rowAntes ? (Number(rowAntes.resultado) || 0) : 0;
                 const resultado = Number(ciclo?.resultado) || 0;
-                const avisar = async () => {
+                // O envio ao celular não pode segurar a confirmação da gravação.
+                const avisar = () => void (async () => {
                   const nome = await buscarNome();
                   await sendPushToUser(antes.userId, {
                     title: resultado >= 0 ? "💰 Lucro no ciclo" : "🔻 Prejuízo no ciclo",
@@ -574,14 +565,14 @@ export const appRouter = router({
                     url: "/",
                   });
                   await logPush(antes.userId, nome, `Ciclo ${ciclo?.numero}: ${fmtBRL(resultado)}`, resultado >= 0 ? "#4ade80" : "#f87171");
-                };
+                })().catch(e => console.error("[Push] ciclo:", e));
                 if (!tinhaSaqueAntes) {
                   // ciclo novo concluído -> avisa e soma no total do dia
-                  await avisar();
+                  avisar();
                   await acumularCicloDia(antes.userId, resultado, 1);
                 } else if (resultado !== resultadoAntes) {
                   // resultado mudou numa edição -> reavisa e ajusta o total do dia pelo delta
-                  await avisar();
+                  avisar();
                   await acumularCicloDia(antes.userId, resultado - resultadoAntes, 0);
                 }
               }
@@ -958,8 +949,8 @@ export const appRouter = router({
       }),
     unsubscribe: protectedProcedure
       .input(z.object({ endpoint: z.string() }))
-      .mutation(async ({ input }) => {
-        await deletePushSubscription(input.endpoint);
+      .mutation(async ({ ctx, input }) => {
+        await deletePushSubscription(input.endpoint, ctx.user.id);
         return { success: true };
       }),
     test: protectedProcedure.mutation(async ({ ctx }) => {

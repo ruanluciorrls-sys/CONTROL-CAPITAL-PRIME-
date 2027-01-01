@@ -6,7 +6,6 @@ const db = vi.hoisted(() => ({ createCasa: vi.fn(), updateCasa: vi.fn(), createR
 const push = vi.hoisted(() => ({ nomeDaMeta: vi.fn(), sendPushToUser: vi.fn() }));
 vi.mock("./db", async importOriginal => ({ ...await importOriginal<typeof import("./db")>(), ...db }));
 vi.mock("./push", async importOriginal => ({ ...await importOriginal<typeof import("./push")>(), ...push }));
-vi.mock("./storage", () => ({ supabaseUploadJSON: vi.fn() }));
 
 import { appRouter } from "./routers";
 

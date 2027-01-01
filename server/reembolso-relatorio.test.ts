@@ -8,7 +8,6 @@ const db = vi.hoisted(() => ({
   updateRelatorio: vi.fn(), logPush: vi.fn(), acumularCicloDia: vi.fn(),
 }));
 vi.mock("./db", async original => ({ ...await original<typeof import("./db")>(), ...db }));
-vi.mock("./storage", () => ({ supabaseUploadJSON: vi.fn() }));
 vi.mock("./push", async original => ({
   ...await original<typeof import("./push")>(), nomeDaMeta: vi.fn(async () => "Rede"),
   sendPushToUser: vi.fn(async () => {}),

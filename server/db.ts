@@ -36,72 +36,11 @@ export async function getDb() {
         connect_timeout: 15,    // falha rápido em vez de travar
       });
       _db = drizzle(client);
-      
-      // Auto-create plataformas table if it does not exist
-      _db.execute(sql`
-        CREATE TABLE IF NOT EXISTS plataformas (
-          id TEXT PRIMARY KEY,
-          nome TEXT NOT NULL,
-          "diasPrazo" INTEGER NOT NULL,
-          dia TEXT NOT NULL,
-          "criadoEm" TIMESTAMP NOT NULL DEFAULT NOW()
-        )
-      `).then(async () => {
-        // Seed default platforms and missing custom platforms to ensure 36 platforms are active
-        const defaultPlats = [
-          { id: "1",  nome: "WE",      diasPrazo: 4, dia: "SEGUNDA-FEIRA" },
-          { id: "2",  nome: "777CLUBE",diasPrazo: 3, dia: "SEGUNDA-FEIRA" },
-          { id: "3",  nome: "EK",      diasPrazo: 4, dia: "TERÇA-FEIRA" },
-          { id: "4",  nome: "VOY",     diasPrazo: 4, dia: "TERÇA-FEIRA" },
-          { id: "5",  nome: "888",     diasPrazo: 3, dia: "TERÇA-FEIRA" },
-          { id: "6",  nome: "MANGA",   diasPrazo: 3, dia: "TERÇA-FEIRA" },
-          { id: "7",  nome: "ANJO",    diasPrazo: 3, dia: "TERÇA-FEIRA" },
-          { id: "8",  nome: "GAME",    diasPrazo: 6, dia: "TERÇA-FEIRA" },
-          { id: "9",  nome: "91",      diasPrazo: 3, dia: "QUARTA-FEIRA" },
-          { id: "10", nome: "OKOK",    diasPrazo: 3, dia: "QUARTA-FEIRA" },
-          { id: "11", nome: "A8",      diasPrazo: 7, dia: "QUARTA-FEIRA" },
-          { id: "12", nome: "DY",      diasPrazo: 4, dia: "QUARTA-FEIRA" },
-          { id: "13", nome: "MK",      diasPrazo: 4, dia: "QUARTA-FEIRA" },
-          { id: "14", nome: "WP",      diasPrazo: 7, dia: "QUARTA-FEIRA" },
-          { id: "15", nome: "W1",      diasPrazo: 3, dia: "QUINTA-FEIRA" },
-          { id: "16", nome: "DZ",      diasPrazo: 0, dia: "QUINTA-FEIRA" },
-          { id: "17", nome: "777CLUBE",diasPrazo: 4, dia: "QUINTA-FEIRA" },
-          { id: "18", nome: "WE",      diasPrazo: 3, dia: "SEXTA-FEIRA" },
-          { id: "19", nome: "MANGA",   diasPrazo: 4, dia: "SEXTA-FEIRA" },
-          { id: "20", nome: "ANJO",    diasPrazo: 4, dia: "SEXTA-FEIRA" },
-          { id: "21", nome: "888",     diasPrazo: 4, dia: "SEXTA-FEIRA" },
-          { id: "22", nome: "VOY",     diasPrazo: 3, dia: "SÁBADO" },
-          { id: "23", nome: "91",      diasPrazo: 4, dia: "SÁBADO" },
-          { id: "24", nome: "EK",      diasPrazo: 3, dia: "SÁBADO" },
-          { id: "25", nome: "W1",      diasPrazo: 4, dia: "DOMINGO" },
-          { id: "26", nome: "DY",      diasPrazo: 3, dia: "DOMINGO" },
-          { id: "27", nome: "MK",      diasPrazo: 3, dia: "DOMINGO" },
-          // As 9 plataformas adicionadas pelo administrador reconstruídas da primeira screenshot
-          { id: "101", nome: "COROA",     diasPrazo: 5, dia: "SEGUNDA-FEIRA" },
-          { id: "102", nome: "EQUIPE 777",diasPrazo: 5, dia: "SEGUNDA-FEIRA" },
-          { id: "103", nome: "BOI",        diasPrazo: 6, dia: "QUARTA-FEIRA" },
-          { id: "104", nome: "M9",         diasPrazo: 3, dia: "QUARTA-FEIRA" },
-          { id: "105", nome: "EQUIPE 777",diasPrazo: 3, dia: "QUINTA-FEIRA" },
-          { id: "106", nome: "COROA",     diasPrazo: 3, dia: "QUINTA-FEIRA" },
-          { id: "107", nome: "COROA",     diasPrazo: 3, dia: "SEXTA-FEIRA" },
-          { id: "108", nome: "EQUIPE 777",diasPrazo: 3, dia: "SÁBADO" },
-          { id: "109", nome: "COROA",     diasPrazo: 3, dia: "DOMINGO" },
-        ];
-        console.log("[Database] Checking / Seeding default and custom platforms...");
-        // Um único envio ao Postgres na inicialização; não sobrescreve as personalizações.
-        await _db!.execute(sql`
-          WITH padrao AS (
-            SELECT DISTINCT ON (v.nome, v.dia) v.*
-            FROM jsonb_to_recordset(${JSON.stringify(defaultPlats)}::jsonb)
-              AS v(id text, nome text, "diasPrazo" integer, dia text)
-            ORDER BY v.nome, v.dia, v.id::integer
-          )
-          INSERT INTO plataformas(id,nome,"diasPrazo",dia)
-          SELECT p.id,p.nome,p."diasPrazo",p.dia FROM padrao p
-          WHERE NOT EXISTS (SELECT 1 FROM plataformas x WHERE x.nome=p.nome AND x.dia=p.dia)
-          ON CONFLICT (id) DO NOTHING
-        `);
-      }).catch(err => console.error("[Database] Failed to auto-create / seed plataformas table:", err));
+      // O Drizzle desliga a conversão de datas do driver; sem ela, um Date em sql`` derruba a consulta.
+      const conversores = client.options.serializers as Record<string, (valor: unknown) => unknown>;
+      for (const tipo of ["1082", "1083", "1114", "1184"]) {
+        conversores[tipo] = (valor: unknown) => valor instanceof Date ? valor.toISOString() : valor;
+      }
     } catch (error) {
       console.warn("[Database] Failed to connect:", error);
       _db = null;
@@ -192,8 +131,12 @@ export async function getUserByOpenId(openId: string) {
 export async function getUserByEmail(email: string) {
   const db = await getDb();
   if (!db) return undefined;
-  const result = await db.select().from(users).where(eq(users.email, email)).limit(1);
-  return result.length > 0 ? result[0] : undefined;
+  const [exata] = await db.select().from(users).where(eq(users.email, email)).limit(1);
+  if (exata) return exata;
+  // O teclado do celular costuma pôr maiúscula ou espaço. Nunca escolher entre contas parecidas.
+  const contas = await db.select().from(users)
+    .where(sql`lower(btrim(${users.email})) = ${email.trim().toLowerCase()}`).limit(2);
+  return contas.length === 1 ? contas[0] : undefined;
 }
 
 export async function getUserById(id: number) {
@@ -703,7 +646,9 @@ export async function createCasa(casa: InsertCasa): Promise<Casa | null> {
 export async function updateCasa(id: string, userId: number, data: Partial<InsertCasa>): Promise<void> {
   const db = await ensureMetaRecargaSchema();
   if (!db) return;
-  await db.update(casas).set({ ...data, atualizadoEm: new Date() }).where(and(eq(casas.id, id), eq(casas.userId, userId)));
+  const [casa] = await db.update(casas).set({ ...data, atualizadoEm: new Date() })
+    .where(and(eq(casas.id, id), eq(casas.userId, userId))).returning({ id: casas.id });
+  if (!casa) throw new TRPCError({ code: "NOT_FOUND", message: "Casa não encontrada." });
 }
 
 export async function deleteCasa(id: string, userId: number): Promise<void> {
@@ -1526,7 +1471,8 @@ export async function getResumoFinalizadosPeriodo(userId: number, ini: Date, fim
     const res: any = await db.execute(sql`
       SELECT rows, cooperacao, reembolso, "valorReembolso" FROM relatorios
       WHERE "userId" = ${userId} AND status = 'finalizado'
-        AND "finalizadoEm" >= ${ini} AND "finalizadoEm" <= ${fim}
+        AND coalesce("finalizadoEm", "atualizadoEm", "criadoEm") >= ${ini.toISOString()}::timestamp
+        AND coalesce("finalizadoEm", "atualizadoEm", "criadoEm") <= ${fim.toISOString()}::timestamp
     `);
     const linhas = (res as any).rows ?? res ?? [];
     let lucro = 0;
@@ -1705,10 +1651,10 @@ export async function savePushSubscription(userId: number, sub: any, device?: st
   }
 }
 
-export async function deletePushSubscription(endpoint: string): Promise<void> {
+export async function deletePushSubscription(endpoint: string, userId: number): Promise<void> {
   const db = await getDb();
   if (!db) return;
-  try { await db.delete(pushSubscriptions).where(eq(pushSubscriptions.endpoint, endpoint)); } catch {}
+  try { await db.delete(pushSubscriptions).where(and(eq(pushSubscriptions.endpoint, endpoint), eq(pushSubscriptions.userId, userId))); } catch {}
 }
 
 export async function getPushSubscriptionsByUser(userId: number): Promise<PushSubscriptionRow[]> {

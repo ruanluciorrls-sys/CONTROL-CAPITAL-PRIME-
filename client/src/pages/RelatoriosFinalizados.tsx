@@ -1,3 +1,4 @@
+import { formatarDia } from "@/lib/prazo";
 import { useApp } from "@/contexts/AppContext";
 import { sinalSaldo } from "@/lib/sinalSaldo";
 import { visualPrime } from "@/previa/modo";
@@ -439,7 +440,7 @@ export default function RelatoriosFinalizados() {
                           className="min-h-11 max-w-full rounded-xl border border-white/10 bg-white/[0.05] px-3 py-1.5 text-base text-white outline-none focus:border-[#d4a017]/60"
                         />
                       ) : (
-                        new Date(selectedRelatorio.prazo).toLocaleDateString("pt-BR")
+                        formatarDia(selectedRelatorio.prazo)
                       )}
                     </p>
                   </div>
