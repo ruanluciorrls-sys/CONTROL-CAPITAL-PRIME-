@@ -741,17 +741,17 @@ export const appRouter = router({
         descricao: z.string().optional(),
         data: z.string().optional(),
       }))
-      .mutation(async ({ input }) => {
+      .mutation(async ({ ctx, input }) => {
         const updateData: any = { ...input };
         delete updateData.id;
         // data já vem como string "yyyy-MM-dd" — não converter para Date
-        await updateGastoProxy(input.id, updateData);
+        await updateGastoProxy(input.id, ctx.user.id, updateData);
         return { success: true };
       }),
     delete: protectedProcedure
       .input(z.object({ id: z.string() }))
-      .mutation(async ({ input }) => {
-        await deleteGastoProxy(input.id);
+      .mutation(async ({ ctx, input }) => {
+        await deleteGastoProxy(input.id, ctx.user.id);
         return { success: true };
       }),
   }),

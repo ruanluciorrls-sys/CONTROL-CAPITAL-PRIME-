@@ -994,16 +994,24 @@ export async function createGastoProxy(gasto: InsertGastoProxy): Promise<GastoPr
   return db.select().from(gastosProxy).where(eq(gastosProxy.id, gasto.id)).limit(1).then(r => r[0] || null);
 }
 
-export async function updateGastoProxy(id: string, data: Partial<InsertGastoProxy>): Promise<void> {
+// Despesas são privadas: o filtro pela conta impede alterar ou excluir o registro de outro usuário.
+const gastoDoUsuario = (id: string, userId: number) => and(eq(gastosProxy.id, id), eq(gastosProxy.userId, userId));
+
+export async function updateGastoProxy(id: string, userId: number, data: Partial<Omit<InsertGastoProxy, "id" | "userId">>): Promise<void> {
   const db = await getDb();
-  if (!db) return;
-  await db.update(gastosProxy).set(data).where(eq(gastosProxy.id, id));
+  if (!db) throw new Error("Banco de dados indisponível.");
+  const filtro = gastoDoUsuario(id, userId);
+  const [salvo] = Object.values(data).some(valor => valor !== undefined)
+    ? await db.update(gastosProxy).set(data).where(filtro).returning({ id: gastosProxy.id })
+    : await db.select({ id: gastosProxy.id }).from(gastosProxy).where(filtro);
+  if (!salvo) throw new TRPCError({ code: "NOT_FOUND", message: "Despesa não encontrada." });
 }
 
-export async function deleteGastoProxy(id: string): Promise<void> {
+export async function deleteGastoProxy(id: string, userId: number): Promise<void> {
   const db = await getDb();
-  if (!db) return;
-  await db.delete(gastosProxy).where(eq(gastosProxy.id, id));
+  if (!db) throw new Error("Banco de dados indisponível.");
+  const [apagado] = await db.delete(gastosProxy).where(gastoDoUsuario(id, userId)).returning({ id: gastosProxy.id });
+  if (!apagado) throw new TRPCError({ code: "NOT_FOUND", message: "Despesa não encontrada." });
 }
 
 export async function getTotalGastosProxy(userId: number): Promise<number> {

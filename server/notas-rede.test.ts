@@ -149,6 +149,26 @@ describe.skipIf(!pglitePath)("feed de rede e reembolso em Postgres local", () =>
     vi.unstubAllEnvs();
   });
 
+  it("altera e exclui somente despesas da propria conta", async () => {
+    await local.client!.exec(`CREATE TABLE "gastosProxy" (
+      id varchar(64) PRIMARY KEY, "userId" integer NOT NULL, valor numeric(10,2) NOT NULL, descricao text,
+      data date NOT NULL, "criadoEm" timestamp DEFAULT now() NOT NULL, "atualizadoEm" timestamp DEFAULT now() NOT NULL
+    )`);
+    const ana = caller(1).gastosProxy;
+    const bruno = caller(2).gastosProxy;
+    await ana.create({ valor: "50.00", descricao: "Proxy", data: "2027-01-01" });
+    const [gasto] = await ana.list();
+    await expect(bruno.update({ id: gasto.id, valor: "1.00" })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(bruno.update({ id: gasto.id })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    await expect(bruno.delete({ id: gasto.id })).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(await ana.list()).toEqual([gasto]);
+    await ana.update({ id: gasto.id, valor: "60.00" });
+    expect(await ana.list()).toMatchObject([{ id: gasto.id, valor: "60.00", descricao: "Proxy" }]);
+    await ana.delete({ id: gasto.id });
+    expect(await ana.list()).toEqual([]);
+    await local.client!.exec('DROP TABLE "gastosProxy"');
+  });
+
   it("salva o bloco separado por conta sem sobrescrever outra revisao e protege a tabela com RLS", async () => {
     const setHeader = vi.fn();
     const ana = caller(1, "Ana", "user", setHeader).blocoNotas;

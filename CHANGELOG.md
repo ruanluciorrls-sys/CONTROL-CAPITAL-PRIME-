@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.53.5 · Proteção de Gastos / Despesas
+
+- Editar ou excluir uma despesa agora exige, no servidor, que ela pertença à conta conectada. Antes, a API conferia somente o código do lançamento.
+- Sem mudanças na tela, nos valores ou no banco. Reversão: voltar à API 1.53.4.
+
 ## 1.53.4 · Entrada e suporte
 
 - Login com oferta mensal resumida, informações de taxa expansíveis, exibição de senha, suporte WhatsApp e animação ativa. A preferência das telas internas não muda.
