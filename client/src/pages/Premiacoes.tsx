@@ -2,7 +2,6 @@ import { useState, type FormEvent } from "react";
 import { Check, ExternalLink, Lock } from "lucide-react";
 import { toast } from "sonner";
 import PlacaPrime from "@/components/PlacaPrime";
-import { useAuth } from "@/_core/hooks/useAuth";
 import type { inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "../../../server/routers";
 import { trpc } from "@/lib/trpc";
@@ -35,10 +34,10 @@ const CAMPOS = [
   ["uf", "Estado (UF)", "address-level1", "sm:col-span-2"],
 ] as const;
 
-function Pedido({ item, nomeInicial, fechar }: { item: Item; nomeInicial: string; fechar: () => void }) {
+function Pedido({ item, fechar }: { item: Item; fechar: () => void }) {
   const placa = placaDoNivel(item.nivel)!;
   const utils = trpc.useUtils();
-  const [nome, mudarNome] = useState(nomeInicial);
+  const [nome, mudarNome] = useState("");
   const [erro, avisar] = useState("");
   const solicitar = trpc.premiacoes.solicitar.useMutation({
     async onSuccess() {
@@ -70,8 +69,10 @@ function Pedido({ item, nomeInicial, fechar }: { item: Item; nomeInicial: string
           Taxa: <strong className="text-white">{reais(item.taxaCentavos!)}</strong>. Você só paga depois que o pedido for aprovado.
         </p>
         <label className="mt-4 block text-sm font-semibold">Nome que vai na placa
-          <input className={campo + " mt-1"} maxLength={28} value={nome} onChange={e => mudarNome(e.target.value)} autoComplete="off" />
+          <input className={campo + " mt-1"} maxLength={28} value={nome} onChange={e => mudarNome(e.target.value)} autoComplete="off"
+            placeholder="Escreva como você quer" aria-describedby="ajuda-nome-placa" />
         </label>
+        <p id="ajuda-nome-placa" className="mt-1 text-xs text-white/65">Pode ser seu nome, apelido ou marca, com até 28 caracteres. Vai na placa exatamente do jeito que você escrever.</p>
         <fieldset className="mt-5" disabled={solicitar.isPending}>
           <legend className="text-sm font-bold">Entrega</legend>
           <div className="mt-2 grid gap-3 sm:grid-cols-6">
@@ -94,7 +95,7 @@ function Pedido({ item, nomeInicial, fechar }: { item: Item; nomeInicial: string
   );
 }
 
-function Cartao({ item, total, nome, pedir }: { item: Item; total: number; nome: string; pedir: () => void }) {
+function Cartao({ item, total, pedir }: { item: Item; total: number; pedir: () => void }) {
   const placa = placaDoNivel(item.nivel)!;
   const p = item.pedido;
   const podePedir = item.liberada && (!p || p.situacao === "recusada");
@@ -102,7 +103,7 @@ function Cartao({ item, total, nome, pedir }: { item: Item; total: number; nome:
   return (
     <li className={painel + " flex flex-col gap-4"}>
       <div className={"mx-auto w-full max-w-[230px]" + (liberada ? "" : " opacity-45 grayscale")}>
-        <PlacaPrime placa={placa} nome={p?.nomePlaca ?? nome} />
+        <PlacaPrime placa={placa} nome={p?.nomePlaca ?? "Seu nome"} />
       </div>
       <div className="flex grow flex-col gap-2">
         <h2 className="flex items-center gap-2 font-bold">
@@ -129,7 +130,6 @@ function Cartao({ item, total, nome, pedir }: { item: Item; total: number; nome:
 }
 
 export default function Premiacoes() {
-  const { user } = useAuth();
   const consulta = trpc.premiacoes.minhas.useQuery(undefined, { staleTime: 10_000, gcTime: 0, retry: false });
   const [pedindo, pedir] = useState<number | null>(null);
   const dados = consulta.data;
@@ -141,7 +141,6 @@ export default function Premiacoes() {
       </> : "Carregando premiações…"}
     </div>
   );
-  const nome = (user?.name?.trim() || "Seu nome").slice(0, 28);
   const proxima = dados.placas.find(p => !p.liberada);
   const avanco = proxima ? Math.max(0, Math.min(100, dados.totalCentavos / proxima.nivel)) : 100;
   const aberto = dados.placas.find(p => p.nivel === pedindo);
@@ -164,9 +163,9 @@ export default function Premiacoes() {
         </p>
         <p className="mt-2 text-xs text-white/65">Conta o resultado das metas finalizadas e as receitas da página Faturamento, antes das despesas. Os valores são conferidos antes da produção.</p>
       </section>
-      {aberto && <Pedido key={aberto.nivel} item={aberto} nomeInicial={aberto.pedido?.nomePlaca ?? (user?.name ?? "").slice(0, 28)} fechar={() => pedir(null)} />}
+      {aberto && <Pedido key={aberto.nivel} item={aberto} fechar={() => pedir(null)} />}
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {dados.placas.map(item => <Cartao key={item.nivel} item={item} total={dados.totalCentavos} nome={nome} pedir={() => {
+        {dados.placas.map(item => <Cartao key={item.nivel} item={item} total={dados.totalCentavos} pedir={() => {
           pedir(item.nivel);
           requestAnimationFrame(() => document.querySelector("[aria-label^='Pedido da placa']")?.scrollIntoView?.({ block: "start", behavior: "smooth" }));
         }} />)}

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.54.1 · Nome livre na placa
+
+- No pedido da placa, o nome começa em branco e a pessoa escreve como quiser. Não usa mais o nome da conta.
+
 ## 1.54.0 · Premiações
 
 - Nova página Premiações: placas de R$ 10, 20, 30, 40, 50, 100, 500 mil e 1 milhão, liberadas pelo faturamento acumulado (metas finalizadas e receitas, antes das despesas). O servidor recalcula o total no pedido.
