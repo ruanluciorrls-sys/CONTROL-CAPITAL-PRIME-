@@ -594,7 +594,15 @@ export async function createUserWithPassword(data: {
   const passwordHash = await bcrypt.hash(data.password, 12);
   const openId = `local_${Date.now()}_${Math.random().toString(36).slice(2)}`;
   return db.transaction(async t=>{
-    if(await contaDoEmail(t,data.email))throw new TRPCError({code:"CONFLICT",message:"Este e-mail já possui cadastro ou histórico."});
+    // Serializa o recadastro com renovações e tentativas simultâneas.
+    await t.execute(sql`SELECT pg_advisory_xact_lock(hashtext('prime:cakto:email:'||${data.email}::text))`);
+    const antiga = await contaDoEmail(t, data.email);
+    if (antiga) {
+      if (antiga.role !== "user" || antiga.loginMethod !== "excluido" || antiga.isActive !== 0)
+        throw new TRPCError({ code: "CONFLICT", message: "Este e-mail já tem uma conta. Se estiver bloqueada, desbloqueie pelo painel." });
+      // Cadastro novo, nunca entrega relatórios ou sessões da pessoa anterior.
+      await t.update(users).set({ email: null, updatedAt: new Date() }).where(eq(users.id, antiga.id));
+    }
     const [inserido]=await t.insert(users).values({
     name: data.name,
     email: data.email,
@@ -648,7 +656,7 @@ export async function excluirConta(id:number,admin:number,email:string){
  const [u]=await t.select().from(users).where(eq(users.id,id)).for("update");
  if(!u||u.loginMethod==="excluido")throw new TRPCError({code:"NOT_FOUND",message:"Conta não encontrada."});
  validarExclusao(u,admin,email);
- await t.update(users).set({isActive:0,loginMethod:"excluido",passwordHash:null,subscriptionStatus:"inactive",updatedAt:new Date()}).where(eq(users.id,id));
+ await t.update(users).set({isActive:0,loginMethod:"excluido",email:null,passwordHash:null,subscriptionStatus:"inactive",updatedAt:new Date()}).where(eq(users.id,id));
  if((await t.execute(sql`select to_regclass('prime_cobranca_contato') as nome`))[0]?.nome)await t.execute(sql`delete from prime_cobranca_contato where usuario=${id}`);
  return {success:true};
  });

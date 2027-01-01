@@ -288,7 +288,7 @@ export const appRouter = router({
       create: primaryAdminProcedure
         .input(z.object({
           name: z.string().min(1),
-          email: z.string().email(),
+          email: z.string().trim().email(),
           password: z.string().min(6),
           role: z.enum(["user", "admin"]).default("user"),
           meses:z.number().int().min(1).max(3).optional(),

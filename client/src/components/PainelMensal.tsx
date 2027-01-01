@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { trpc } from "@/lib/trpc";
 import { planoPlaca } from "@shared/mensalidade";
-import { CalendarClock, MessageCircle } from "lucide-react";
+import { CalendarClock, MessageCircle, Copy, Check } from "lucide-react";
 function Recuperacao() {
   const q = trpc.assinatura.painel.useQuery(undefined, {
     refetchInterval: 60000,
@@ -136,6 +136,37 @@ function Recuperacao() {
       </details>
     </div>
   );
+}
+export function LinkDivulgacao() {
+  const oferta = trpc.cakto.oferta.useQuery(undefined, { staleTime: 30_000, retry: false });
+  const link = oferta.data?.checkout;
+  const [aviso, avisar] = useState("");
+  async function copiar() {
+    if (!link) return;
+    try {
+      await navigator.clipboard.writeText(link);
+      avisar("Link copiado!");
+    } catch {
+      avisar("Selecione o endereço acima e copie manualmente.");
+    }
+  }
+  return <section aria-label="Link de divulgação" className="min-w-0 rounded-2xl border border-red-400/30 bg-gradient-to-r from-[#261116] to-[#100e12] p-4 text-white">
+    <div className="flex flex-wrap items-center gap-2">
+      <h3 className="text-base font-bold">Meu link de divulgação</h3>
+      <span className="rounded-md bg-white/10 px-2 py-1 text-xs">Direto · sem afiliado</span>
+    </div>
+    {link ? <>
+      <p className="my-2 text-sm text-white/85"><strong className="text-emerald-300">PRIME20 automático</strong> · 20% só na primeira cobrança. R$ 24,99 na entrada e R$ 30,99/mês depois, com a taxa de R$ 0,99 da Cakto.</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <input aria-label="Link direto com desconto" readOnly onFocus={e => e.currentTarget.select()} value={link} className="min-w-0 flex-[1_1_240px] rounded-xl border border-white/15 bg-black/40 px-3 py-3 text-sm" />
+        <button type="button" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-red-600 px-4 text-sm font-bold hover:bg-red-500" onClick={copiar}>
+          {aviso === "Link copiado!" ? <Check size={16}/> : <Copy size={16}/>}Copiar link
+        </button>
+        <a className="px-2 py-3 text-sm underline" href={link} target="_blank" rel="noopener noreferrer">Ver checkout</a>
+      </div>
+      <p className="text-xs text-white/80" role="status">{aviso}</p>
+    </> : <p className="mt-2 text-sm">{oferta.isLoading ? "Consultando oferta…" : "Link indisponível. Confira a oferta mensal na Cakto."}</p>}
+  </section>;
 }
 export default function PainelMensal() {
   const [aberto, abrir] = useState(false);

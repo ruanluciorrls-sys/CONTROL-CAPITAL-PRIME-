@@ -1,4 +1,4 @@
-import PainelMensal from "@/components/PainelMensal";
+import PainelMensal, { LinkDivulgacao } from "@/components/PainelMensal";
 import { somarMeses } from "@shared/prazos";
 import AfiliadosAdmin from "@/components/AfiliadosAdmin";
 import CaktoAdmin from "@/components/CaktoAdmin";
@@ -91,14 +91,14 @@ function PlanoManual({ meses, dia, selecionar, escolherDia }: {
       <div className="grid grid-cols-3 gap-2">
         {([1, 2, 3] as const).map(n => (
           <button key={n} type="button" aria-pressed={meses === n} onClick={() => selecionar(n)}
-            className="rounded-xl border border-white/15 py-2 text-sm font-bold text-white/80 aria-pressed:border-[#d4a017] aria-pressed:bg-[#d4a017]/15 aria-pressed:text-[#f3d078]">
-            {n} {n === 1 ? "mês" : "meses"}
+            className={`rounded-xl border py-2.5 text-sm font-bold focus-visible:ring-2 focus-visible:ring-white ${meses === n ? "border-amber-300 bg-amber-400 text-black" : "border-white/20 bg-white/5 text-white/80"}`}>
+            {meses === n && <span aria-hidden="true">✓ </span>}{n} {n === 1 ? "mês" : "meses"}
           </button>
         ))}
       </div>
       <label className="block text-xs text-white/75">Ou escolha o último dia de acesso (Brasília)
         <input type="date" className={inputClass + " mt-1 [color-scheme:dark]"} min={diaLocal(new Date())}
-          required={!meses} value={meses ? "" : dia} onChange={e => escolherDia(e.target.value)} />
+          required={!meses} value={dia} onChange={e => escolherDia(e.target.value)} />
       </label>
     </fieldset>
   );
@@ -143,8 +143,8 @@ function CreateUserModal({ onClose, onSuccess }: { onClose: () => void; onSucces
           </select>
         </label>
         {role === "user" && <div className="rounded-xl border border-[#d4a017]/25 bg-[#d4a017]/5 p-3">
-          <PlanoManual meses={meses} dia={dia} selecionar={setMeses} escolherDia={valor => { setMeses(null); setDia(valor); }} />
-          {prazo && <p className="mt-2 text-xs text-[#f3d078]">Vencimento{meses ? " previsto" : ""}: {dataBR.format(prazo)} (Brasília)</p>}
+          <PlanoManual meses={meses} dia={dia} selecionar={n => { setMeses(n); setDia(""); }} escolherDia={valor => { setMeses(null); setDia(valor); }} />
+          {prazo && <p className="mt-2 text-xs text-[#f3d078]">{meses ? (meses === 1 ? "1 mês selecionado" : meses + " meses selecionados") + " · " : ""}Vencimento{meses ? " previsto" : ""}: {dataBR.format(prazo)} (Brasília)</p>}
         </div>}
         {createUser.error && <p role="alert" className="text-red-300">{createUser.error.message}</p>}
         <div className="flex gap-2">
@@ -169,7 +169,7 @@ function ExcluirModal({ userId, email, onClose, onSuccess }: {
   return (
     <Modal title="Excluir usuário" icon={<Trash2 size={16} />} onClose={onClose}>
       <div className="space-y-4 text-sm text-white/80">
-        <p>A exclusão lógica retira o acesso e preserva os dados e o histórico do usuário. <strong className="text-amber-300">Ela não cancela a assinatura nem as cobranças na Cakto.</strong></p>
+        <p>Excluir retira o acesso e libera o e-mail para um novo cadastro. A nova conta começa sem os dados e o histórico da anterior. <strong className="text-amber-300">Ela não cancela a assinatura nem as cobranças na Cakto.</strong></p>
         <label className="block">Para confirmar, digite o e-mail <strong className="block break-all text-white">{email}</strong>
           <input type="email" autoComplete="off" className={inputClass + " mt-2"} value={confirmacao} onChange={e => setConfirmacao(e.target.value)} />
         </label>
@@ -294,7 +294,7 @@ function SubscriptionModal({ userId, userName, currentStatus, atual, automatica,
           {automatica ? (
             <p className="text-sm text-white/75">Renovação automática pela Cakto. O pagamento define o prazo.</p>
           ) : (
-            <PlanoManual meses={meses} dia={expiresAt}
+            <PlanoManual meses={meses} dia={meses ? "" : expiresAt}
               selecionar={n => { setStatus("active"); setMeses(n); }}
               escolherDia={dia => { setMeses(null); setExpiresAt(dia); if (dia) setStatus("active"); }} />
           )}
@@ -439,7 +439,7 @@ export default function AdminPanel() {
         </label>
       </section>}
 
-      {user.isPrimaryAdmin && <><PainelMensal /><AfiliadosAdmin /><CaktoAdmin /></>}
+      {user.isPrimaryAdmin && <><LinkDivulgacao /><PainelMensal /><AfiliadosAdmin /><CaktoAdmin /></>}
 
       <section aria-label="Usuários cadastrados" className="space-y-4">
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">

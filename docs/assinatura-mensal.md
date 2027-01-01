@@ -1,6 +1,8 @@
-# Assinatura mensal | 1.53.0
+# Assinatura mensal | 1.53.1
 
 1. Plano mensal de R$ 30. Confirmado no checkout: PRIME20 dá desconto de R$ 6 somente na primeira cobrança. Em 01/01/2027 a Cakto exibiu R$ 0,99 de taxa por pagamento, total de R$ 24,99 e depois R$ 30,99. Conferir novamente antes de trocar a oferta. Não alterar contratos anteriores.
 2. Preencher o checkout no administrador e definir CAKTO_CHECKOUT_MENSAL com o mesmo link HTTPS direto, sem cupom na URL, e CAKTO_OFERTA_MENSAL_ID com o ID da oferta. Validar a identificação no webhook, a liberação e a renovação. Só após conferir, definir CAKTO_MENSAL_VALIDADO=1 e CAKTO_PUBLICAR_LOGIN=1. Retirar a última flag oculta o checkout no login, mas não cancela links externos nem cobranças.
 3. Para e-mail, configurar RESEND_API_KEY e CAKTO_EMAIL_FROM no servidor, testar o remetente e habilitar PRIME_AVISOS_EMAIL=1. Manter o servidor ligado. A rotina verifica a cada 30 minutos: até 72 h, até 24 h e até 7 dias depois do vencimento. Ao ligar, pode alcançar contas já vencidas. Não há disparo automático de WhatsApp.
-4. Bloquear preserva a conta. Excluir retira o acesso e o contato de recuperação, mantendo o histórico e reservando o e-mail. Nenhuma das ações cancela cobranças na Cakto. Para vender de novo a clientes existentes, não excluir: conferir o vínculo da compra com a conta. Contas manuais não são convertidas automaticamente por coincidência de e-mail.
+4. Bloquear preserva a conta. Excluir retira o acesso e o contato de recuperação, mantendo o histórico e liberando o e-mail para uma nova conta manual sem os dados anteriores. Nenhuma das ações cancela cobranças na Cakto. Para vender de novo a clientes existentes, não excluir: conferir o vínculo da compra com a conta. Contas manuais não são convertidas automaticamente por coincidência de e-mail.
+
+O link de divulgação do administrador usa a mesma oferta do login, com coupon=prime20 e sem affiliate. Para recuperar a conta original, use desbloqueio antes de excluir. Um novo cadastro não migra pedidos antigos.

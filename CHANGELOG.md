@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.53.1 · Recadastro, plano manual e divulgação
+
+- Administrador principal: e-mails de contas excluídas podem ser usados no cadastro manual, inclusive exclusões da versão anterior. A nova conta tem outro ID, senha e prazo, sem herdar dados antigos. Não libera e-mail de conta existente, bloqueada ou apenas vencida.
+- O prazo de 1, 2 ou 3 meses tem seleção visível e informa o vencimento. Voltar da data personalizada ao prazo mensal descarta a data anterior.
+- Meu link de divulgação: checkout direto com PRIME20 na primeira cobrança, sem afiliado. Copiar o link ou abrir para conferir no Painel Admin.
+- Reversão: restaurar a interface e a API 1.53.0 (b6e1a22). Não remapear e-mails, IDs ou históricos, nem mudar cobranças na Cakto.
+
 ## 1.53.0 · Navegação, cadastro e mensalidade
 
 - Antecipação de abas por foco, toque e mouse, com consultas iniciadas junto com a navegação.
