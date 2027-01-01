@@ -7,10 +7,10 @@ import { defineConfig } from "vite";
 import { vitePluginManusRuntime } from "vite-plugin-manus-runtime";
 
 
-const plugins = [react(), tailwindcss(), jsxLocPlugin(), vitePluginManusRuntime()];
-
-export default defineConfig({
-  plugins,
+// As ferramentas de edição pesam 360 KB na página e mostram caminhos do código:
+// só no desenvolvimento, nunca no painel publicado.
+export default defineConfig(({ command }) => ({
+  plugins: [react(), tailwindcss(), ...(command === "serve" ? [jsxLocPlugin(), vitePluginManusRuntime()] : [])],
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "client", "src"),
@@ -41,4 +41,4 @@ export default defineConfig({
       deny: ["**/.*"],
     },
   },
-});
+}));

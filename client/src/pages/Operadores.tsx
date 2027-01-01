@@ -1,3 +1,4 @@
+import { CarregandoPrime } from "@/components/PrimeAtmosphere";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import type { inferRouterOutputs } from "@trpc/server";
@@ -213,7 +214,7 @@ function PainelGestor() {
             </optgroup>}
           </select>
         </div>
-        {equipe.isPending && <p role="status">Carregando equipe...</p>}
+        {equipe.isPending && <CarregandoPrime texto="Carregando equipe..." />}
         {equipe.isError && <p role="alert">Não foi possível atualizar a equipe. <button className={botao} onClick={() => void equipe.refetch()}>Tentar novamente</button></p>}
         {equipe.data && <FiltrosMetasOperador metas={metasDoFiltro} filtro={filtro} onFiltro={setFiltro} busca={busca} onBusca={setBusca} gestor visiveis={visiveis.length} />}
         {filtro === "lixeira" && <p className="text-sm text-muted-foreground">As metas na lixeira não aparecem para o operador nem entram nos totais. Você pode restaurá-las a qualquer momento.</p>}
@@ -571,7 +572,7 @@ function PainelOperador() {
   const [filtro, setFiltro] = useState<FiltroMetasOperador>("todas");
   const [busca, setBusca] = useState("");
   const { confirm, confirmEl } = useConfirm();
-  if (minhas.isPending) return <p role="status">Carregando suas metas...</p>;
+  if (minhas.isPending) return <CarregandoPrime texto="Carregando suas metas..." />;
   if (minhas.isError && (!minhas.data || minhas.error.data?.code === "FORBIDDEN")) {
     return <p role="alert">{minhas.error.message}</p>;
   }
@@ -619,7 +620,7 @@ function MinhaMeta({ id, disponivel, salvar, atualizarPrevia, pedirEdicao, onAlt
   });
   const meta = detalhe.data;
   if (detalhe.isError && (!meta || detalhe.error.data?.code === "FORBIDDEN")) return <p role="alert">{detalhe.error.message}</p>;
-  if (!meta) return <p role="status">Carregando planilha...</p>;
+  if (!meta) return <CarregandoPrime texto="Carregando planilha..." />;
   if (meta.status === "andamento") return <EditorMeta key={reset} meta={meta} disponivel={disponivel} salvar={salvar} atualizarPrevia={atualizarPrevia}
     onAlteracao={onAlteracao} recarregar={async () => {
     const consulta = await detalhe.refetch();

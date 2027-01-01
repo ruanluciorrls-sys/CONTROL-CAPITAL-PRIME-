@@ -302,7 +302,7 @@ describe("fade global de paginas", () => {
 
     const sidebar = within(screen.getByRole("complementary"));
     expect(within(sidebar.getByRole("region", { name: "Conta e atalhos" })).getByAltText(""))
-      .toHaveAttribute("src", "/icon.svg?v=05a");
+      .toHaveAttribute("src", "/prime-3d.webp");
     expect(sidebar.getByText("Teste")).toBeInTheDocument();
     expect(sidebar.queryByText("T", { exact: true })).toBeNull();
     expect(Boolean(sidebar.queryByRole("button", { name: "Painel Admin" }))).toBe(isPrimaryAdmin);

@@ -16,7 +16,8 @@ import { getSessionCookieOptions } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { publicProcedure, router, protectedProcedure, adminProcedure } from "./_core/trpc";
 import { z } from "zod";
-import { getCasasByUserId, createCasa, updateCasa, deleteCasa, getRelatoriosByUserId, getRelatorioById, createRelatorio, updateRelatorio, deleteRelatorio, getContasByUserId, createConta, updateConta, deleteConta, getUserSettings, getPrimaryAdminId, updateUserSettings, getGastosProxyByUserId, createGastoProxy, updateGastoProxy, deleteGastoProxy, getTotalGastosProxy, verifyUserPassword, createUserWithPassword, listAllUsers, updateUserSubscription, toggleUserActive, updateUserPassword, getUserById, getSlots, createSlot, updateSlot, deleteSlot, hideSlotByName, getPixTags, createPixTag, deletePixTag, getChavesPix, createChavesPix, deleteChavesPix, setTagChaves, getPlataformas, createPlataforma, updatePlataforma, deletePlataforma } from "./db";
+import { aparencia, esquecerAparencia, ROTA_FUNDO } from "./aparencia";
+import { getCasasByUserId, createCasa, updateCasa, deleteCasa, getRelatoriosByUserId, getRelatorioById, createRelatorio, updateRelatorio, deleteRelatorio, getContasByUserId, createConta, updateConta, deleteConta, getPrimaryAdminId, updateUserSettings, getGastosProxyByUserId, createGastoProxy, updateGastoProxy, deleteGastoProxy, getTotalGastosProxy, verifyUserPassword, createUserWithPassword, listAllUsers, updateUserSubscription, toggleUserActive, updateUserPassword, getUserById, getSlots, createSlot, updateSlot, deleteSlot, hideSlotByName, getPixTags, createPixTag, deletePixTag, getChavesPix, createChavesPix, deleteChavesPix, setTagChaves, getPlataformas, createPlataforma, updatePlataforma, deletePlataforma } from "./db";
 import { getJogosDaRede, getRedeNotas, publicarAvisoDaRede } from "./db";
 import { savePushSubscription, deletePushSubscription, acumularCicloDia, getPushSoCelular, setPushSoCelular, logPush, getPushLog, getPlataformasPessoais, importarPlataformasCompartilhadas } from "./db";
 import { getReceitasByUserId, createReceita, updateReceita, deleteReceita, resolverCasaDaReceita } from "./db";
@@ -95,6 +96,7 @@ function publicUser<T extends { passwordHash: unknown }>(user: T) {
 }
 
 let defaultFundoUrl = "";
+export const fundoPadrao = () => defaultFundoUrl;
 try {
   const filePath = path.join(process.cwd(), "fundo.txt");
   if (fs.existsSync(filePath)) {
@@ -689,12 +691,11 @@ export const appRouter = router({
 
   settings: router({
     get: protectedProcedure.query(async () => {
-      const adminId = await getPrimaryAdminId();
-      const settings = adminId === undefined ? null : await getUserSettings(adminId);
+      const { config: settings, fundo } = await aparencia(defaultFundoUrl);
       return {
         nomeApp: settings?.nomeApp ?? "RUAN DARK CPA",
         corPrimaria: settings?.corPrimaria ?? "#2563EB",
-        fundoUrl: settings?.fundoUrl || defaultFundoUrl,
+        fundoUrl: fundo,
         logoUrl: settings?.logoUrl ?? null,
         tema: settings?.tema === "light" ? "light" as const : "dark" as const,
         nomeColorido: settings?.nomeColorido ?? "Juan Dark",
@@ -711,7 +712,10 @@ export const appRouter = router({
         tema: z.enum(["light", "dark"]).optional(),
       }))
       .mutation(async ({ ctx, input }) => {
-        await updateUserSettings(ctx.user.id, input);
+        // O endereço curto é só para leitura: nunca substituir a imagem guardada por ele.
+        const { fundoUrl, ...resto } = input;
+        await updateUserSettings(ctx.user.id, fundoUrl === undefined || fundoUrl.startsWith(ROTA_FUNDO) ? resto : input);
+        esquecerAparencia();
         return { success: true };
       }),
     updateColorfulName: primaryAdminProcedure
@@ -722,6 +726,7 @@ export const appRouter = router({
       }))
       .mutation(async ({ ctx, input }) => {
         await updateUserSettings(ctx.user.id, input);
+        esquecerAparencia();
         return { success: true };
       }),
   }),

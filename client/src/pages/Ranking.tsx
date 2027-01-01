@@ -1,3 +1,4 @@
+import { CarregandoPrime } from "@/components/PrimeAtmosphere";
 import { useRef, useState, type ReactNode } from "react";
 import { ArrowUpRight, CalendarDays, Crown, Layers3, LockKeyhole, Medal, Trophy, UsersRound } from "lucide-react";
 import PrimeEntrada from "@/components/PrimeEntrada";
@@ -107,7 +108,7 @@ export default function Ranking() {
         </button>
       </div>
     </header>
-    {consulta.isPending && <p role="status" className="ranking-panel text-slate-200">Carregando ranking…</p>}
+    {consulta.isPending && <CarregandoPrime texto="Carregando ranking…" />}
     {consulta.isError && <div role="alert" className="ranking-panel flex flex-wrap items-center justify-between gap-2">
       <p>Não foi possível carregar o ranking.</p>
       <button type="button" className={botao} onClick={() => void consulta.refetch()}>Tentar novamente</button>

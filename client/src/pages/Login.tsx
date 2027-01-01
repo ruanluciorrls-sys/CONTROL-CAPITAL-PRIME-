@@ -193,7 +193,7 @@ export default function Login() {
       <div className="login-card">
         {/* Logo / Brand */}
         <div className="login-brand">
-          <PrimeEmblem />
+          <PrimeEmblem giro="calmo" />
           <div>
             <h1 className="login-title">CAPITAL PRIME</h1>
             <p className="login-subtitle">Painel de controle</p>

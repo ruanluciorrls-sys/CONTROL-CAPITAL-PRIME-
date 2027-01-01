@@ -275,6 +275,27 @@
   filter: drop-shadow(0 2px 7px #b2002226);
 }
 .prime-medallion img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.prime-medallion[data-giro] { position: relative; }
+/* Tira com 32 quadros da logo 3D; só a posição muda, sem redesenhar a tela. */
+.prime-giro { position: absolute; inset: 0; overflow: hidden; visibility: hidden; }
+.prime-giro > span { display: block; width: 3200%; height: 100%; background: url("/prime-3d-giro.webp") 0 0 / 100% 100% no-repeat; will-change: transform; }
+.prime-medallion[data-pronto] .prime-giro { visibility: visible; }
+.prime-medallion[data-pronto] > img { visibility: hidden; }
+[data-giro="calmo"] .prime-giro > span { animation: prime-giro-calmo 10s infinite; }
+[data-giro="continuo"] .prime-giro > span { animation: prime-giro 1.5s steps(32) infinite; }
+@keyframes prime-giro { to { transform: translateX(-100%); } }
+@keyframes prime-giro-calmo {
+  0%, 82% { transform: translateX(0); animation-timing-function: steps(32); }
+  100% { transform: translateX(-100%); }
+}
+.prime-carregando {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  color: #ffffffb8; font-size: 14px; animation: prime-carregando 250ms 200ms ease-out both;
+}
+.prime-carregando .prime-medallion { width: 88px; height: 88px; filter: drop-shadow(0 0 22px #ff183c59); }
+@keyframes prime-carregando { from { opacity: 0; } to { opacity: 1; } }
+.prime-shell[data-ambient-paused="true"] [data-giro="calmo"] .prime-giro > span { animation: none; }
+@media (prefers-reduced-motion: reduce) { .prime-giro > span { animation: none !important; } }
 .prime-account-profile .prime-medallion { width: 38px; height: 38px; }
 .prime-header-symbol { width: 42px; height: 42px; }
 .prime-profit-decoration .prime-medallion {
@@ -318,4 +339,10 @@
   .prime-atmosphere:not([data-force-motion="true"]) :is(.prime-wallpaper, .prime-star-drift, .prime-sky-streak),
   .prime-profit-decoration .prime-medallion { animation: none; }
   .prime-global-goal { transition: none; }
+}
+
+/* A placa vira um pouco na mão quando o mouse passa. */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .prime-placa-3d { transition: transform 350ms var(--prime-motion-ease, ease); }
+  .prime-placa-3d:hover { transform: perspective(900px) rotateY(-11deg) rotateX(4deg) scale(1.02); }
 }

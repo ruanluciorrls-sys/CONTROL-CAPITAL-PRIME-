@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.55.0 · Painel mais rápido e logo em 3D
+
+- O papel de parede (1,4 MB) saiu da consulta de aparência, repetida a cada minuto por todos os usuários. Agora tem endereço próprio (/api/fundo) e o navegador guarda a imagem.
+- Ferramentas de edição (360 KB) e caminhos do código não vão mais para a página publicada. Arquivos de /assets ficam guardados por 1 ano.
+- Conexões com o banco ficam prontas por 10 minutos, em vez de 20 segundos: abrir uma nova custa mais de 1 segundo.
+- Logo em 3D no topo e na entrada, com uma volta de vez em quando. Nova animação de carregamento com a logo. Respeita movimento reduzido e a pausa da animação de fundo.
+- Placas das Premiações inclinam ao passar o mouse.
+- Exige publicar a API junto com o painel.
+
 ## 1.54.1 · Nome livre na placa
 
 - No pedido da placa, o nome começa em branco e a pessoa escreve como quiser. Não usa mais o nome da conta.

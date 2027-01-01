@@ -1,3 +1,4 @@
+import { CarregandoPrime } from "@/components/PrimeAtmosphere";
 import PainelMensal, { LinkDivulgacao } from "@/components/PainelMensal";
 import { somarMeses } from "@shared/prazos";
 import AfiliadosAdmin from "@/components/AfiliadosAdmin";
@@ -468,7 +469,7 @@ export default function AdminPanel() {
             </label>
             {(filtro || busca) && <button className="text-xs text-[#f3d078]" onClick={() => { setBusca(""); setFiltro(""); }}>Limpar filtros</button>}
           </div>
-          {usersQuery.isLoading ? <p className="p-8 text-center text-white/70">Carregando usuários...</p>
+          {usersQuery.isLoading ? <CarregandoPrime texto="Carregando usuários..." />
             : usersQuery.isError ? <p role="alert" className="p-8 text-center text-red-300">Erro ao carregar usuários. <button onClick={atualizarUsuarios} className="underline">Tentar novamente</button></p>
             : !filtrados.length ? <p className="p-8 text-center text-white/70">{users.length ? "Nenhum usuário corresponde à busca e aos filtros." : "Nenhum usuário cadastrado."}</p>
             : <ul className="divide-y divide-white/10">

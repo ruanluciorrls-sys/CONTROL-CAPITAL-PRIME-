@@ -7,7 +7,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import MobileNav from "@/components/MobileNav";
 import PageFade from "@/components/PageFade";
 import PrimeScroll from "@/components/PrimeScroll";
-import { AmbientControl, PrimeAtmosphere, PrimeEmblem } from "@/components/PrimeAtmosphere";
+import { AmbientControl, CarregandoPrime, PrimeAtmosphere, PrimeEmblem } from "@/components/PrimeAtmosphere";
 import { PrimeIcon, PrimeNavigation, type PrimeTab } from "@/components/PrimeNavigation";
 import { AppProvider, useApp } from "@/contexts/AppContext";
 import { BlocoNotasProvider } from "@/contexts/BlocoNotasContext";
@@ -223,15 +223,7 @@ function AppContent() {
   };
 
   if (loading) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="text-center">
-          <PrimeEmblem className="mb-4" />
-          <p className="text-foreground font-medium">Capital Prime</p>
-          <p className="text-muted-foreground text-sm">Carregando...</p>
-        </div>
-      </div>
-    );
+    return <div className="bg-background"><CarregandoPrime tela /></div>;
   }
 
   if (!isAuthenticated || !user) return null;
@@ -266,7 +258,7 @@ function AppContent() {
         {/* Sidebar Header branding */}
         <div className="prime-sidebar-brand flex items-center gap-3 border-b border-white/5 relative">
           <div className="absolute top-0 left-0 w-full h-[2px] bg-gradient-to-r from-transparent via-[#d4a017] to-transparent opacity-85" />
-          <PrimeEmblem />
+          <PrimeEmblem giro="calmo" />
           <div className="min-w-0">
             <h1 className="prime-wordmark">CAPITAL PRIME</h1>
             <p className="prime-wordmark-sub">{emPrevia ? "PRÉVIA PRIVADA" : "PAINEL"}</p>
@@ -349,11 +341,7 @@ function AppContent() {
             <a href="https://capitalprime.site/" rel="noreferrer">Voltar ao painel ↗</a>
           </div>}
           <BlocoNotasProvider key={user.id} contaId={user.id}>
-            <Suspense fallback={
-              <div className="flex items-center justify-center py-24">
-                <div style={{ width: 36, height: 36, border: "3px solid rgba(212,160,23,0.2)", borderTopColor: "#d4a017", borderRadius: "50%", animation: "spin 0.8s linear infinite" }} />
-              </div>
-            }>
+            <Suspense fallback={<CarregandoPrime />}>
               <PageFade target={pageContainer} tab={activeTab} refreshKey={refreshKey}>
                 {renderContent(activeTab)}
               </PageFade>
@@ -543,7 +531,7 @@ function HeaderWithThemeToggle({
         
         {/* Left Side: Hexagonal Premium Logo and Badge */}
         <div className="flex items-center gap-3 w-full md:w-1/4 justify-center md:justify-start">
-          <PrimeEmblem className="prime-header-symbol" />
+          <PrimeEmblem giro="calmo" className="prime-header-symbol" />
           <div className="hidden lg:flex flex-col">
             <span className="text-[10px] uppercase font-bold tracking-[0.2em] text-[#d4a017]">Premium Client</span>
             <span className="text-[11px] text-white/60 font-medium">Dashboard v2026</span>

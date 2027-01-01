@@ -57,6 +57,8 @@ export function serveStatic(app: Express) {
     );
   }
 
+  // Os nomes em /assets mudam a cada versão: o navegador pode guardar sem conferir.
+  app.use("/assets", express.static(path.join(distPath, "assets"), { maxAge: "1y", immutable: true, fallthrough: false }));
   app.use(express.static(distPath));
 
   // fall through to index.html if the file doesn't exist

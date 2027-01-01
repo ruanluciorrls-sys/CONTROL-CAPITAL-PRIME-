@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 
 export function PrimeAtmosphere({ meteoros = false, fundo, paused = false, forceMotion = false }: {
   meteoros?: boolean; fundo?: string | null; paused?: boolean; forceMotion?: boolean;
@@ -27,8 +27,26 @@ export function AmbientControl({ paused, stoppedBySystem, toggle }: {
   </button>;
 }
 
-export function PrimeEmblem({ className = "" }: { className?: string }) {
-  return <span aria-hidden="true" className={`prime-medallion ${className}`}>
-    <img src="/icon.svg?v=05a" alt="" width="48" height="48" draggable="false" />
+/** Logo em 3D. "calmo" dá uma volta de vez em quando; "continuo" gira sem parar. */
+export function PrimeEmblem({ className = "", giro }: { className?: string; giro?: "calmo" | "continuo" }) {
+  const [pronto, setPronto] = useState(false);
+  useEffect(() => {
+    if (!giro) return;
+    const tira = new Image();
+    tira.onload = () => setPronto(true);
+    tira.src = "/prime-3d-giro.webp";
+    return () => { tira.onload = null; };
+  }, [giro]);
+  return <span aria-hidden="true" className={`prime-medallion ${className}`} data-giro={giro} data-pronto={pronto || undefined}>
+    <img src="/prime-3d.webp" alt="" width="48" height="48" draggable="false" />
+    {giro && <span className="prime-giro"><span /></span>}
   </span>;
+}
+
+/** Espera com a logo girando. Só aparece depois de um instante, para não piscar. */
+export function CarregandoPrime({ texto = "Carregando...", tela = false }: { texto?: string; tela?: boolean }) {
+  return <div role="status" className={`prime-carregando ${tela ? "min-h-screen" : "py-16"}`}>
+    <PrimeEmblem giro="continuo" />
+    <p>{texto}</p>
+  </div>;
 }

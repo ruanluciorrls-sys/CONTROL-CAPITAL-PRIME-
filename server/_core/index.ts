@@ -6,7 +6,8 @@ import { createServer } from "http";
 import net from "net";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
 import { registerOAuthRoutes } from "./oauth";
-import { appRouter } from "../routers";
+import { appRouter, fundoPadrao } from "../routers";
+import { enviarFundo, ROTA_FUNDO } from "../aparencia";
 import { createContext } from "./context";
 import { serveStatic, setupVite } from "./vite";
 import { iniciarAgendadorPush, executarTickAgendador } from "../push";
@@ -50,6 +51,7 @@ async function startServer() {
       res.status(500).json({ ok: false, error: String(e) });
     }
   });
+  app.get(ROTA_FUNDO, enviarFundo(fundoPadrao));
   // tRPC API
   app.use(
     "/api/trpc",

@@ -31,7 +31,7 @@ export async function getDb() {
       const client = postgres(process.env.DATABASE_URL, {
         ssl: "require",
         max: 5,                 // no máximo 5 conexões por instância (evita estourar o limite do Supabase)
-        idle_timeout: 20,       // fecha conexões ociosas após 20s (libera vagas em deploys seguidos)
+        idle_timeout: 60 * 10,  // abrir conexão custa mais de 1s: manter as 5 prontas por 10min
         max_lifetime: 60 * 30,  // recicla conexões a cada 30min
         connect_timeout: 15,    // falha rápido em vez de travar
       });

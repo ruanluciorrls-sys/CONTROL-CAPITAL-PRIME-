@@ -20,20 +20,20 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Capital Prime" />
-    <!-- THIS IS THE START OF A COMMENT BLOCK, BLOCK TO BE DELETED: Google Fonts here, example:
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-    THIS IS THE END OF A COMMENT BLOCK, BLOCK TO BE DELETED -->
   </head>
 
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Aparece antes do painel baixar. O React substitui ao abrir. -->
+      <style>
+        .cp-abertura { min-height: 100vh; display: grid; place-items: center; background: #09090b }
+        .cp-abertura img { width: 96px; height: 96px; animation: cp-abertura 1.4s ease-in-out infinite alternate }
+        @keyframes cp-abertura { from { opacity: .55; transform: scale(.94) } to { opacity: 1; transform: none } }
+        @media (prefers-reduced-motion: reduce) { .cp-abertura img { animation: none } }
+      </style>
+      <div class="cp-abertura"><img src="/prime-3d.webp" alt="Carregando" width="96" height="96" /></div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
-    <script
-      defer
-      src="%VITE_ANALYTICS_ENDPOINT%/umami"
-      data-website-id="%VITE_ANALYTICS_WEBSITE_ID%"></script>
   </body>
 
 </html>

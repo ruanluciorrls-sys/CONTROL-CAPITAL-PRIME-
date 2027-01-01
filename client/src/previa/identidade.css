@@ -119,7 +119,9 @@
   [data-prime-teste] .prime-shell .sticky .group:has(> h1) { display:flex !important; align-items:center; }
   [data-prime-teste] .prime-shell .sticky > div > .flex > div:has(h1) { display:flex !important }
   [data-prime-teste] .prime-shell .sticky h1 { display:block !important; font-size:18px !important; letter-spacing:.11em !important; padding:0; }
-  [data-prime-teste] .prime-shell .sticky h1::before { background:url("/icon.svg?v=05a") center / contain no-repeat; display:inline-block; width:31px; height:31px; vertical-align:middle; margin-right:9px; content:"" }
+  [data-prime-teste] .prime-shell .sticky :is(h1,.group:has(> h1),div:has(> .group > h1)) { background:none !important; border-color:transparent !important; box-shadow:none !important }
+  [data-prime-teste] .prime-shell .sticky h1::before { background:url("/prime-3d-giro.webp") 0 0 / 3200% 100% no-repeat; display:inline-block; width:36px; height:36px; vertical-align:middle; margin-right:9px; content:""; animation:cp-logo-celular 10s infinite }
+  [data-prime-teste] .prime-shell[data-ambient-paused="true"] .sticky h1::before { animation:none }
   [data-prime-teste] .prime-shell .sticky h1 + div { display:none }
   [data-prime-teste] .prime-shell .sticky .group:has(>h1) + div { display:none }
   .previa-aviso { font-size:11px; gap:3px; margin-bottom:12px }
@@ -311,3 +313,8 @@ html[data-prime-teste] :is(.prime-shell .cp-financas, .prime-shell, [role=dialog
   [data-prime-teste] .cp-cabecalho-conta .cp-perfil :is(.prime-medallion,small){display:none}
   [data-prime-teste] .cp-cabecalho-conta .cp-perfil b {font-size:12px}
 }
+@keyframes cp-logo-celular {
+  0%, 82% { background-position:0 0; animation-timing-function:steps(32, jump-none) }
+  100% { background-position:100% 0 }
+}
+@media (prefers-reduced-motion: reduce) { [data-prime-teste] .prime-shell .sticky h1::before { animation:none } }

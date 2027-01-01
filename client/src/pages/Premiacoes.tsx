@@ -1,3 +1,4 @@
+import { CarregandoPrime } from "@/components/PrimeAtmosphere";
 import { useState, type FormEvent } from "react";
 import { Check, ExternalLink, Lock } from "lucide-react";
 import { toast } from "sonner";
@@ -133,12 +134,11 @@ export default function Premiacoes() {
   const consulta = trpc.premiacoes.minhas.useQuery(undefined, { staleTime: 10_000, gcTime: 0, retry: false });
   const [pedindo, pedir] = useState<number | null>(null);
   const dados = consulta.data;
+  if (!dados && !consulta.isError) return <CarregandoPrime texto="Carregando premiações…" />;
   if (!dados) return (
     <div className={painel + " text-white"} role="status">
-      {consulta.isError ? <>
-        <p>Não foi possível carregar suas premiações.</p>
-        <button className={acao + " mt-3 sm:w-auto"} onClick={() => consulta.refetch()}>Tentar novamente</button>
-      </> : "Carregando premiações…"}
+      <p>Não foi possível carregar suas premiações.</p>
+      <button className={acao + " mt-3 sm:w-auto"} onClick={() => consulta.refetch()}>Tentar novamente</button>
     </div>
   );
   const proxima = dados.placas.find(p => !p.liberada);
