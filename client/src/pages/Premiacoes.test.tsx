@@ -3,7 +3,6 @@ import { beforeEach, expect, it, vi } from "vitest";
 import Premiacoes from "./Premiacoes";
 
 const t = vi.hoisted(() => ({ consulta: {} as any, solicitar: vi.fn() }));
-vi.mock("@/_core/hooks/useAuth", () => ({ useAuth: () => ({ user: { name: "Ana" } }) }));
 vi.mock("@/lib/trpc", () => ({ trpc: {
   useUtils: () => ({ premiacoes: { minhas: { invalidate: vi.fn() } } }),
   premiacoes: {
@@ -26,12 +25,17 @@ it("valida o endereço antes de enviar", () => {
   mostrar([placa(10_000, { liberada: true }), placa(20_000)]);
   fireEvent.click(screen.getByRole("button", { name: "Pedir minha placa" }));
   fireEvent.click(screen.getByRole("button", { name: "Enviar pedido" }));
+  expect(screen.getByRole("alert")).toHaveTextContent("O nome na placa precisa ter");
+  const nome = screen.getByLabelText("Nome que vai na placa");
+  expect(nome).toHaveValue("");
+  fireEvent.change(nome, { target: { value: "Rei do CPA 77" } });
+  fireEvent.click(screen.getByRole("button", { name: "Enviar pedido" }));
   expect(screen.getByRole("alert")).toHaveTextContent("Informe quem vai receber.");
   const form = within(screen.getByRole("region", { name: /Pedido da placa/ }));
   for (const [rotulo, valor] of [["Quem vai receber", "Ana Souza"], ["Telefone com DDD", "(11) 91234-5678"], ["CEP", "01001-000"], ["Rua", "Rua Um"], ["Número", "10"], ["Bairro", "Centro"], ["Cidade", "São Paulo"], ["Estado (UF)", "sp"]])
     fireEvent.change(form.getByLabelText(rotulo), { target: { value: valor } });
   fireEvent.click(screen.getByRole("button", { name: "Enviar pedido" }));
-  expect(t.solicitar).toHaveBeenCalledWith(expect.objectContaining({ nivel: 10_000, nomePlaca: "Ana", entrega: expect.objectContaining({ cep: "01001000", uf: "SP" }) }));
+  expect(t.solicitar).toHaveBeenCalledWith(expect.objectContaining({ nivel: 10_000, nomePlaca: "Rei do CPA 77", entrega: expect.objectContaining({ cep: "01001000", uf: "SP" }) }));
 });
 it("mostra pagamento, rastreio, recusa e faixa ainda fechada", () => {
   const p = (situacao: string, extra = {}) => ({ situacao, nomePlaca: "Ana", motivo: null, rastreio: null, link: null, ...extra });
