@@ -11,7 +11,6 @@
   --cp-verm:#fa304b; --cp-cereja:#d91432; --cp-suave:#ff7988; --cp-linha:#ffffff21;
   --chart-1:#ee2945; --chart-2:#fff; --chart-3:#afacb1; --chart-4:#ff8995; --chart-5:#6d6973;
 }
-[data-prime-teste] .prime-atmosphere { background:radial-gradient(ellipse at 86% 3%,#310e16,transparent 50%),#050506 }
 [data-prime-teste] .prime-wallpaper { display:none }
 [data-prime-teste] .prime-star-drift { filter:grayscale(1); opacity:.44 }
 [data-prime-teste] .prime-sky-streak { background:linear-gradient(90deg,#fff,#f3294600) }

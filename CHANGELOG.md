@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.53.3 · Papel de parede Capital Prime
+
+- Login e painel: arte original das fitas pretas, vermelhas e douradas sem marca no fundo. WebP com enquadramento vertical para celulares.
+- Mantidas as duas camadas de estrelas, os sete meteoros do Dashboard, a pausa e a preferência do sistema por menos movimento. A marca oficial 05A continua nos componentes de interface, sem duplicação na arte.
+- Reversão visual: restaurar a versão 1.53.2 (614089c). Sem mudanças no banco, cadastros, pagamentos ou dados de clientes.
+
 ## 1.53.2 · Identidade oficial Capital Prime 05A
 
 - Símbolo oficial: P de fita vermelha com coroa dourada interna. Aplicado no login, carregamento, navegação, conta, administração, oferta e apresentação do faturamento.

@@ -4,10 +4,15 @@
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
-  background:
-    radial-gradient(ellipse at 78% 0%, #182641 0%, transparent 52%),
-    radial-gradient(ellipse at 31% 85%, #101d32 0%, transparent 52%),
-    linear-gradient(145deg, #060913, #03050b 80%);
+  /* Arte sem logotipo, atrás das duas camadas de estrelas e dos meteoros. */
+  background: linear-gradient(#0505064a, #05050660),
+    #050506 url("/prime-fita-05a.webp") center 65% / cover no-repeat;
+}
+
+@media (max-width: 600px) and (orientation: portrait) {
+  .prime-atmosphere {
+    background-image: linear-gradient(#05050670, #0505067a), url("/prime-fita-05a-mobile.webp");
+  }
 }
 
 .prime-wallpaper {
