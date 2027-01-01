@@ -1,0 +1,33 @@
+import { it, vi, expect } from "vitest";
+import { QueryClient } from "@tanstack/react-query";
+import { dadosDashboard, prepararDashboard, atualizarDashboard } from "./abrirDashboard";
+vi.mock("@/pages/Dashboard",()=>({ default:()=>null }));
+type U = Parameters<typeof prepararDashboard>[0];
+it("compartilha a leitura em curso e o cache ao sair e voltar, mas respeita a invalidação",async()=>{
+ const client=new QueryClient();
+ const fontes=["receitas","gastosProxy","notasRede","plataformas"];
+ let resolver!:()=>void;
+ const espera=new Promise<void>(r=>{resolver=r});
+ const chamadas=vi.fn(async()=>{await espera;return 1});
+ const op=(key:string)=>({queryKey:[key],queryFn:chamadas,...dadosDashboard});
+ const utils=Object.fromEntries(fontes.map(k=>[k,{list:{prefetch:()=>client.prefetchQuery(op(k))}}])) as unknown as U;
+ prepararDashboard(utils);
+ prepararDashboard(utils);
+ expect(chamadas).toHaveBeenCalledTimes(4);
+ resolver();
+ await Promise.all(fontes.map(k=>client.fetchQuery(op(k))));
+ await Promise.all(fontes.map(k=>client.fetchQuery(op(k))));
+ expect(chamadas).toHaveBeenCalledTimes(4);
+ await client.invalidateQueries({queryKey:["receitas"]});
+ await client.fetchQuery(op("receitas"));
+ expect(chamadas).toHaveBeenCalledTimes(5);
+ client.clear();
+});
+it("recarrega em paralelo, sem cancelar a sincronização, e informa falha parcial",async()=>{
+ const sucesso=vi.fn().mockResolvedValue(undefined),falha=vi.fn().mockRejectedValue(new Error("offline"));
+ const utils={settings:{get:{refetch:sucesso}},...Object.fromEntries(["casas","relatorios","receitas","gastosProxy","notasRede","plataformas"].map(k=>[k,{list:{refetch:k==="notasRede"?falha:sucesso}}]))} as unknown as U;
+ const tudo=atualizarDashboard(utils);
+ expect(sucesso).toHaveBeenCalledTimes(6);
+ expect(falha).toHaveBeenCalledWith(undefined,{}, {cancelRefetch:false,throwOnError:true});
+ expect(await tudo).toBe(false);
+});

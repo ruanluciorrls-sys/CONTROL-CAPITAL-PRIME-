@@ -1,7 +1,7 @@
 import Observatorio from "@/components/Observatorio";
 import { sinalSaldo } from "../lib/sinalSaldo";
 import { visualPrime } from "../previa/modo";
-import { useState, useEffect, useRef, useMemo } from "react";
+import { memo, useState, useEffect, useRef, useMemo } from "react";
 import PrimeEntrada from "@/components/PrimeEntrada";
 import { PrimeEmblem } from "@/components/PrimeAtmosphere";
 import { apurarMovimentosPorDia, totaisNoPeriodo } from "@shared/faturamento-diario";
@@ -21,50 +21,107 @@ const relogio = new Intl.DateTimeFormat("pt-BR", {
 });
 const moeda = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
+const Calendario = memo(DashboardCalendar);
+const diasSemana = ["DOMINGO","SEGUNDA-FEIRA","TERÇA-FEIRA","QUARTA-FEIRA","QUINTA-FEIRA","SEXTA-FEIRA","SÁBADO"];
+// Revalida mais cedo ao voltar à aba, sem alterar o polling ou as invalidações.
+import { dadosDashboard as consultaPainel } from "@/lib/abrirDashboard";
+const dataCurta = new Intl.DateTimeFormat("pt-BR", {
+  weekday: "long", day: "2-digit", month: "long", timeZone: fusoBrasilia,
+});
+
+function RelogioBrasilia({ dia, mudarDia }: { dia: string; mudarDia: (dia: string) => void }) {
+  const [agora, setAgora] = useState(() => new Date());
+  useEffect(() => {
+    function atualizar() {
+      const instante = new Date();
+      setAgora(instante);
+      const atual = diaEmBrasilia(instante);
+      if (atual !== dia) mudarDia(atual);
+    }
+    // Uma aba suspensa pode perder a virada do dia.
+    const timer = setInterval(atualizar, 1000);
+    document.addEventListener("visibilitychange", atualizar);
+    atualizar();
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", atualizar);
+    };
+  }, [dia, mudarDia]);
+
+  const [hh, mm, ss] = relogio.format(agora).split(":");
+  const dataRelogio = dataCurta.format(agora);
+  return visualPrime ? (
+    <time aria-label={dataRelogio + ", horário de Brasília"}>
+      <Clock size={15} /> {hh}:{mm}<small>:{ss}</small>
+    </time>
+  ) : (
+    <div className="hidden md:flex items-center gap-5 self-start">
+      {/* Relógio elegante */}
+      <div className="hidden lg:flex flex-col items-end justify-center pr-1">
+        <div className="flex items-center gap-1.5 mb-1.5">
+          <Clock size={11} className="text-emerald-400/50" />
+          <span className="text-[9px] font-black uppercase tracking-[0.25em] text-emerald-400/45">Agora</span>
+        </div>
+        <div className="flex items-baseline gap-1.5">
+          <span className="font-mono text-4xl xl:text-5xl font-black tabular-nums tracking-tight"
+            style={{
+              background: "linear-gradient(135deg, #a7f3c8, #4ade80)",
+              WebkitBackgroundClip: "text",
+              backgroundClip: "text",
+              WebkitTextFillColor: "transparent",
+              filter: "drop-shadow(0 0 20px rgba(74,222,128,0.3))",
+            }}
+          >
+            {hh}:{mm}
+          </span>
+          <span className="font-mono text-lg font-bold tabular-nums text-emerald-400/40 w-7">{ss}</span>
+        </div>
+        <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/30 mt-1.5 capitalize">{dataRelogio}</span>
+      </div>
+    </div>
+  );
+}
+
 export default function Dashboard({ mostrarOperadores = false }: { mostrarOperadores?: boolean }) {
-  const { state, isLoading, relatoriosSincronizadosEm } = useApp();
+  const { state, isLoading, carregandoRelatorios = isLoading, relatoriosSincronizadosEm } = useApp();
   const entrada = useRef<HTMLDivElement>(null);
 
-  // Relógio ao vivo
-  const [agora, setAgora] = useState(new Date());
-  useEffect(() => {
-    const t = setInterval(() => setAgora(new Date()), 1000);
-    return () => clearInterval(t);
-  }, []);
-  const [hh, mm, ss] = relogio.format(agora).split(":");
-  const dataRelogio = agora.toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long", timeZone: fusoBrasilia });
+  const [diaHoje, setDiaHoje] = useState(() => diaEmBrasilia());
 
-  const consultaGastos = trpc.gastosProxy.list.useQuery();
-  const consultaReceitas = trpc.receitas.list.useQuery();
-  const { data: notasRede = [] } = trpc.notasRede.list.useQuery();
+  const consultaGastos = trpc.gastosProxy.list.useQuery(undefined, consultaPainel);
+  const consultaReceitas = trpc.receitas.list.useQuery(undefined, consultaPainel);
+  const { data: notasRede = [] } = trpc.notasRede.list.useQuery(undefined, consultaPainel);
 
-  const { data: plataformas = [] } = trpc.plataformas.list.useQuery();
+  const { data: plataformas = [] } = trpc.plataformas.list.useQuery(undefined, consultaPainel);
 
   // Dados
 
-  const diaHoje = diaEmBrasilia(agora);
-  const diaOntem = somarDias(diaHoje, -1);
-  const inicioMes = diaHoje.slice(0, 7) + "-01";
+  const { diaOntem, diaSemanaHoje, nomeMes, dataFormatada } = useMemo(() => {
+    const data = new Date(diaHoje + "T12:00:00Z");
+    return {
+      diaOntem: somarDias(diaHoje, -1),
+      diaSemanaHoje: diasSemana[data.getUTCDay()],
+      nomeMes: data.toLocaleString("pt-BR", { month: "long", timeZone: fusoBrasilia }),
+      dataFormatada: data.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: fusoBrasilia }),
+    };
+  }, [diaHoje]);
   const movimento = useMemo(() => apurarMovimentosPorDia(state.relatorios, consultaReceitas.data ?? [], consultaGastos.data ?? []),
     [state.relatorios, consultaReceitas.data, consultaGastos.data]);
-  const totaisMes = totaisNoPeriodo(movimento, inicioMes, diaHoje);
-  const confirmado = !isLoading && Boolean(relatoriosSincronizadosEm) && consultaReceitas.isSuccess && consultaGastos.isSuccess;
+  const { totaisMes, totaisHoje, totaisOntem } = useMemo(() => ({
+    totaisMes: totaisNoPeriodo(movimento, diaHoje.slice(0, 7) + "-01", diaHoje),
+    totaisHoje: totaisNoPeriodo(movimento, diaHoje, diaHoje),
+    totaisOntem: totaisNoPeriodo(movimento, diaOntem, diaOntem),
+  }), [movimento, diaHoje, diaOntem]);
+  const confirmado = !carregandoRelatorios && Boolean(relatoriosSincronizadosEm) && consultaReceitas.isSuccess && consultaGastos.isSuccess;
   const lucroCaixa = totaisMes.lucro / 100;
   const gastosDoMes = totaisMes.despesas / 100;
   const lucroRealMes = totaisMes.liquido / 100;
-  const totaisHoje = totaisNoPeriodo(movimento, diaHoje, diaHoje);
-  const totaisOntem = totaisNoPeriodo(movimento, diaOntem, diaOntem);
-  const nomeMes = agora.toLocaleString("pt-BR", { month: "long", timeZone: fusoBrasilia });
+  const plataformasDeHoje = useMemo(() => plataformas
+    .filter(p => p.dia === diaSemanaHoje)
+    .sort((a, b) => b.diasPrazo - a.diasPrazo), [plataformas, diaSemanaHoje]);
 
-  const diasSemana = ["DOMINGO","SEGUNDA-FEIRA","TERÇA-FEIRA","QUARTA-FEIRA","QUINTA-FEIRA","SEXTA-FEIRA","SÁBADO"];
-  const diaSemanaHoje = diasSemana[new Date(diaHoje + "T00:00:00Z").getUTCDay()];
-  const dataFormatada = agora.toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: fusoBrasilia });
-
-  const plataformasDeHoje = plataformas
-    .filter((p) => p.dia === diaSemanaHoje)
-    .sort((a, b) => b.diasPrazo - a.diasPrazo);
-
-  const avisosDasRedes = ((notasRede as any[]).filter((n) => n.texto && n.texto.trim()).length > 0 && (
+  const notasComTexto = useMemo(() => notasRede.filter(n => n.texto?.trim()), [notasRede]);
+  const avisosDasRedes = notasComTexto.length > 0 && (
           <div data-rede-aviso={visualPrime || undefined} className="cpa-avisos rounded-2xl p-5 border border-white/8 relative overflow-hidden" style={{ background: "linear-gradient(135deg, rgba(8,14,32,0.95), rgba(12,21,36,0.85))" }}>
             <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-[#ef3654]/50 to-transparent" />
             <div className="flex items-center gap-2 mb-4">
@@ -73,7 +130,7 @@ export default function Dashboard({ mostrarOperadores = false }: { mostrarOperad
               <span className="text-[10px] text-white/30 font-bold uppercase tracking-wider">compartilhados por todos</span>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-              {(notasRede as any[]).filter((n) => n.texto && n.texto.trim()).map((n) => {
+              {notasComTexto.map((n) => {
                 const cor = n.tom === "bom" ? "#52e498" : n.tom === "ruim" ? "#ff6782" : "#dddde1";
                 return (
                   <div key={n.rede} className="rounded-xl p-3 border flex items-start gap-2" style={{ borderColor: `${cor}33`, background: `${cor}0f` }}>
@@ -88,7 +145,7 @@ export default function Dashboard({ mostrarOperadores = false }: { mostrarOperad
               })}
             </div>
           </div>
-        ));
+        );
 
   return (
     <div ref={entrada} className={visualPrime ? "cp-financas cpa-painel min-h-screen p-4 md:p-6" : "cp-financas min-h-screen p-4 md:p-6"}>
@@ -101,14 +158,12 @@ export default function Dashboard({ mostrarOperadores = false }: { mostrarOperad
             <div className="cpa-mes">
               <div className="cpa-cabecalho">
                 <h2>Saldo líquido em {nomeMes}</h2>
-                <time aria-label={dataRelogio + ", horário de Brasília"}>
-                  <Clock size={15} /> {hh}:{mm}<small>:{ss}</small>
-                </time>
+                <RelogioBrasilia dia={diaHoje} mudarDia={setDiaHoje} />
               </div>
               <p className="cpa-total prime-profit-value" data-saldo={sinalSaldo(confirmado ? lucroRealMes : null)}>
                 {confirmado ? "R$ " + lucroRealMes.toLocaleString("pt-BR", { minimumFractionDigits: 2 }) : "—"}
               </p>
-              {!confirmado && <p role="status">{consultaReceitas.isError || consultaGastos.isError || (!isLoading && !relatoriosSincronizadosEm) ? "Saldo indisponível. Confira o Faturamento." : "Conferindo dados…"}</p>}
+              {!confirmado && <p role="status">{consultaReceitas.isError || consultaGastos.isError || (!carregandoRelatorios && !relatoriosSincronizadosEm) ? "Saldo indisponível. Confira o Faturamento." : "Conferindo dados…"}</p>}
               {confirmado && <small>Até {Number(diaHoje.slice(8))}/{diaHoje.slice(5,7)}, após despesas</small>}
             </div>
             {confirmado && <Observatorio movimento={movimento} hoje={diaHoje} mes={nomeMes} />}
@@ -217,35 +272,11 @@ export default function Dashboard({ mostrarOperadores = false }: { mostrarOperad
               )}
             </div>
 
-            {/* Relógio ao vivo */}
-            <div className="hidden md:flex items-center gap-5 self-start">
-              {/* Relógio elegante */}
-              <div className="hidden lg:flex flex-col items-end justify-center pr-1">
-                <div className="flex items-center gap-1.5 mb-1.5">
-                  <Clock size={11} className="text-emerald-400/50" />
-                  <span className="text-[9px] font-black uppercase tracking-[0.25em] text-emerald-400/45">Agora</span>
-                </div>
-                <div className="flex items-baseline gap-1.5">
-                  <span className="font-mono text-4xl xl:text-5xl font-black tabular-nums tracking-tight"
-                    style={{
-                      background: "linear-gradient(135deg, #a7f3c8, #4ade80)",
-                      WebkitBackgroundClip: "text",
-                      backgroundClip: "text",
-                      WebkitTextFillColor: "transparent",
-                      filter: "drop-shadow(0 0 20px rgba(74,222,128,0.3))",
-                    }}
-                  >
-                    {hh}:{mm}
-                  </span>
-                  <span className="font-mono text-lg font-bold tabular-nums text-emerald-400/40 w-7">{ss}</span>
-                </div>
-                <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-white/30 mt-1.5 capitalize">{dataRelogio}</span>
-              </div>
-            </div>
+            <RelogioBrasilia dia={diaHoje} mudarDia={setDiaHoje} />
           </div>
         </div>
 
-        {!isLoading && !consultaReceitas.isPending && !consultaGastos.isPending && !consultaReceitas.isError && !consultaGastos.isError &&
+        {confirmado && !consultaReceitas.isPending && !consultaGastos.isPending && !consultaReceitas.isError && !consultaGastos.isError &&
           <section aria-label="Lucro confirmado por dia" className="rounded-2xl border border-white/10 bg-[#0b1424]/95 p-4">
             <p className="text-sm font-bold text-slate-200">Lucro confirmado por dia <span className="font-normal text-white/65">· antes das despesas</span></p>
             <div className="mt-3 grid grid-cols-2 gap-2">
@@ -286,7 +317,7 @@ export default function Dashboard({ mostrarOperadores = false }: { mostrarOperad
 
         {/* Calendário */}
         <div className={visualPrime ? "cpa-semana" : undefined} data-prime-entrada="rolagem">
-          <DashboardCalendar diaAtual={diaSemanaHoje} plataformas={plataformas} />
+          <Calendario diaAtual={diaSemanaHoje} plataformas={plataformas} />
         </div>
       </div>
     </div>

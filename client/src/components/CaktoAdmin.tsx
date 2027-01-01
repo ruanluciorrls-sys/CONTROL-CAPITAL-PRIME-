@@ -99,7 +99,7 @@ function Configuracao({
     const produtoId = ler("produtoId");
     const diasPlano = Number(ler("diasPlano"));
     const checkout = ler("checkout") || null;
-    const convite = ler("convite") || null;
+    const convite = data.convite ?? null;
     const segredo = ler("segredo");
     if (
       !produtoId ||
@@ -194,16 +194,18 @@ function Configuracao({
             />
           </label>
           <label>
-            Duração em dias quando não há vencimento explícito
+            Prazo de reserva se a Cakto não enviar o vencimento
             <input
               className={campo}
-              name="diasPlano"
+              name="diasPlano" list="mesesCakto"
               type="number"
               min={1}
               max={3660}
               required
               defaultValue={data.diasPlano || (data.produtoId ? "" : 30)}
             />
+              <datalist id="mesesCakto"><option value="30">Mensal</option><option value="60">Bimestral</option><option value="90">Trimestral</option></datalist>
+              <span className="block pt-1 text-xs text-white/65">30, 60 ou 90 representam 1, 2 ou 3 meses de calendário. Outros prazos são em dias. A próxima cobrança da Cakto tem preferência.</span>
           </label>
           <label>
             Checkout (opcional)
@@ -213,20 +215,11 @@ function Configuracao({
               type="url"
               placeholder="https://pay.cakto.com.br/..."
               defaultValue={
-                data.checkout ?? (data.produtoId ? "" : produtoPrime.checkout)
+                data.checkout ?? ""
               }
             />
           </label>
-          <label>
-            Convite de afiliado (opcional)
-            <input
-              className={campo}
-              name="convite"
-              type="url"
-              placeholder="https://app.cakto.com.br/..."
-              defaultValue={data.convite ?? ""}
-            />
-          </label>
+          <p className="self-center text-xs text-white/70">Gerencie o convite em Afiliados, no painel de administração.</p>
           <label className="sm:col-span-2">
             Novo segredo Cakto (mínimo de 20 caracteres)
             <input

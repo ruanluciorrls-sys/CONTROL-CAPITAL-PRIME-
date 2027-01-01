@@ -1,3 +1,4 @@
+import { iniciarCobrancas } from "../mensalidade";
 import { receberWebhookCakto } from "../caktoWebhook";
 import "dotenv/config";
 import express from "express";
@@ -75,6 +76,7 @@ async function startServer() {
   });
 
   if (process.env.DATABASE_URL) {
+    iniciarCobrancas();
     void ensureOperadoresSchema().catch(() => console.error("[Operadores] Não foi possível preparar as tabelas."));
   }
 

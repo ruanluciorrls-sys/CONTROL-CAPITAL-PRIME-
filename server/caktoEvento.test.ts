@@ -29,8 +29,9 @@ describe("normalizarEventoCakto", () => {
     expect(normalizar(body)).toEqual({
       eventoId: "pedido-1:purchase_approved", pedidoId: "pedido-1",
       evento: "purchase_approved", email: "cliente@example.com", produtoId: "12",
-      assinaturaId: "sub1", status: "aprovado", valorCentavos: 1999,
-      afiliado: "Ana", comissaoCentavos: 29,
+      ofertaId: null, assinaturaId: "sub1", status: "aprovado", valorCentavos: 1999,
+      afiliado: "Ana", afiliadoEmail: "a@example.com", comissaoCentavos: 29,
+      inicio: new Date("2026-04-02T13:00:00.123Z"),
       ocorridoEm: new Date("2026-04-02T13:00:00.123Z"),
       vencimento: new Date("2026-05-02T13:00:00Z"),
     });
@@ -45,6 +46,43 @@ describe("normalizarEventoCakto", () => {
     expect(venda?.afiliado).toMatch(/^Afiliado [a-f0-9]{16}$/);
     expect(venda?.comissaoCentavos).toBe(0);
     expect(normalizar(corpo("refund", { affiliate: "ana@example.com" }))?.afiliado).toBe(venda?.afiliado);
+  });
+
+  it("separa o pagamento da atualização da assinatura", () => {
+    const retomada = normalizar(corpo("subscription_resumed", {
+      paidAt: pedido.createdAt,
+      subscription: { id: 1, updatedAt: "2026-04-12T00:00:00Z" },
+    }));
+    expect(retomada?.inicio).toEqual(new Date(pedido.createdAt));
+    expect(retomada?.ocorridoEm).toEqual(new Date("2026-04-12T00:00:00Z"));
+    expect(normalizar(corpo("pix_gerado"))?.inicio).toBeNull();
+  });
+
+  it("aceita o e-mail de uma única fonte de afiliado, sem usá-lo como nome", () => {
+    const usuario = " Nome+Prime@Example.com ";
+    for (const dados of [
+      { affiliate: usuario },
+      { commissions: [{ type: "affiliate", user: usuario }] },
+    ]) {
+      const venda = normalizar(corpo("purchase_approved", dados));
+      expect(venda?.afiliadoEmail).toBe("nome+prime@example.com");
+      expect(venda?.afiliado).not.toContain("@");
+    }
+  });
+
+  it("não identifica por produtor, e-mail inválido ou dados conflitantes", () => {
+    const a = { type: "affiliate", user: "a@example.com" };
+    const b = { type: "affiliate", user: "b@example.com" };
+    for (const dados of [
+      { affiliate: "inválido" },
+      { commissions: [{ ...a, type: "producer" }] },
+      { commissions: [{ ...a, user: "sem-arroba" }] },
+      { commissions: [a, b] },
+      { affiliate: a.user, commissions: [b] },
+      { affiliate: a.user, commissions: [a, b] },
+    ]) {
+      expect(normalizar(corpo("purchase_approved", dados))?.afiliadoEmail).toBeNull();
+    }
   });
 
   it("deduplica reenvios sem confundir Pix vencido com pagamento tardio", () => {

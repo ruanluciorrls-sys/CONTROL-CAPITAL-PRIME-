@@ -1,7 +1,9 @@
+import { prepararAba } from "@/lib/prepararAba";
 import type { ReactNode } from "react";
 
 const desenhos = {
   dashboard: "M3 4h18v13H3z M7 13l3-3 3 2 4-5 M9 21h6 M12 17v4",
+  afiliados: "M8 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8M2 21v-2a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v2M14 6h7m-3-3 3 3-3 3M17 14l5 5m0-5-5 5",
   ranking: "M3 20v-6h6v6 M9 20V9h6v11 M15 20v-9h6v9 M2 20h20 M12 3v3 M10.5 4.5h3",
   faturamento: "M4 19h16 M6 15v-3 M10 15V9 M14 15V6 M18 15V3 M16 5l2-2 2 2",
   diario: "M4 9h4l9-5v14l-9-4H4z M8 14l2 6H7l-2-6 M20 9l2-2 M20 13l2 2",
@@ -38,7 +40,9 @@ export function PrimeNavigation({ tabs, activeTab, onSelect }: {
     {[...grupos].map(([grupo, itens]) => (
       <div key={grupo ?? "all"} className="prime-nav-group" role={grupo ? "group" : undefined} aria-label={grupo}>
         {grupo && <p aria-hidden="true" className="prime-nav-group-label">{grupo}</p>}
-        {itens.map(tab => <button key={tab.id} type="button" onClick={() => onSelect(tab.id)}
+        {itens.map(tab => <button key={tab.id} type="button" onPointerEnter={e => { if (e.pointerType === "mouse") prepararAba(tab.id); }}
+          onFocus={() => prepararAba(tab.id)} onPointerDown={() => prepararAba(tab.id)}
+          onClick={() => onSelect(tab.id)}
           data-tab={tab.id} aria-current={activeTab === tab.id ? "page" : undefined} className="prime-nav-item">
           <span aria-hidden="true" className="prime-nav-rail" />
           <span aria-hidden="true" className="prime-nav-icon">{tab.icon}</span>

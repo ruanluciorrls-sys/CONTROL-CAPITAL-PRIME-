@@ -32,13 +32,15 @@ const dinheiro = z.union([z.number(), z.string()]).transform((valor, ctx) => {
   return z.NEVER;
 });
 
+const email = z.email().max(254);
 const entrega = z.object({
   event: z.enum(Object.keys(estados) as (keyof typeof estados)[]),
   data: z.object({
     id,
     status: z.string().optional(),
-    customer: z.object({ email: z.string().trim().toLowerCase().pipe(z.email().max(254)) }),
+    customer: z.object({ email: z.string().trim().toLowerCase().pipe(email) }),
     product: z.object({ id }),
+    offer: z.object({ id }).nullish(),
     currency: z.literal("BRL").optional(),
     amount: dinheiro,
     affiliate: z.string().trim().toLowerCase().nullish(),
@@ -96,6 +98,9 @@ export function normalizarEventoCakto(body: unknown) {
     ? afiliados.find(c => c.user === d.affiliate)
     : afiliados.length === 1 ? afiliados[0] : undefined;
   const conta = d.affiliate || comissao?.user;
+  const semConflito = afiliados.every(c => c.user === conta);
+  const afiliadoEmail = semConflito && email.safeParse(conta).success
+    ? conta ?? null : null;
   const nome = comissao?.name;
   const afiliado = nome && !nome.includes("@")
     ? nome
@@ -110,12 +115,15 @@ export function normalizarEventoCakto(body: unknown) {
     evento,
     email: d.customer.email,
     produtoId: d.product.id,
+    ofertaId: d.offer?.id ?? null,
     assinaturaId: assinatura?.id ?? null,
     status,
     valorCentavos: d.amount,
     afiliado,
+    afiliadoEmail,
     comissaoCentavos: comissao?.totalAmount ?? null,
     ocorridoEm,
+    inicio: d.paidAt ?? null,
     // Proxima cobranca da assinatura, nunca o vencimento do Pix/boleto.
     vencimento: assinatura?.next_payment_date ?? null,
   };

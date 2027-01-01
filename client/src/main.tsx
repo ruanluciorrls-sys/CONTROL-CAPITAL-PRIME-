@@ -1,7 +1,7 @@
 import { trpc } from "@/lib/trpc";
 import { UNAUTHED_ERR_MSG } from '@shared/const';
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { httpBatchLink, TRPCClientError } from "@trpc/client";
+import { httpBatchLink, splitLink, TRPCClientError } from "@trpc/client";
 import { createRoot } from "react-dom/client";
 import superjson from "superjson";
 import App from "./App";
@@ -68,18 +68,22 @@ queryClient.getMutationCache().subscribe(event => {
   }
 });
 
+const lote = () => httpBatchLink<import("../../server/routers").AppRouter>({
+  url: "/api/trpc",
+  transformer: superjson,
+  fetch(input, init) { return globalThis.fetch(input, { ...init, credentials: "include" }); }
+});
+
+// Não deixar o resumo do time, notificações ou calendário segurarem a planilha.
+const financeiras = new Set(["relatorios.list","receitas.list","gastosProxy.list"]);
+const secundarias = new Set(["settings.get","relatorios.ordem","notasRede.list","plataformas.list","operadores.resumoEquipe","push.historico","push.publicKey","push.soCelular"]);
 const trpcClient = trpc.createClient({
   links: [
     ...(emPrevia ? [laboratorio] : []),
-    httpBatchLink({
-      url: "/api/trpc",
-      transformer: superjson,
-      fetch(input, init) {
-        return globalThis.fetch(input, {
-          ...(init ?? {}),
-          credentials: "include",
-        });
-      },
+    splitLink({
+      condition: op => op.type === "query" && financeiras.has(op.path),
+      true: lote(),
+      false: splitLink({ condition: op => op.type === "query" && secundarias.has(op.path), true: lote(), false: lote() }),
     }),
   ],
 });

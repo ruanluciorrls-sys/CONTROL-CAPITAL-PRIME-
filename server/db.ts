@@ -1,3 +1,4 @@
+import { validarExclusao } from "./gestao-contas";
 import { eq, ne, desc, sql, inArray, and, asc, isNull, isNotNull, or, getTableColumns } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
@@ -87,14 +88,19 @@ export async function getDb() {
           { id: "109", nome: "COROA",     diasPrazo: 3, dia: "DOMINGO" },
         ];
         console.log("[Database] Checking / Seeding default and custom platforms...");
-        for (const plat of defaultPlats) {
-          const exists = await _db!.select().from(plataformas).where(
-            sql`nome = ${plat.nome} AND dia = ${plat.dia}`
-          ).limit(1);
-          if (exists.length === 0) {
-            await _db!.insert(plataformas).values(plat);
-          }
-        }
+        // Um único envio ao Postgres na inicialização; não sobrescreve as personalizações.
+        await _db!.execute(sql`
+          WITH padrao AS (
+            SELECT DISTINCT ON (v.nome, v.dia) v.*
+            FROM jsonb_to_recordset(${JSON.stringify(defaultPlats)}::jsonb)
+              AS v(id text, nome text, "diasPrazo" integer, dia text)
+            ORDER BY v.nome, v.dia, v.id::integer
+          )
+          INSERT INTO plataformas(id,nome,"diasPrazo",dia)
+          SELECT p.id,p.nome,p."diasPrazo",p.dia FROM padrao p
+          WHERE NOT EXISTS (SELECT 1 FROM plataformas x WHERE x.nome=p.nome AND x.dia=p.dia)
+          ON CONFLICT (id) DO NOTHING
+        `);
       }).catch(err => console.error("[Database] Failed to auto-create / seed plataformas table:", err));
     } catch (error) {
       console.warn("[Database] Failed to connect:", error);
@@ -164,6 +170,13 @@ export async function upsertUser(user: InsertUser): Promise<void> {
   }
 }
 
+export async function registrarPresenca(id: number) {
+  const db = await getDb();
+  if (!db) return;
+  await db.update(users).set({ lastSignedIn: new Date() })
+    .where(and(eq(users.id, id), sql`(${users.lastSignedIn} is null or ${users.lastSignedIn} < now() - interval '1 minute')`));
+}
+
 export async function getUserByOpenId(openId: string) {
   const db = await getDb();
   if (!db) {
@@ -193,7 +206,7 @@ export async function getUserById(id: number) {
 export async function listAllUsers() {
   const db = await getDb();
   if (!db) return [];
-  return db.select().from(users).orderBy(desc(users.createdAt));
+  return db.select().from(users).where(sql`${users.loginMethod} IS DISTINCT FROM 'excluido'`).orderBy(desc(users.createdAt));
 }
 
 let operadoresReady: Promise<void> | undefined;
@@ -568,6 +581,7 @@ export async function registrarAvisoMetaFaturamento(userId: number, meta: MetaFa
 }
 
 export async function createUserWithPassword(data: {
+  subscriptionExpiresAt?: Date|null;
   name: string;
   email: string;
   password: string;
@@ -575,24 +589,29 @@ export async function createUserWithPassword(data: {
 }) {
   const db = await getDb();
   if (!db) throw new Error('Database not available');
+  data.email=data.email.trim().toLowerCase();
+  if(!data.name.trim() || (data.role!=="admin" && !(data.subscriptionExpiresAt && +data.subscriptionExpiresAt>Date.now())))throw new TRPCError({code:"BAD_REQUEST",message:"Informe o nome e um prazo futuro."});
   const passwordHash = await bcrypt.hash(data.password, 12);
   const openId = `local_${Date.now()}_${Math.random().toString(36).slice(2)}`;
-  await db.insert(users).values({
+  return db.transaction(async t=>{
+    if(await contaDoEmail(t,data.email))throw new TRPCError({code:"CONFLICT",message:"Este e-mail já possui cadastro ou histórico."});
+    const [inserido]=await t.insert(users).values({
     name: data.name,
     email: data.email,
     passwordHash,
     openId,
     role: data.role ?? 'user',
-    subscriptionStatus: 'trial',
+    subscriptionStatus: 'active',subscriptionExpiresAt:data.subscriptionExpiresAt??null,
     isActive: 1,
     lastSignedIn: new Date(),
-  } as any);
-  return getUserByEmail(data.email);
+  }).returning();
+  return inserido;
+  });
 }
 
 export async function verifyUserPassword(email: string, password: string) {
   const user = await getUserByEmail(email);
-  if (!user || !user.passwordHash) return null;
+  if (!user || !user.passwordHash || user.loginMethod==="excluido") return null;
   if (!user.isActive) return null;
   const valid = await bcrypt.compare(password, user.passwordHash);
   if (!valid) return null;
@@ -609,16 +628,30 @@ export async function updateUserPassword(userId: number, newPassword: string) {
 export async function updateUserSubscription(userId: number, data: {
   subscriptionStatus: 'active' | 'inactive' | 'trial';
   subscriptionExpiresAt?: Date | null;
+  meses?: number;
 }) {
-  const db = await getDb();
-  if (!db) return;
-  await db.update(users).set(data as any).where(eq(users.id, userId));
+  const { registrarPrazoManual } = await import("./afiliados");
+  return registrarPrazoManual(userId,data);
 }
 
-export async function toggleUserActive(userId: number, isActive: boolean) {
-  const db = await getDb();
-  if (!db) return;
-  await db.update(users).set({ isActive: isActive ? 1 : 0 } as any).where(eq(users.id, userId));
+export async function toggleUserActive(userId:number,isActive:boolean,admin:number){
+ const db=await getDb();if(!db)throw new TRPCError({code:"SERVICE_UNAVAILABLE"});
+ if(admin===userId)throw new TRPCError({code:"FORBIDDEN",message:"Você não pode bloquear a própria conta."});
+ const [u]=await db.update(users).set({isActive:isActive?1:0,updatedAt:new Date(),
+ ...(!isActive?{openId:sql`case when ${users.openId} ~ '^(local_|cakto_)' then ${"local_"+codigoCakto()} else ${users.openId} end`}:{})})
+   .where(and(eq(users.id,userId),sql`${users.loginMethod} IS DISTINCT FROM 'excluido'`)).returning({id:users.id});
+ if(!u)throw new TRPCError({code:"NOT_FOUND",message:"Conta não disponível."});
+}
+export async function excluirConta(id:number,admin:number,email:string){
+ const db=await getDb();if(!db)throw new TRPCError({code:"SERVICE_UNAVAILABLE"});
+ return db.transaction(async t=>{
+ const [u]=await t.select().from(users).where(eq(users.id,id)).for("update");
+ if(!u||u.loginMethod==="excluido")throw new TRPCError({code:"NOT_FOUND",message:"Conta não encontrada."});
+ validarExclusao(u,admin,email);
+ await t.update(users).set({isActive:0,loginMethod:"excluido",passwordHash:null,subscriptionStatus:"inactive",updatedAt:new Date()}).where(eq(users.id,id));
+ if((await t.execute(sql`select to_regclass('prime_cobranca_contato') as nome`))[0]?.nome)await t.execute(sql`delete from prime_cobranca_contato where usuario=${id}`);
+ return {success:true};
+ });
 }
 
 // Casas queries
@@ -1682,7 +1715,7 @@ import {protegerCakto, hashCakto, codigoCakto, prazoCakto, origemCakto, enviarAc
 type BancoCakto = NonNullable<Awaited<ReturnType<typeof getDb>>>;
 type TxCakto = Parameters<Parameters<BancoCakto["transaction"]>[0]>[0];
 let preparandoCakto:Promise<void>|undefined;
-async function bancoCakto(criar = false) {
+export async function bancoCakto(criar = false) {
   const banco=await getDb();
   if(!banco)throw new TRPCError({code:"SERVICE_UNAVAILABLE",message:"Banco indisponível."});
   if(!preparandoCakto && !criar){
@@ -1730,7 +1763,7 @@ export async function gravarConfigCakto(admin:number, opcoes:Omit<ConfigCakto,"s
       if(existe) throw new TRPCError({code:"CONFLICT",message:"Já existem pedidos deste produto."});
     }
     if(!opcoes.segredo&&!anterior?.segredo)throw new TRPCError({code:"BAD_REQUEST",message:"Informe o segredo da integração."});
-    const config={...opcoes,segredo:opcoes.segredo?protegerCakto(opcoes.segredo):anterior!.segredo};
+    const config={...opcoes,convite:anterior?.produtoId===opcoes.produtoId?anterior.convite:null,segredo:opcoes.segredo?protegerCakto(opcoes.segredo):anterior!.segredo};
     await t.execute(sql`INSERT INTO prime_cakto_config(id,config,alterado_por) VALUES (1,${JSON.stringify(config)}::jsonb,${admin})
       ON CONFLICT(id) DO UPDATE SET config=excluded.config, alterado_por=excluded.alterado_por, atualizado_em=now()`);
     return {ok:true as const};
@@ -1741,7 +1774,7 @@ type RegistroPedido={registro:unknown;usuario:unknown};
 function lerCompraCakto(linha:RegistroPedido):CompraCakto{
   const compra=linha.registro as CompraCakto;
   return {...compra,usuarioId:linha.usuario==null?null:Number(linha.usuario),
-    ocorridoEm:new Date(compra.ocorridoEm),vencimento:compra.vencimento ? new Date(compra.vencimento) : null};
+    inicio:compra.inicio?new Date(compra.inicio):null,ocorridoEm:new Date(compra.ocorridoEm),vencimento:compra.vencimento ? new Date(compra.vencimento) : null};
 }
 export async function vendasCakto(){
   const banco=await bancoCakto();
@@ -1787,7 +1820,10 @@ export async function registrarEventoCakto(evento:EventoCakto,config:ConfigCakto
       VALUES(${evento.eventoId},${evento.pedidoId},${evento.evento}) ON CONFLICT DO NOTHING RETURNING chave`);
     if(!entrega)return null;
     const anterior=pedidos.find(p=>p.pedidoId===evento.pedidoId);
-    const atual=conciliarPedido(anterior,evento,vigente.diasPlano);
+    const mensal=process.env.CAKTO_OFERTA_MENSAL_ID?.trim();
+    const cicloMensal=mensal && (evento.ofertaId===mensal || (!evento.ofertaId && (anterior?.ofertaId===mensal || pedidos.some(p=>p.ofertaId===mensal && p.assinaturaId && p.assinaturaId===evento.assinaturaId))));
+    const atual=conciliarPedido(anterior,evento,cicloMensal?30:vigente.diasPlano);
+    if(atual && cicloMensal)atual.ofertaId=mensal;
     if(!atual)return null;
     if(anterior)await t.execute(sql`UPDATE prime_cakto_pedidos SET registro=${JSON.stringify(atual)}::jsonb,
        recebido_em=now() WHERE pedido=${evento.pedidoId} AND comprador=${email}`);
@@ -1795,6 +1831,7 @@ export async function registrarEventoCakto(evento:EventoCakto,config:ConfigCakto
       VALUES(${evento.pedidoId},${email},${JSON.stringify(atual)}::jsonb)`);
     const fim=prazoCakto([...pedidos.filter(p=>p.pedidoId!==evento.pedidoId),atual]);
     const conta=await contaDoEmail(t,email);
+    if(conta?.loginMethod==="excluido")return null;
     if(conta?.role==="user" && conta.loginMethod==="cakto"){
       await aplicarPlanoCakto(t,email,conta.id,fim);
       return null;

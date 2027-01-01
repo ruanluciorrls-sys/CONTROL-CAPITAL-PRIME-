@@ -284,6 +284,8 @@ it("mostra a composição no Faturamento e permite editar a operação na mesma 
     casaNome: "CASA TESTE", casaId: null, composicao: { deposito: "500.00", saque: "464.00", pagamento: "100.00" } }];
   render(<Faturamento />);
   fireEvent.click(screen.getByRole("button", { name: "Histórico" }));
+  // Ontem pode pertencer ao mês anterior.
+  fireEvent.click(screen.getByRole("button", { name: "Ontem" }));
   fireEvent.click(screen.getByRole("button", { name: "Consultar receita: CASA TESTE" }));
   const detalhes = within(screen.getByRole("dialog", { name: "Detalhes do lançamento" }));
   expect(detalhes.getByText("Depositado")).toBeInTheDocument();

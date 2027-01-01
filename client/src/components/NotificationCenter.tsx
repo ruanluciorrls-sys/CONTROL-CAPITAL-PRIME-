@@ -40,12 +40,12 @@ export default function NotificationCenter({ atalho = false }: { atalho?: boolea
   // ── Push (celular) ──
   const [pushAtivo, setPushAtivo] = useState(false);
   const [pushCarregando, setPushCarregando] = useState(false);
-  const publicKeyQuery = trpc.push.publicKey.useQuery(undefined, { retry: false });
+  const publicKeyQuery = trpc.push.publicKey.useQuery(undefined, { retry: false, refetchInterval: false, staleTime: 300_000 });
   const subscribeMut = trpc.push.subscribe.useMutation();
   const unsubscribeMut = trpc.push.unsubscribe.useMutation();
   const testMut = trpc.push.test.useMutation();
   const historicoQuery = trpc.push.historico.useQuery(undefined, { retry: false, refetchInterval: 30000 });
-  const soCelularQuery = trpc.push.soCelular.useQuery(undefined, { retry: false });
+  const soCelularQuery = trpc.push.soCelular.useQuery(undefined, { retry: false, staleTime: 15_000, refetchInterval: 60_000 });
   const setSoCelularMut = trpc.push.setSoCelular.useMutation();
   const testResumoMut = trpc.push.testResumoDia.useMutation();
   const testLancamentosMut = trpc.push.testLancamentos.useMutation();

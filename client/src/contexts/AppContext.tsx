@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useState, useEffect, useRef } from "react";
+import { replaceEqualDeep } from "@tanstack/react-query";
 import { AppState, CasaData, RelatorioData } from "@/lib/types";
 import { trpc } from "@/lib/trpc";
 import { celebrar } from "@/lib/celebrar";
@@ -37,6 +38,7 @@ interface AppContextType {
   calculateTotalLucros: () => number;
   isLoading: boolean;
   relatoriosSincronizadosEm?: number;
+  carregandoRelatorios?: boolean;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -165,9 +167,36 @@ const initialState: AppState = {
   logoUrl: "",
 };
 
+// O polling pode mudar a ordem ou recriar datas. Compare por ID, inclusive as
+// linhas, sem depender de atualizadoEm (o cache otimista também recebe patches).
+function reconciliarLista<T extends { id: string }>(
+  atuais: T[],
+  recebidos: T[],
+  protegidos?: ReadonlySet<string>,
+): T[] {
+  const porId = new Map(atuais.map(item => [item.id, item]));
+  const proximos = recebidos.map(item => {
+    const anterior = porId.get(item.id);
+    if (!anterior) return item;
+    if (protegidos?.has(item.id)) return anterior;
+    return replaceEqualDeep(anterior, item);
+  });
+  // Uma leitura em trânsito também pode omitir o registro em gravação.
+  if (protegidos?.size) {
+    const ids = new Set(recebidos.map(item => item.id));
+    atuais.forEach((item, indice) => {
+      if (protegidos.has(item.id) && !ids.has(item.id)) proximos.splice(indice, 0, item);
+    });
+  }
+  return proximos.length === atuais.length && proximos.every((item, i) => item === atuais[i])
+    ? atuais : proximos;
+}
+
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<AppState>(initialState);
   const [isLoading, setIsLoading] = useState(true);
+  const [publicouRelatorios, marcarRelatorios] = useState(false);
+  const casasEmGravacao = useRef(new Map<string, number>());
   const [salvamentoRelatorios, setSalvamentoRelatorios] = useState<SalvamentoRelatorios>({});
   const temGravacaoPendente = Object.values(salvamentoRelatorios).some(salvamento => salvamento?.status === "salvando");
   
@@ -186,8 +215,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     refetchInterval: () => (temGravacaoPendente || isEditingActive() ? false : 12000),
   });
 
-  const settingsQuery = trpc.settings.get.useQuery();
-  const ordemRelatoriosQuery = trpc.relatorios.ordem.useQuery(undefined, { retry: false });
+  const settingsQuery = trpc.settings.get.useQuery(undefined, { staleTime: 30_000, refetchInterval: 60_000 });
+  const ordemRelatoriosQuery = trpc.relatorios.ordem.useQuery(undefined, { retry: false, staleTime: 15_000, refetchInterval: 30_000 });
 
   // Mutations tRPC
   const createCasaMutation = trpc.casas.create.useMutation();
@@ -235,10 +264,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     );
   const removeRelCache = (id: string) =>
     utils.relatorios.list.setData(undefined, (old: any) => (old || []).filter((r: any) => r.id !== id));
-  const patchCasaCache = (id: string, patch: Record<string, unknown>) =>
+  const patchCasaCache = (id: string, patch: Record<string, unknown>) => {
+    void utils.casas.list.cancel();
     utils.casas.list.setData(undefined, (old: any) =>
       (old || []).map((c: any) => (c.id === id ? { ...c, ...patch } : c))
     );
+  };
   const removeCasaCache = (id: string) =>
     utils.casas.list.setData(undefined, (old: any) => (old || []).filter((c: any) => c.id !== id));
 
@@ -246,14 +277,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   // são disparadas no SERVIDOR (server/routers.ts), não aqui. Isso garante entrega
   // confiável independente do cache do PWA e funciona a partir de qualquer dispositivo.
 
-  // Carregar dados do tRPC
+  // Cada consulta publica o que já recebeu, sem repor as outras fatias do estado.
   useEffect(() => {
-    if (casasQuery.isLoading || relatoriosQuery.isLoading || settingsQuery.isLoading) {
-      setIsLoading(true);
-      return;
-    }
-
-    const casas = (casasQuery.data || []).map((casa: any) => ({
+    if (!casasQuery.data) return;
+    const protegidas = new Set(casasEmGravacao.current.keys());
+    const casas = casasQuery.data.map((casa: any) => ({
       ...casa,
       meta: casa.meta ? Number(casa.meta) : 0,
       metaRecarga: casa.metaRecarga == null ? null : Number(casa.metaRecarga),
@@ -266,7 +294,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       linkContaFilha: casa.linkContaFina || "",
       criadoEm: casa.criadoEm instanceof Date ? casa.criadoEm.toISOString() : casa.criadoEm,
     })) as CasaData[];
-    
+    setState(prev => {
+      const lista = reconciliarLista(prev.casas, casas, protegidas);
+      return lista === prev.casas ? prev : { ...prev, casas: lista };
+    });
+  }, [casasQuery.data]);
+
+  useEffect(() => {
+    if (!relatoriosQuery.data) return;
+    // A confirmação não deve reaplicar uma resposta antiga. Em caso de erro,
+    // a fila já solicita uma nova leitura após a última gravação.
+    const protegidos = new Set(Object.keys(salvamentoRelatorios)
+      .filter(id => salvamentoRelatorios[id]?.status === "salvando"));
+
     // Carregar prazos locais (salvo em localStorage por ID do relatório)
     const prazosLocais: Record<string, string> = (() => {
       try { return JSON.parse(localStorage.getItem("relatorio-prazos-v1") || "{}"); } catch { return {}; }
@@ -276,7 +316,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       try { return JSON.parse(localStorage.getItem(RELATORIOS_FINALIZADOS_EM_KEY) || "{}"); } catch { return {}; }
     })();
 
-    const relatorios = (relatoriosQuery.data || []).map((rel: any) => ({
+    const relatorios = relatoriosQuery.data.map((rel: any) => ({
       ...rel,
       cooperacao: rel.cooperacao ? Number(rel.cooperacao) : 0,
       valorReembolso: rel.valorReembolso == null ? null : Number(rel.valorReembolso),
@@ -291,21 +331,31 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       criadoEm: rel.criadoEm instanceof Date ? rel.criadoEm.toISOString() : rel.criadoEm,
       atualizadoEm: rel.atualizadoEm instanceof Date ? rel.atualizadoEm.toISOString() : rel.atualizadoEm,
     })) as RelatorioData[];
+    setState(prev => {
+      const lista = reconciliarLista(prev.relatorios, relatorios, protegidos);
+      return lista === prev.relatorios ? prev : { ...prev, relatorios: lista };
+    });
+    marcarRelatorios(true);
+  }, [relatoriosQuery.data]);
 
-    const settings = (settingsQuery.data || {}) as any;
-
-    setState((prev) => ({
-      ...prev,
-      casas,
-      relatorios,
-      nomeApp: settings.nomeApp || "RUAN DARK CPA",
-      corPrimaria: settings.corPrimaria || "#2563EB",
+  useEffect(() => {
+    const settings = settingsQuery.data;
+    if (!settings) return;
+    const valores = {
+      nomeApp: settings.nomeApp || initialState.nomeApp,
+      corPrimaria: settings.corPrimaria || initialState.corPrimaria,
       fundoUrl: settings.fundoUrl || "",
       logoUrl: settings.logoUrl || "",
-    }));
+    };
+    setState(prev => prev.nomeApp === valores.nomeApp && prev.corPrimaria === valores.corPrimaria
+      && prev.fundoUrl === valores.fundoUrl && prev.logoUrl === valores.logoUrl
+      ? prev : { ...prev, ...valores });
+  }, [settingsQuery.data]);
 
-    setIsLoading(false);
-  }, [casasQuery.data, relatoriosQuery.data, settingsQuery.data, casasQuery.isLoading, relatoriosQuery.isLoading, settingsQuery.isLoading]);
+  // Só confirme os totais no mesmo ciclo que publica os dados da última consulta.
+  useEffect(() => {
+    setIsLoading(Boolean(casasQuery.isLoading || relatoriosQuery.isLoading || settingsQuery.isLoading));
+  }, [casasQuery.isLoading, relatoriosQuery.isLoading, settingsQuery.isLoading]);
 
   // Migração única: envia para o banco os prazos e finalizadoEm que só existiam no localStorage
   const prazosMigrados = useRef(false);
@@ -351,6 +401,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       });
       // Anexa a casa nova ao cache (sem refetch da lista toda = bem mais rápido)
       if (result && (result as any).id) {
+        void utils.casas.list.cancel();
         utils.casas.list.setData(undefined, (old: any) => {
           const lista = old || [];
           return lista.some((c: any) => c.id === (result as any).id) ? lista : [...lista, result];
@@ -362,6 +413,19 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     } catch (error) {
       console.error("Erro ao criar casa:", error);
       return false;
+    }
+  };
+
+  // Várias alterações na mesma casa podem terminar fora de ordem.
+  const gravarCasa = async (patch: Parameters<typeof updateCasaMutation.mutateAsync>[0]) => {
+    const fila = casasEmGravacao.current;
+    fila.set(patch.id, (fila.get(patch.id) ?? 0) + 1);
+    try {
+      return await updateCasaMutation.mutateAsync(patch);
+    } finally {
+      const restantes = fila.get(patch.id)! - 1;
+      if (restantes) fila.set(patch.id, restantes);
+      else fila.delete(patch.id);
     }
   };
 
@@ -387,8 +451,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       ...(updates.prazo !== undefined ? { prazo: updates.prazo } : {}),
       ...(updates.status !== undefined ? { status: updates.status } : {}),
       ...(updates.reembolso !== undefined ? { reembolso: updates.reembolso } : {}),
+      ...(updates.reembolsadoEm !== undefined ? {
+        reembolsadoEm: updates.reembolsadoEm ? new Date(updates.reembolsadoEm) : null,
+      } : {}),
     });
-    return updateCasaMutation.mutateAsync({
+    return gravarCasa({
       id,
       nome: updates.nome,
       login: updates.login,
@@ -422,7 +489,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const deleteCasa = async (id: string) => {
     setCasaStatusOtimista(id, "lixeira");
-    updateCasaMutation.mutateAsync({ id, status: "lixeira" as any }).catch((error) => {
+    gravarCasa({ id, status: "lixeira" as any }).catch((error) => {
       console.error("Erro ao deletar casa:", error);
       casasQuery.refetch();
     });
@@ -430,7 +497,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const restaurarCasa = async (id: string) => {
     setCasaStatusOtimista(id, "ativa");
-    updateCasaMutation.mutateAsync({ id, status: "ativa" }).catch((error) => {
+    gravarCasa({ id, status: "ativa" }).catch((error) => {
       console.error("Erro ao restaurar casa:", error);
       casasQuery.refetch();
     });
@@ -438,6 +505,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const deletePermanentementeCasa = async (id: string) => {
     setState((prev) => ({ ...prev, casas: prev.casas.filter((c) => c.id !== id) }));
+    void utils.casas.list.cancel();
     removeCasaCache(id);
     deleteCasaMutation.mutateAsync({ id }).catch((error) => {
       console.error("Erro ao deletar permanentemente casa:", error);
@@ -461,7 +529,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const finalizarCasa = async (id: string) => {
     const hoje = new Date().toISOString().split('T')[0]; // Formato YYYY-MM-DD
     setCasaStatusOtimista(id, "finalizada", { dataFim: hoje } as any);
-    updateCasaMutation.mutateAsync({ id, status: "finalizada", dataFim: hoje }).catch((error) => {
+    gravarCasa({ id, status: "finalizada", dataFim: hoje }).catch((error) => {
       console.error("Erro ao finalizar casa:", error);
       casasQuery.refetch();
     });
@@ -582,6 +650,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const deleteRelatorio = async (id: string) => {
     // ATUALIZAÇÃO OTIMISTA: remove da tela na hora
     setState((prev) => ({ ...prev, relatorios: prev.relatorios.filter((r) => r.id !== id) }));
+    void utils.relatorios.list.cancel();
     removeRelCache(id);
     deleteRelatorioMutation.mutateAsync({ id }).catch((error) => {
       console.error("Erro ao deletar relatório:", error);
@@ -613,7 +682,6 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         finalizadoEm: patch.finalizadoEm?.toISOString(), atualizadoEm: patch.atualizadoEm.toISOString(),
       } : r) }));
       if (finalizacao.dataFimMeta) {
-        void utils.casas.list.cancel();
         setCasaStatusOtimista(finalizacao.casaId, "finalizada", { dataFim: finalizacao.dataFimMeta });
       }
     } else {
@@ -778,7 +846,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         updateLogo,
         calculateTotalLucros,
         isLoading,
-        relatoriosSincronizadosEm: relatoriosQuery.dataUpdatedAt,
+        carregandoRelatorios: relatoriosQuery.isLoading || (!publicouRelatorios && !!relatoriosQuery.data),
+        relatoriosSincronizadosEm: publicouRelatorios ? relatoriosQuery.dataUpdatedAt : 0,
       }}
     >
       {children}

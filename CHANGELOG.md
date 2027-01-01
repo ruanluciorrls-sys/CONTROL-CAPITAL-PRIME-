@@ -1,11 +1,90 @@
 # Changelog
 
+## 1.53.0 · Navegação, cadastro e mensalidade
+
+- Antecipação de abas por foco, toque e mouse, com consultas iniciadas junto com a navegação.
+- Cakto: checkout mensal de R$ 30, cupom prime20 só na primeira cobrança, taxa da plataforma discriminada.
+
+- Cadastro com prazo obrigatório para usuários, pesquisa, bloqueio reversível e exclusão lógica com confirmação por e-mail.
+- Plano mensal de R$ 30 com primeira ativação de R$ 24, lembretes e contato opcional. Configuração: docs/assinatura-mensal.md.
+
+- Dashboard: relógio isolado, navegação com pré-carregamento, consultas auxiliares em paralelo e atualização manual sem remontar os cartões. Presença gravada no máximo uma vez por minuto por usuário, fora da espera da tela.
+- Relatórios e casas sincronizam de forma independente, preservando alterações pendentes. As consultas financeiras continuam respeitando alterações e invalidações.
+- Admin principal: convite de cadastro separado do checkout, código pessoal da Cakto, propostas, bloqueio no painel e acompanhamento individual de vendas e comissões informadas.
+- Assinantes ativos: link aprovado, vendas, compradores distintos e comissões sem dados pessoais dos compradores. O e-mail do afiliado deve corresponder ao cadastro aprovado pelo administrador. O provedor cuida da afiliação nativa e dos repasses.
+- Prazos: datas pagas, vencimento informado pela Cakto e escolha manual de um a três meses de calendário para contas locais. Datas manuais existentes passam a ser respeitadas. Revisar vencimentos anteriores antes da publicação.
+- Reversão: voltar o serviço e o cliente para a revisão publicada 1.52.0 sem apagar os registros dos pedidos e de prime_afiliados. Não altera pagamentos da Cakto.
+
+## 1.52.0 - Cakto no painel do administrador principal
+
+- Assinatura mensal, links dos cupons de entrada e acompanhamento de vendas e comissões informadas pela Cakto.
+- Webhook assinado, ativação de uso único e controle de vencimento apenas para contas criadas pela integração. A configuração do webhook é necessária para receber pedidos.
+- Reversão: restaurar a versão 1.51.1 do site e do servidor, preservando tabelas e históricos da integração.
+
 Todas as mudanças notáveis neste projeto serão documentadas neste arquivo.
 
 O formato baseia-se em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/),
 e este projeto adere ao [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
 > 🤖 **Para IAs**: antes de mexer no código, leia o [`AGENTS.md`](AGENTS.md) — ele tem a arquitetura, os conceitos do domínio (meta, ciclo, cooperação, prazo), os **bugs conhecidos / dívida técnica** e o **roadmap priorizado** de melhorias futuras.
+
+## 1.51.1 | 2026-12-29 | Painel público
+
+- Apenas Calendário de Casas do Dashboard: cartões maiores, nomes e prazos mais legíveis, fundo vermelho em degradê e destaque para hoje. Sem mudança na agenda ou nos dados.
+
+## 1.51.0 | 2026-12-29 | Painel público
+
+- Despesas: clicar num dia abre o histórico da data e permite voltar ao mês.
+- Faturamento: Meta Global sob o saldo, nova apresentação, Visão Geral e Histórico sem Evolução. O extrato usa a data financeira e ordena pelo horário de Brasília dentro do dia.
+- Dashboard: resultado do mês por origem, perdas, despesas e saldo líquido. Removidos atalhos e renovados os lançamentos do dia e o calendário de casas.
+- Minha conta: abertura pelo clique ou toque concluído nos três pontos.
+
+## 1.50.0 | 2026-12-29 | Painel público
+
+- Dashboard D1: saldo líquido e curva acumulada em centavos até hoje em Brasília. A linha de referência só compara a meta mensal vigente. O atalho de saques conta somente o status "sacando".
+- Faturamento F1: extrato por período com busca e composição dos lançamentos. Despesas E3: calendário com detalhes por dia e histórico.
+- Contas O1: fila e detalhes da conta selecionada. Operadores O3: equipe e metas lado a lado para o gestor.
+- Fundo automático com sete trajetórias no Dashboard, mantendo pausa e movimento reduzido.
+- O calendário de Plataformas não mudou. Os slides de revisão não fazem parte do painel.
+
+## 1.49.0 | 2026-12-28 | Painel público
+
+- Tema preto, branco e vermelho, conta e avisos, menu por área, Dashboard e Faturamento; calendário semanal com permissões existentes. Slots Premium e Ranking não aparecem no menu.
+- Operação CPA mantém relatórios simultâneos, planilha e histórico. Filtros por casa, saldo ampliado e arquivos com rótulos. Sem mudanças no cálculo financeiro.
+- Blogueiros / Bônus usa os endpoints oficiais. DEP em reais e multiplicador são anotações de referência na descrição, sem impacto no lucro. Lançamentos antigos com campos extras mantêm a edição anterior.
+- Não promove o servidor RC4. Consultas, salvamento, permissões e atualizações usam os serviços normais. Rascunhos de teste não são transferidos. Sem migração.
+- Retorno do site: restaurar a implantação Vercel vinculada ao commit c4f017d (1.48.0). Não restaurar o banco.
+
+## 1.49.0-rc.4 | 2026-12-28 | Apenas administrador principal
+
+- Dashboard: lucro mensal, hoje e ontem, atalhos e avisos. Faturamento distingue o resultado após despesas; gastos mostram filtro e total. Positivo verde, negativo vermelho, zero neutro.
+- Operação CPA mantém cartões simultâneos, planilha, reembolso e histórico. Criação Meta adaptada; filtro por casa e apresentação do saldo em Casas Finalizadas; relatórios com rótulos e fundos escuros.
+- Menu Minha conta e central de avisos; Blogueiros / Bônus após Minhas Operações. Slots Premium e Ranking ausentes só no teste. Contas, PIX, Operadores e Gestão com estilos privados.
+- Plataformas: semana compacta acima da lista. Criar e editar só em cópia; o lápis não grava no catálogo real.
+- Servidor privado: lista explícita de consultas. Sem alterações de banco, no domínio público ou na versão 1.48.0. Ver [decisões e retorno](estacao/revisao-rc4.md).
+
+## 1.49.0-rc.3 | Prévia privada
+
+- Menu em grupos abertos e ações de sessão em Minha conta; instalação e notificações com acesso direto.
+
+## 1.49.0-rc.2 | Prévia privada
+
+- Lucro verde, prejuízo vermelho e zero neutro no resultado do formulário e nos valores identificados de saldo. Teste de cor computada no Chromium para os três sinais.
+
+## Ferramentas de desenvolvimento
+
+### Kit de Skills 1.0.0 - 2026-12-12
+- [Kit portátil](docs/kit-skills/README.md) com as oito skills do GSAP, Motion Design e img2threejs. Registra as revisões das fontes, licenças e hashes e permite instalar em outro projeto sem sobrescrever skills existentes.
+- Versionamento independente. Não muda a versão do painel nem depende de deploy.
+
+## [1.49.0-rc.1] - 2026-12-27 · Prévia privada, não publicada em produção
+
+### Teste do administrador principal
+- Menu: Blogueiros / Bônus logo abaixo de Minhas Operações. Ranking oculto na prévia, sem remover a versão anterior ou histórico.
+- Identidade preta, branca e vermelha com nova coroa dourada, menu e resumos de Dashboard e Faturamento adaptados. GSAP respeita redução de movimento.
+- Receita, bônus e prejuízo com data automática em Brasília; Enter avança os valores; cálculo em centavos. DEP em reais ou montante ×1, ×2, ×3 como referência. Busca por nome no calendário, confirmação de cadastro de casa e jogos salvos recolhíveis.
+- Servidor isolado no Vercel Preview com conferência do administrador principal, arquivos privados e lista restrita de leituras. Lançamentos e casas de teste ficam na sessão da aba. Não houve escrita financeira em produção, alteração do calendário compartilhado, migração ou substituição de versão pública.
+- Estação Prime 1.0: cinco funções de trabalho, duas perspectivas de revisão e instalador local de guias de design, React, acessibilidade, desempenho e testes, com commits e hashes fixados.
 
 ## [1.48.0] - 2026-12-15
 

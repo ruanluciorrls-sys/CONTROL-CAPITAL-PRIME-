@@ -42,8 +42,12 @@ vi.mock("@/_core/hooks/useAuth", () => ({
     logout: vi.fn(),
   }),
 }));
+const atualizarFonte = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
 vi.mock("@/lib/trpc", () => ({
-  trpc: { auth: { changePassword: { useMutation: () => ({}) } } },
+  trpc: { useUtils: () => {
+    const list = {prefetch:vi.fn().mockResolvedValue(undefined),refetch:atualizarFonte};
+    return {contas:{list},chavesPix:{list},pixTags:{list},receitas:{list},gastosProxy:{list},notasRede:{list},plataformas:{list},casas:{list},relatorios:{list},settings:{get:list}};
+  }, auth: { changePassword: { useMutation: () => ({}) } } },
 }));
 vi.mock("@/components/NotificationCenter", () => ({ default: () => null }));
 vi.mock("@/components/Celebracao", () => ({ default: () => null }));
@@ -251,6 +255,7 @@ describe("fade global de paginas", () => {
   });
 
   it("recarrega pelo menu lateral com teclado sem animar a pagina", async () => {
+    atualizarFonte.mockClear();
     const view = render(<App />);
     const original = await screen.findByRole("heading", { name: "Saldo: 10" });
     const main = screen.getByRole("main");
@@ -272,14 +277,15 @@ describe("fade global de paginas", () => {
     vi.useFakeTimers();
     fireEvent.keyDown(reload, { key: "Enter" });
     expect(screen.queryByRole("menuitem", { name: "Recarregar dados" })).toBeNull();
-    expect(screen.getByRole("heading", { name: "Saldo: 25" })).not.toBe(original);
+    expect(screen.getByRole("heading", { name: "Saldo: 25" })).toBe(original);
+    expect(atualizarFonte).toHaveBeenCalledTimes(7);
     expect(screen.getByRole("main")).toBe(main);
     act(() => vi.advanceTimersByTime(0));
     expect(trigger).toHaveFocus();
 
     fireEvent.keyDown(trigger, { key: "Enter" });
     expect(screen.getByRole("menuitem", { name: "Recarregar dados" })).toHaveAttribute("aria-disabled", "true");
-    act(() => vi.advanceTimersByTime(800));
+    await act(async () => { await Promise.resolve(); });
     expect(screen.getByRole("menuitem", { name: "Recarregar dados" })).not.toHaveAttribute("aria-disabled");
     expect(animate).not.toHaveBeenCalled();
   });

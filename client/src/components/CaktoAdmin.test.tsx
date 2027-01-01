@@ -136,10 +136,10 @@ it("preserva o segredo existente e envia opcionais vazios como nulos", async () 
 
 it("exige duração sem sugerir prazo, valida URLs e limpa o segredo novo", async () => {
   const salvar = abrir({ diasPlano: null, temSegredo: false });
-  const dias = screen.getByLabelText(/Duração/) as HTMLInputElement;
+  const dias = screen.getByLabelText(/Prazo de reserva/) as HTMLInputElement;
   const segredo = screen.getByLabelText(/Novo segredo/) as HTMLInputElement;
   const checkout = screen.getByLabelText(/Checkout/);
-  const convite = screen.getByLabelText(/Convite/);
+  expect(screen.queryByLabelText(/Convite/)).toBeNull();
   const enviar = () => fireEvent.submit(dias.form!);
   expect(dias.value).toBe("");
   expect(segredo.type).toBe("password");
@@ -157,19 +157,14 @@ it("exige duração sem sugerir prazo, valida URLs e limpa o segredo novo", asyn
   fireEvent.change(checkout, {
     target: { value: "https://pay.cakto.com.br/a" },
   });
-  fireEvent.change(convite, { target: { value: "http://app.cakto.com.br/a" } });
-  enviar();
   expect(salvar).not.toHaveBeenCalled();
-  fireEvent.change(convite, {
-    target: { value: "https://app.cakto.com.br/a" },
-  });
   enviar();
   expect(await screen.findByText("Configuração salva.")).toBeTruthy();
   expect(salvar).toHaveBeenCalledWith({
     produtoId: "prime",
     diasPlano: 3660,
     checkout: "https://pay.cakto.com.br/a",
-    convite: "https://app.cakto.com.br/a",
+    convite: null,
     segredo: "x".repeat(20),
   });
   expect(segredo.value).toBe("");
@@ -213,7 +208,7 @@ it.each([true, false])(
   }
 );
 
-it("oferece os três links de entrada ao administrador antes de conectar as vendas", () => {
+it("mostra a única oferta e não libera os links antigos", () => {
   hook.mockReturnValue({
     consulta: {
       data: {
@@ -229,12 +224,8 @@ it("oferece os três links de entrada ao administrador antes de conectar as vend
   });
   render(<CaktoAdmin />);
   fireEvent.click(screen.getByRole("button", { name: /Cakto/ }));
-  const links = screen
-    .getAllByRole("link", { name: /Abrir checkout/ })
-    .map(e => (e as HTMLAnchorElement).href);
-  expect(links).toHaveLength(3);
-  expect(links[1]).toBe(links[0] + "?coupon=prime10");
-  expect(links[2]).toBe(links[0] + "?coupon=prime20");
-  expect(screen.getByText("R$ 45,00")).toBeTruthy();
-  expect(screen.getByText("R$ 40,00")).toBeTruthy();
+  expect(screen.queryByRole("link", { name: /Abrir checkout/ })).toBeNull();
+  expect(screen.getByText("R$ 24,00")).toBeTruthy();
+  expect(screen.getByText("R$ 30,00")).toBeTruthy();
+  expect(screen.queryByText("prime10")).toBeNull();
 });

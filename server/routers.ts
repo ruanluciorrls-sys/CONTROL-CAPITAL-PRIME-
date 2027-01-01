@@ -1,3 +1,7 @@
+import { fimCadastro } from "./gestao-contas";
+import { excluirConta } from "./db";
+import { checkoutMensal, painelMensal, meuContato, salvarContato, preferenciaTelefone } from "./mensalidade";
+import { meuAfiliado, painelAfiliados, salvarConvite, acaoAfiliado, alterarAfiliado } from "./afiliados";
 import { acessoCaktoPermitido } from "../shared/acesso-assinatura";
 import { ativarCaktoInput, configurarCaktoInput, podeConfigurarCakto, origemCakto, abrirCakto } from "./cakto";
 import { configCakto, gravarConfigCakto, vendasCakto, ativarCompraCakto, vincularCompraCakto } from "./db";
@@ -108,11 +112,38 @@ export const appRouter = router({
         : somarDias(fim, input.periodo === "7dias" ? -6 : input.periodo === "30dias" ? -29 : 0);
       return { inicio, fim, ...await obterRankingFinanceiro(inicio, fim) };
     }),
+
+  afiliados: router({
+    meu: protectedProcedure.query(({ctx})=>{
+      ctx.res.setHeader("Cache-Control","private, no-store");
+      return meuAfiliado(ctx.user);
+    }),
+    solicitar: protectedProcedure.input(z.object({link:z.string().trim().min(1).max(900)}).strict())
+      .mutation(({ctx,input})=>alterarAfiliado({usuarioId:ctx.user.id,link:input.link,acao:"solicitar"})),
+    admin: primaryAdminProcedure.query(({ctx})=>{
+      ctx.res.setHeader("Cache-Control","private, no-store");
+      return painelAfiliados();
+    }),
+    gerir: primaryAdminProcedure.input(acaoAfiliado).mutation(({input})=>alterarAfiliado(input)),
+    convite: primaryAdminProcedure.input(z.object({url:z.string().trim().max(1000).nullable()}).strict())
+      .mutation(({input,ctx})=>salvarConvite(ctx.user.id,input.url)),
+  }),
+  assinatura: router({
+    minha: protectedProcedure.query(async ({ctx})=>{
+      ctx.res.setHeader("Cache-Control","private, no-store");
+      return meuContato(ctx.user.id);
+    }),
+    contato: protectedProcedure.input(preferenciaTelefone).mutation(({ctx,input})=>salvarContato(ctx.user.id,input)),
+    painel: primaryAdminProcedure.query(({ctx})=>{
+      ctx.res.setHeader("Cache-Control","private, no-store");
+      return painelMensal();
+    }),
+  }),
   cakto: router({
     oferta: publicProcedure.query(async () => {
       const cfg = process.env.CAKTO_PUBLICAR_LOGIN === "1" && podeConfigurarCakto() ? await configCakto() : null;
       return cfg
-        ? { checkout: cfg.checkout, convite: cfg.convite }
+        ? { checkout: checkoutMensal(cfg.checkout), convite: null }
         : { checkout: null, convite: null };
     }),
     ativar: publicProcedure.input(ativarCaktoInput).mutation(({ctx,input}) => {
@@ -252,7 +283,7 @@ export const appRouter = router({
       .mutation(({ ctx, input }) => salvarVisibilidadeOperadores(ctx.user.id, input.visivel)),
     users: router({
       list: primaryAdminProcedure.query(async () => {
-        return (await listAllUsers()).map(publicUser);
+        return (await listAllUsers()).filter(u => u.loginMethod !== "excluido").map(publicUser);
       }),
       create: primaryAdminProcedure
         .input(z.object({
@@ -260,20 +291,25 @@ export const appRouter = router({
           email: z.string().email(),
           password: z.string().min(6),
           role: z.enum(["user", "admin"]).default("user"),
+          meses:z.number().int().min(1).max(3).optional(),
+          subscriptionExpiresAt:z.string().datetime({offset:true}).optional(),
         }))
         .mutation(async ({ input }) => {
-          const user = await createUserWithPassword(input);
+          const fim=input.role==="admin"?null:fimCadastro(input);
+          const user = await createUserWithPassword({...input, subscriptionExpiresAt:fim});
           return user && publicUser(user);
         }),
       updateSubscription: primaryAdminProcedure
         .input(z.object({
           userId: z.number(),
           subscriptionStatus: z.enum(["active", "inactive", "trial"]),
-          subscriptionExpiresAt: z.string().optional(),
+          subscriptionExpiresAt: z.string().datetime({offset:true}).optional(),
+          meses: z.number().int().min(1).max(3).optional(),
         }))
         .mutation(async ({ input }) => {
           await updateUserSubscription(input.userId, {
             subscriptionStatus: input.subscriptionStatus,
+            meses: input.meses,
             subscriptionExpiresAt: input.subscriptionExpiresAt
               ? new Date(input.subscriptionExpiresAt)
               : null,
@@ -289,13 +325,17 @@ export const appRouter = router({
           await updateUserPassword(input.userId, input.newPassword);
           return { success: true };
         }),
+      excluir: primaryAdminProcedure.input(z.object({userId:z.number().int().positive(),email:z.string().trim().email()}).strict())
+        .mutation(async({ctx,input})=>{
+          return excluirConta(input.userId,ctx.user.id,input.email);
+        }),
       toggleActive: primaryAdminProcedure
         .input(z.object({
           userId: z.number(),
           isActive: z.boolean(),
         }))
-        .mutation(async ({ input }) => {
-          await toggleUserActive(input.userId, input.isActive);
+        .mutation(async ({ input, ctx }) => {
+          await toggleUserActive(input.userId, input.isActive,ctx.user.id);
           return { success: true };
         }),
     }),

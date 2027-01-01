@@ -9,13 +9,14 @@ function LinksCompra() {
   const { oferta } = useCompraCakto();
   const { checkout, convite } = oferta?.data ?? {};
   const links = [
-    { titulo: "Assinar", url: checkout },
+    { titulo: "Assinar · R$ 24,99 hoje e R$ 30,99/mês depois", url: checkout },
     { titulo: "Ser afiliado", url: convite },
   ].filter(({ url }) => url && /^https:\/\/[^/\s]/i.test(url));
 
-  if (!links.length) return null;
+  if (!links.length) return <p className="mt-3 text-center text-xs leading-relaxed text-white/75">Novo plano mensal · R$ 24,00 na primeira ativação (20% de desconto). Depois, R$ 30,00 por mês. Vendas ainda não liberadas.</p>;
   return (
     <nav aria-label="Cakto" className="mt-2 flex flex-wrap justify-center gap-x-5 text-sm text-[#efcf8a]">
+      <p className="w-full text-center text-xs leading-relaxed text-white/80">PRIME20: 20% só na primeira mensalidade. R$ 24,00 na entrada e R$ 30,00 nas renovações, mais R$ 0,99 de taxa da Cakto por cobrança, já incluída nos totais abaixo. Após o pagamento, a equipe libera o acesso pelo e-mail da compra.</p>
       {links.map(({ titulo, url }) => (
         <a key={titulo} href={url ?? undefined} target="_blank" rel="noopener noreferrer"
           className="inline-flex min-h-11 items-center hover:underline">

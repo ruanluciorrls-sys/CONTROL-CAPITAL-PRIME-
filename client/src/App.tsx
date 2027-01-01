@@ -1,3 +1,6 @@
+import { prepararAba, anteciparConsultas, registrarAba } from "@/lib/prepararAba";
+import { carregarDashboard, prepararDashboard, atualizarDashboard } from "@/lib/abrirDashboard";
+import { isEditingActive } from "@/lib/syncLock";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -27,19 +30,26 @@ import "./prime-identity.css";
 import { emPrevia, visualPrime } from "./previa/modo";
 
 // Páginas carregadas sob demanda (code-splitting) — deixa a 1ª carga mais leve
-const Dashboard = lazy(() => import("@/pages/Dashboard"));
-const Ranking = lazy(() => import("@/pages/Ranking"));
-const Faturamento = lazy(() => import("@/pages/Faturamento"));
-const BlogueirosBonus = lazy(() => import("@/pages/BlogueirosBonus"));
-const GastoProxy = lazy(() => import("@/pages/GastoProxy"));
-const MinhasOperacoes = lazy(() => import("@/pages/MinhasOperacoes"));
-const Contas = lazy(() => import("@/pages/Contas"));
-const ChavesPix = lazy(() => import("@/pages/ChavesPix"));
-const Calendario = lazy(() => import("@/pages/Calendario"));
-const EditarDados = lazy(() => import("@/pages/EditarDados"));
-const Slots = lazy(() => import("@/pages/Slots"));
-const AdminPanel = lazy(() => import("@/pages/AdminPanel"));
-const Operadores = lazy(() => import("@/pages/Operadores"));
+const Dashboard = lazy(carregarDashboard);
+// Carrega somente o código da tela inicial enquanto a sessão é conferida.
+if (typeof window !== "undefined" && location.pathname !== "/login" &&
+    (!localStorage.getItem("lastActiveTab") || localStorage.getItem("lastActiveTab") === "dashboard")) {
+  void carregarDashboard().catch(() => {});
+}
+const Ranking = lazy(registrarAba("ranking", () => import("@/pages/Ranking")));
+const Faturamento = lazy(registrarAba("faturamento", () => import("@/pages/Faturamento")));
+const BlogueirosBonus = lazy(registrarAba("blogueiros-bonus", () => import("@/pages/BlogueirosBonus")));
+const GastoProxy = lazy(registrarAba("gasto-proxy", () => import("@/pages/GastoProxy")));
+const MinhasOperacoes = lazy(registrarAba("gerenciar-casas", () => import("@/pages/MinhasOperacoes")));
+const Contas = lazy(registrarAba("contas", () => import("@/pages/Contas")));
+const ChavesPix = lazy(registrarAba("chaves-pix", () => import("@/pages/ChavesPix")));
+const Calendario = lazy(registrarAba("calendario", () => import("@/pages/Calendario")));
+const EditarDados = lazy(registrarAba("editar-dados", () => import("@/pages/EditarDados")));
+const Slots = lazy(registrarAba("slots", () => import("@/pages/Slots")));
+const Assinatura = lazy(registrarAba("assinatura", () => import("@/pages/Assinatura")));
+const Afiliado = lazy(registrarAba("afiliados", () => import("@/pages/Afiliado")));
+const AdminPanel = lazy(registrarAba("admin", () => import("@/pages/AdminPanel")));
+const Operadores = lazy(registrarAba("operadores", () => import("@/pages/Operadores")));
 
 const publicTabs: PrimeTab[] = [
   { id: "dashboard", label: "Dashboard", group: "Visão geral", icon: <PrimeIcon nome="dashboard" /> },
@@ -53,13 +63,16 @@ const publicTabs: PrimeTab[] = [
   { id: "slots", label: "Slots Premium", group: "Operações", icon: <PrimeIcon nome="slots" /> },
 ];
 
+const assinaturaTab: PrimeTab = { id: "assinatura", label: "Minha assinatura", group: "Visão geral", icon: <PrimeIcon nome="faturamento" /> };
+const afiliadoTab: PrimeTab = { id: "afiliados", label: "Afiliados", group: "Gestão", icon: <PrimeIcon nome="afiliados" /> };
 const adminTab: PrimeTab = { id: "admin", label: "Painel Admin", group: "Gestão", icon: <PrimeIcon nome="admin" /> };
 const rankingTab: PrimeTab = { id: "ranking", label: "Ranking", group: "Visão geral", icon: <PrimeIcon nome="ranking" /> };
 const operadoresTab: PrimeTab = { id: "operadores", label: "Operadores", group: "Gestão", icon: <PrimeIcon nome="operadores" /> };
 const metasRecebidasTab: PrimeTab = { id: "metas-recebidas", label: "Metas recebidas", group: "Operações", icon: <PrimeIcon nome="metas" /> };
 
 function AppContent() {
-  const { state } = useApp();
+  const { state, salvamentoRelatorios } = useApp();
+  const consultas = trpc.useUtils();
   const [refreshKey, setRefreshKey] = useState(0);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const pageContainer = useRef<HTMLElement>(null);
@@ -67,6 +80,25 @@ function AppContent() {
     return localStorage.getItem("lastActiveTab") || "dashboard";
   });
   const { user, loading, isAuthenticated, logout } = useAuth({ redirectOnUnauthenticated: true });
+
+  const entradaInicial = useRef(activeTab);
+  useEffect(() => {
+    // Antecipar o saldo na primeira abertura, sem esperar o carregamento da página.
+    // As consultas são protegidas no servidor e dividem o cache da própria sessão.
+    if (entradaInicial.current === "dashboard" && !emPrevia) prepararDashboard(consultas);
+  }, [consultas]);
+
+  useEffect(() => {
+    if (!user || emPrevia || activeTab !== "dashboard") return;
+    const conexao = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    if (conexao?.saveData || /2g/.test(conexao?.effectiveType ?? "")) return;
+    // Só código: sem consultas extras nem montagem das planilhas em segundo plano.
+    const timers = ["gerenciar-casas", "faturamento", "blogueiros-bonus"].map((id, i) =>
+      window.setTimeout(() => {
+        if (!document.hidden) prepararAba(id);
+      }, 1500 + i * 1100));
+    return () => timers.forEach(t => window.clearTimeout(t));
+  }, [user?.id, activeTab]);
 
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
   const [newPassword, setNewPassword] = useState("");
@@ -98,7 +130,22 @@ function AppContent() {
     changePasswordMutation.mutate({ newPassword });
   };
 
-  const handleRefreshSite = () => {
+  const handleRefreshSite = async () => {
+    if (isRefreshing) return;
+    if (activeTab === "dashboard") {
+      if (isEditingActive() || Object.values(salvamentoRelatorios ?? {}).some(r => r?.status === "salvando")) {
+        toast.info("Aguarde a edição terminar antes de atualizar."); return;
+      }
+      setIsRefreshing(true);
+      try {
+        const ok = await atualizarDashboard(consultas);
+        if (ok) toast.success("Dados atualizados!");
+        else toast.error("Parte do painel não atualizou. Os dados anteriores foram mantidos.");
+      } finally {
+        setIsRefreshing(false);
+      }
+      return;
+    }
     setIsRefreshing(true);
     setRefreshKey(prev => prev + 1);
     toast.success("Dados atualizados!");
@@ -120,6 +167,8 @@ function AppContent() {
     ...menu.flatMap(tab => tab.id === "dashboard" && podeVerRanking ? [tab, rankingTab] : [tab]),
     ...(podeGerirOperadores ? [operadoresTab] : []),
     ...(podeUsarAreaOperador ? [metasRecebidasTab] : []),
+    ...(!emPrevia && user?.role === "user" ? [assinaturaTab] : []),
+    ...(!emPrevia && user?.role === "user" && user.subscriptionStatus === "active" && (!user.subscriptionExpiresAt || +new Date(user.subscriptionExpiresAt) > Date.now()) ? [afiliadoTab] : []),
     ...(canUseAdmin ? [adminTab] : []),
   ];
 
@@ -133,13 +182,18 @@ function AppContent() {
 
   const handleTabChange = (tabId: string) => {
     if (visualPrime && (tabId === "ranking" || tabId === "slots")) return;
+    if (user && activeTab !== tabId && !emPrevia) {
+      prepararAba(tabId);
+      if (tabId === "dashboard") prepararDashboard(consultas);
+      else anteciparConsultas(tabId, consultas);
+    }
     setActiveTab(tabId);
   };
 
   // Registra função de navegação global
   useEffect(() => {
     setNavigateFn(handleTabChange);
-  }, []);
+  }, [activeTab, user, consultas]);
 
   const renderContent = (tab: string) => {
     const dashboard = <Dashboard mostrarOperadores={podeGerirOperadores} />;
@@ -157,6 +211,8 @@ function AppContent() {
       case "slots": return visualPrime ? dashboard : <Slots />;
       case "operadores": return podeGerirOperadores ? <Operadores gestor /> : dashboard;
       case "metas-recebidas": return podeUsarAreaOperador ? <Operadores gestor={false} /> : dashboard;
+      case "assinatura": return !emPrevia && user?.role==="user"? <Assinatura />:dashboard;
+      case "afiliados": return !emPrevia && user?.role === "user" && user.subscriptionStatus === "active" && (!user.subscriptionExpiresAt || +new Date(user.subscriptionExpiresAt) > Date.now()) ? <Afiliado /> : dashboard;
       case "admin": return canUseAdmin ? <AdminPanel /> : dashboard;
       default: return dashboard;
     }

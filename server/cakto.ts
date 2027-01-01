@@ -7,6 +7,7 @@ import {
   timingSafeEqual,
 } from "node:crypto";
 import { z } from "zod";
+import { somarMeses } from "../shared/prazos";
 import { normalizarEventoCakto } from "./caktoEvento";
 
 const link = (checkout: boolean) =>
@@ -63,7 +64,13 @@ export type ConfigCakto = Omit<
   z.infer<typeof configurarCaktoInput>,
   "segredo"
 > & { segredo: string };
-export type EventoCakto = NonNullable<ReturnType<typeof normalizarEventoCakto>>;
+type EventoNormalizado = NonNullable<ReturnType<typeof normalizarEventoCakto>>;
+// Pedidos anteriores à inclusão destes campos continuam válidos.
+export type EventoCakto = Omit<EventoNormalizado, "inicio" | "afiliadoEmail" | "ofertaId"> & {
+  inicio?: Date | null;
+  ofertaId?: string | null;
+  afiliadoEmail?: string | null;
+};
 export type CompraCakto = EventoCakto & {
   id: string;
   usuarioId: number | null;
@@ -130,6 +137,18 @@ export function assinaturaValida(
   });
 }
 
+function vencimentoPlano(inicio: Date, dias: number) {
+  if (dias % 365 === 0) return somarMeses(inicio, (dias / 365) * 12);
+  if (dias % 30 === 0) return somarMeses(inicio, dias / 30);
+  return new Date(inicio.getTime() + dias * 86400000);
+}
+
+// O registro JSON pode trazer o início como texto ISO.
+function inicioPago(compra: CompraCakto) {
+  if (compra.inicio != null) return new Date(compra.inicio);
+  return compra.status === "aprovado" ? compra.ocorridoEm : null;
+}
+
 // Um registro por pedido. Reembolso e contestação ganham inclusive de aprovação atrasada.
 export function conciliarPedido(
   anterior: CompraCakto | undefined,
@@ -162,16 +181,32 @@ export function conciliarPedido(
       return null;
   }
   const aprovado = novo.status === "aprovado";
+  const inicioAnterior = anterior ? inicioPago(anterior) : null;
+  const inicio =
+    novo.inicio ?? inicioAnterior ?? (aprovado ? novo.ocorridoEm : null);
+  // Uma retomada sem novo pagamento não reinicia o período pago.
+  const mesmoPeriodo =
+    !novo.inicio ||
+    !inicioAnterior ||
+    novo.inicio.getTime() === inicioAnterior.getTime();
+  const conflitoAfiliado =
+    anterior?.afiliadoEmail && novo.afiliadoEmail &&
+    anterior.afiliadoEmail !== novo.afiliadoEmail;
   const prazo =
     novo.vencimento ??
-    (anterior?.status === "aprovado" ? anterior.vencimento : null) ??
-    new Date(novo.ocorridoEm.getTime() + dias * 86400000);
+    (mesmoPeriodo ? anterior?.vencimento : null) ??
+    vencimentoPlano(inicio ?? novo.ocorridoEm, dias);
   return {
     ...novo,
+    ofertaId: novo.ofertaId ?? anterior?.ofertaId ?? null,
+    inicio,
     id: novo.eventoId,
     usuarioId: anterior?.usuarioId ?? null,
     assinaturaId: novo.assinaturaId ?? anterior?.assinaturaId ?? null,
     afiliado: novo.afiliado ?? anterior?.afiliado ?? null,
+    afiliadoEmail: conflitoAfiliado
+      ? null
+      : (novo.afiliadoEmail ?? anterior?.afiliadoEmail ?? null),
     comissaoCentavos:
       novo.comissaoCentavos ?? anterior?.comissaoCentavos ?? null,
     vencimento: estorno
@@ -192,6 +227,8 @@ export function prazoCakto(pedidos: CompraCakto[], agora = new Date()) {
       p.status === "pendente"
     )
       continue;
+    const inicio = inicioPago(p);
+    if (inicio && !(inicio <= agora)) continue;
     if (p.vencimento.getTime() > fim) fim = p.vencimento.getTime();
   }
   return fim > agora.getTime() ? new Date(fim) : null;

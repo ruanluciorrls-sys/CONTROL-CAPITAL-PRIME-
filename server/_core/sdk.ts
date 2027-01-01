@@ -115,17 +115,14 @@ class SDKServer {
       throw ForbiddenError("User not found");
     }
 
-    if (!user.isActive || !acessoCaktoPermitido({...user, assinaturaCakto:user.loginMethod==="cakto"})) {
+    if (!user.isActive || user.loginMethod==="excluido" || (user.role !== "admin" && user.subscriptionStatus === "inactive") || !acessoCaktoPermitido({...user, assinaturaCakto:user.loginMethod==="cakto"})) {
       throw ForbiddenError("User account is deactivated");
     }
 
-    // Atualiza o último acesso — NÃO-FATAL: se a escrita falhar, não derruba a sessão.
-    if (user.openId) {
-      try {
-        await db.upsertUser({ openId: user.openId, lastSignedIn: new Date() });
-      } catch (e) {
-        console.warn("[Auth] Falha ao atualizar lastSignedIn (ignorado):", String(e));
-      }
+    // A sessão e o vencimento já foram validados. Não bloquear a leitura da
+    // planilha com uma escrita a cada lote de consultas.
+    if (user.openId && (!user.lastSignedIn || Date.now() - user.lastSignedIn.getTime() >= 60_000)) {
+      void db.registrarPresenca(user.id).catch(() => console.warn("[Auth] Falha ao registrar presença."));
     }
 
     return user;

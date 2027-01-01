@@ -11,7 +11,7 @@ vi.mock("@/contexts/AppContext", () => ({
   useVisibilidadeOperadores: () => ({ mutateAsync: dados.salvar, isPending: false }),
 }));
 vi.mock("@/lib/trpc", () => ({
-  trpc: { admin: { users: {
+  trpc: { useUtils: () => ({ afiliados:{admin:{invalidate:vi.fn()}} }), admin: { users: {
     list: { useQuery: () => ({ data: [] }) },
     toggleActive: { useMutation: () => ({}) },
   } } },
