@@ -5,6 +5,7 @@
 - O papel de parede (1,4 MB) saiu da consulta de aparência, repetida a cada minuto por todos os usuários. Agora tem endereço próprio (/api/fundo) e o navegador guarda a imagem.
 - Ferramentas de edição (360 KB) e caminhos do código não vão mais para a página publicada. Arquivos de /assets ficam guardados por 1 ano.
 - Conexões com o banco ficam prontas por 10 minutos, em vez de 20 segundos: abrir uma nova custa mais de 1 segundo.
+- Metas, casas, despesas e receitas: a cada conferência automática o banco envia só uma assinatura do conteúdo. As linhas viajam de novo apenas quando algo muda.
 - Logo em 3D no topo e na entrada, com uma volta de vez em quando. Nova animação de carregamento com a logo. Respeita movimento reduzido e a pausa da animação de fundo.
 - Placas das Premiações inclinam ao passar o mouse.
 - Exige publicar a API junto com o painel.

@@ -1,5 +1,5 @@
 import { validarExclusao } from "./gestao-contas";
-import { eq, ne, desc, sql, inArray, and, asc, isNull, isNotNull, or, getTableColumns } from "drizzle-orm";
+import { eq, ne, desc, sql, inArray, and, asc, isNull, isNotNull, or, getTableColumns, getTableName } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { InsertUser, users, casas, relatorios, contas, userSettings, gastosProxy, Casa, Relatorio, InsertCasa, InsertRelatorio, Conta, InsertConta, UserSettings, GastoProxy, InsertGastoProxy, slots, Slot, InsertSlot, plataformas, PlataformaDb, InsertPlataforma, pushConfig, PushConfig, pushSubscriptions, PushSubscriptionRow, InsertPushSubscription, receitas, Receita, InsertReceita, pixTags, chavesPix, PixTag, ChavePix, InsertPixTag, InsertChavePix, redeNotas } from "../drizzle/schema";
@@ -623,10 +623,36 @@ async function ensureMetaRecargaSchema() {
   return db;
 }
 
+/** As telas repetem estas leituras a cada 12s. O banco devolve só uma assinatura do
+ * conteúdo e as linhas viajam de novo apenas quando algo mudou. */
+const listasGuardadas = new Map<string, { marca: string; linhas: unknown[]; uso: number }>();
+const LISTAS_MAXIMO = 400;
+const LISTAS_VALIDADE = 30 * 60_000; // conta parada não fica na memória
+type TabelaDaConta = typeof casas | typeof relatorios | typeof gastosProxy | typeof receitas;
+async function lerSeMudou<T>(
+  db: NonNullable<Awaited<ReturnType<typeof getDb>>>, tabela: TabelaDaConta, userId: number, ler: () => Promise<T[]>,
+): Promise<T[]> {
+  const chave = `${getTableName(tabela)}:${userId}`;
+  // A assinatura vem antes das linhas: uma mudança no meio aparece na próxima leitura.
+  const [{ marca }] = await db.select({
+    marca: sql<string>`md5(coalesce(string_agg(${tabela}::text, '|' order by ${tabela.id}), ''))`,
+  }).from(tabela as typeof casas).where(eq(tabela.userId, userId));
+  const guardada = listasGuardadas.get(chave);
+  const linhas = guardada?.marca === marca ? guardada.linhas as T[] : await ler();
+  listasGuardadas.delete(chave);
+  listasGuardadas.set(chave, { marca, linhas, uso: Date.now() });
+  // O Map guarda a ordem de uso: as primeiras são as paradas há mais tempo.
+  for (const [antiga, { uso }] of Array.from(listasGuardadas)) {
+    if (listasGuardadas.size <= LISTAS_MAXIMO && Date.now() - uso < LISTAS_VALIDADE) break;
+    listasGuardadas.delete(antiga);
+  }
+  return linhas.slice();
+}
+
 export async function getCasasByUserId(userId: number): Promise<Casa[]> {
   const db = await ensureMetaRecargaSchema();
   if (!db) return [];
-  return db.select().from(casas).where(eq(casas.userId, userId));
+  return lerSeMudou(db, casas, userId, async () => db.select().from(casas).where(eq(casas.userId, userId)));
 }
 
 export async function getNomeCasa(userId: number, casaId: string): Promise<string | undefined> {
@@ -662,7 +688,7 @@ export async function deleteCasa(id: string, userId: number): Promise<void> {
 export async function getRelatoriosByUserId(userId: number): Promise<Relatorio[]> {
   const db = await getDb();
   if (!db) return [];
-  return db.select().from(relatorios).where(eq(relatorios.userId, userId));
+  return lerSeMudou(db, relatorios, userId, async () => db.select().from(relatorios).where(eq(relatorios.userId, userId)));
 }
 
 export async function getIdsRelatoriosReordenaveis(userId: number, ids: string[]): Promise<string[]> {
@@ -930,7 +956,8 @@ export async function updateUserSettings(userId: number, data: Partial<UserSetti
 export async function getGastosProxyByUserId(userId: number): Promise<GastoProxy[]> {
   const db = await getDb();
   if (!db) return [];
-  return db.select().from(gastosProxy).where(eq(gastosProxy.userId, userId)).orderBy(desc(gastosProxy.data));
+  return lerSeMudou(db, gastosProxy, userId, async () =>
+    db.select().from(gastosProxy).where(eq(gastosProxy.userId, userId)).orderBy(desc(gastosProxy.data)));
 }
 
 export async function createGastoProxy(gasto: InsertGastoProxy): Promise<GastoProxy | null> {
@@ -1003,7 +1030,8 @@ const camposReceita = { ...getTableColumns(receitas), data: sql<string>`${receit
 
 export async function getReceitasByUserId(userId: number): Promise<Receita[]> {
   const db = await ensureReceitasSchema();
-  return db.select(camposReceita).from(receitas).where(eq(receitas.userId, userId)).orderBy(desc(receitas.data), desc(receitas.criadoEm));
+  return lerSeMudou(db, receitas, userId, async () =>
+    db.select(camposReceita).from(receitas).where(eq(receitas.userId, userId)).orderBy(desc(receitas.data), desc(receitas.criadoEm)));
 }
 
 export async function resolverCasaDaReceita(userId: number, casa: z.infer<typeof casaDaReceitaInput> | undefined) {

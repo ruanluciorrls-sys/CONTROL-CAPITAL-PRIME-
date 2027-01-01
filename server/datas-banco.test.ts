@@ -59,4 +59,22 @@ describe.skipIf(!local)("datas e filtros por conta no Postgres real", () => {
     await banco.deletePushSubscription("https://push/1", 1);
     expect(await total()).toBe(0);
   });
+
+  it("busca a lista inteira só quando ela muda, sem misturar contas", async () => {
+    await db.execute(sql`CREATE TABLE "gastosProxy" (id text, "userId" int, valor numeric, descricao text, data date,
+      "criadoEm" timestamp DEFAULT now(), "atualizadoEm" timestamp DEFAULT now())`);
+    await db.execute(sql`INSERT INTO "gastosProxy" (id, "userId", valor, data) VALUES ('g1', 1, 10, '2026-12-30'), ('g2', 1, 20, '2026-12-31'), ('g3', 2, 99, '2026-12-31')`);
+    const ids = async (conta: number) => (await banco.getGastosProxyByUserId(conta)).map(g => `${g.id}:${g.valor}`);
+    const primeira = await banco.getGastosProxyByUserId(1);
+    expect(primeira.map(g => g.id)).toEqual(["g2", "g1"]);
+    // Mesma linha na memória: a segunda leitura não trouxe as linhas de novo.
+    expect((await banco.getGastosProxyByUserId(1))[0]).toBe(primeira[0]);
+    expect(await ids(2)).toEqual(["g3:99"]);
+    // Mudança feita por fora do painel, sem mexer na data de atualização.
+    await db.execute(sql`UPDATE "gastosProxy" SET valor = 11 WHERE id = 'g1'`);
+    expect(await ids(1)).toEqual(["g2:20", "g1:11"]);
+    await db.execute(sql`DELETE FROM "gastosProxy" WHERE "userId" = 1`);
+    expect(await ids(1)).toEqual([]);
+    expect(await ids(2)).toEqual(["g3:99"]);
+  });
 });
