@@ -39,7 +39,7 @@
 [data-prime-teste] .prime-account-action:hover, [data-prime-teste] .prime-account-signout { background:#300e14; color:#ff8699 }
 [data-prime-teste] .prime-account-area button[title*="Instalar"] { background:#fff !important; color:#111 !important; box-shadow:none !important }
 [data-prime-teste] .prime-medallion { background:none; border:none; box-shadow:none; border-radius:0 }
-[data-prime-teste] .prime-medallion img { border-radius:0; width:100%; height:auto; filter:drop-shadow(0 3px 9px #faad1733) }
+[data-prime-teste] .prime-medallion img { border-radius:0; width:100%; height:auto; filter:drop-shadow(0 3px 9px #ed00302b) }
 [data-prime-teste] .prime-account-profile .prime-medallion { width:33px; height:33px }
 [data-prime-teste] .prime-profit-card {
   background:radial-gradient(ellipse at 93% 120%, #5a0a18,transparent 58%),linear-gradient(130deg,#1d1d20,#0f0f11) !important;
@@ -120,7 +120,7 @@
   [data-prime-teste] .prime-shell .sticky .group:has(> h1) { display:flex !important; align-items:center; }
   [data-prime-teste] .prime-shell .sticky > div > .flex > div:has(h1) { display:flex !important }
   [data-prime-teste] .prime-shell .sticky h1 { display:block !important; font-size:18px !important; letter-spacing:.11em !important; padding:0; }
-  [data-prime-teste] .prime-shell .sticky h1::before { background:url(./coroa.svg) center / contain no-repeat; display:inline-block; width:31px; height:27px; vertical-align:middle; margin-right:9px; content:"" }
+  [data-prime-teste] .prime-shell .sticky h1::before { background:url("/icon.svg?v=05a") center / contain no-repeat; display:inline-block; width:31px; height:31px; vertical-align:middle; margin-right:9px; content:"" }
   [data-prime-teste] .prime-shell .sticky h1 + div { display:none }
   [data-prime-teste] .prime-shell .sticky .group:has(>h1) + div { display:none }
   .previa-aviso { font-size:11px; gap:3px; margin-bottom:12px }

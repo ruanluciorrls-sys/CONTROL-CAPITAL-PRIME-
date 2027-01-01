@@ -1,6 +1,4 @@
 import type { CSSProperties } from "react";
-import { visualPrime } from "@/previa/modo";
-import coroa from "../previa/coroa.svg";
 
 export function PrimeAtmosphere({ meteoros = false, fundo, paused = false, forceMotion = false }: {
   meteoros?: boolean; fundo?: string | null; paused?: boolean; forceMotion?: boolean;
@@ -31,6 +29,6 @@ export function AmbientControl({ paused, stoppedBySystem, toggle }: {
 
 export function PrimeEmblem({ className = "" }: { className?: string }) {
   return <span aria-hidden="true" className={`prime-medallion ${className}`}>
-    <img src={visualPrime ? coroa : "/icon.svg"} alt="" width="48" height="48" draggable="false" />
+    <img src="/icon.svg?v=05a" alt="" width="48" height="48" draggable="false" />
   </span>;
 }

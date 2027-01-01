@@ -142,7 +142,7 @@ export default function Login() {
           <PrimeEmblem />
           <div>
             <h1 className="login-title">CAPITAL PRIME</h1>
-            <p className="login-subtitle">CONTROL</p>
+            <p className="login-subtitle">Painel de controle</p>
           </div>
         </div>
 
@@ -217,7 +217,7 @@ export default function Login() {
         </div>
 
         <p className="login-footer">
-          Capital Prime Control © {new Date().getFullYear()}
+          Capital Prime © {new Date().getFullYear()}
         </p>
       </div>
     </div>

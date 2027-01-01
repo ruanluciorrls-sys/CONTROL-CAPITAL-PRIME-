@@ -19,7 +19,6 @@ import {
   Edit3,
   X,
   BarChart3,
-  Crown,
   DollarSign,
   Zap,
   ChevronDown,
@@ -1031,7 +1030,7 @@ export default function Faturamento() {
           <header className="flex items-center justify-between gap-3">
             <div>
               <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[.16em]">
-                <Crown size={20} className="text-red-400" aria-hidden="true" /> Capital Prime
+                <img src="/icon.svg?v=05a" alt="" width={24} height={24} /> Capital Prime
               </p>
               <h2 id="titulo-apresentacao" className="mt-1 text-sm text-white/70">
                 Faturamento · {new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeZone: "UTC" }).format(new Date(diaHoje))}

@@ -402,14 +402,10 @@ export default function AdminPanel() {
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl flex items-center justify-center text-[#050b18]"
-            style={{ background: "linear-gradient(135deg, #d4a017, #f59e0b)" }}
-          >
-            <Shield size={20} />
-          </div>
+          <img src="/icon.svg?v=05a" alt="" width={42} height={42} className="shrink-0" />
           <div>
             <h1 className="text-xl font-black text-white/90">Painel de Administração</h1>
-            <p className="text-[10px] text-white/30 uppercase tracking-widest">Gerencie usuários e assinaturas do Capital Prime Control</p>
+            <p className="text-[10px] text-white/30 uppercase tracking-widest">Gerencie usuários e assinaturas do Capital Prime</p>
           </div>
         </div>
         <button

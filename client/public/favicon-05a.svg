@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360"><title>Capital Prime</title><defs>
+  <linearGradient id="haste" gradientUnits="userSpaceOnUse" x1="196" y1="177" x2="254" y2="321">
+    <stop stop-color="#270003"/><stop offset=".23" stop-color="#70000c"/><stop offset=".65" stop-color="#ca0024"/><stop offset="1" stop-color="#ff1143"/>
+  </linearGradient>
+  <linearGradient id="cauda" x1=".3" y1=".1" x2=".74" y2=".93">
+    <stop stop-color="#2c0004"/><stop offset=".44" stop-color="#81000c"/><stop offset=".74" stop-color="#d00022"/><stop offset=".98" stop-color="#ff0033"/>
+  </linearGradient>
+  <linearGradient id="dobra" x1="327" y1="95" x2="444" y2="220" gradientUnits="userSpaceOnUse">
+    <stop stop-color="#870017"/><stop offset=".24" stop-color="#ff2955"/><stop offset=".55" stop-color="#cc0023"/><stop offset=".86" stop-color="#600009"/><stop offset="1" stop-color="#370001"/>
+  </linearGradient>
+  <linearGradient id="arco" gradientUnits="userSpaceOnUse" x1="145" y1="194" x2="351" y2="101">
+    <stop stop-color="#780009"/><stop offset=".135" stop-color="#f60032"/><stop offset=".225" stop-color="#ff315a"/><stop offset=".32" stop-color="#ff002e"/><stop offset=".63" stop-color="#8a0012"/><stop offset="1" stop-color="#370004"/>
+  </linearGradient>
+  <linearGradient id="fita" gradientUnits="userSpaceOnUse" x1="234" y1="245" x2="461" y2="351">
+    <stop stop-color="#610006"/><stop offset=".27" stop-color="#820010"/><stop offset=".53" stop-color="#cf0027"/><stop offset=".68" stop-color="#ff214b"/><stop offset=".78" stop-color="#ff0033"/><stop offset=".94" stop-color="#82000d"/><stop offset="1" stop-color="#650009"/>
+  </linearGradient>
+  <linearGradient id="luz" gradientUnits="userSpaceOnUse" x1="228" y1="271" x2="491" y2="219">
+    <stop stop-color="#ff0027"/><stop offset=".44" stop-color="#ff0041"/><stop offset=".74" stop-color="#ff7291"/><stop offset="1" stop-color="#f60026"/>
+  </linearGradient>
+  <linearGradient id="ouro" gradientUnits="userSpaceOnUse" x1="279" y1="208" x2="410" y2="223">
+    <stop stop-color="#ffdb5e"/><stop offset=".16" stop-color="#d79100"/><stop offset=".34" stop-color="#ffcd46"/><stop offset=".51" stop-color="#ffdf77"/><stop offset=".73" stop-color="#eaa20b"/><stop offset="1" stop-color="#ffc931"/>
+  </linearGradient>
+</defs>
+<g id="P" transform="translate(-140 -91)">
+  <path fill="url(#haste)" d="M191 170 255 146V319Q200 345 191 430Z"/>
+  <path fill="url(#cauda)" d="M191 446V365L255 334V392Z"/>
+  <path fill="url(#dobra)" d="M249 102C334 85 442 92 478 150C511 211 468 255 397 264C462 224 440 185 433 176C405 120 325 93 249 104Z"/>
+  <path fill="url(#arco)" d="M148 241C144 147 183 115 249 102C325 90 405 118 433 176C395 116 157 156 148 241Z"/>
+  <path fill="url(#fita)" d="M191 446V365C191 306 275 280 359 268C446 256 503 226 476 146C506 195 495 272 444 307C381 349 309 331 255 346C204 361 197 399 191 446Z"/>
+  <path fill="url(#luz)" d="M191 365C191 306 275 280 359 268C446 256 503 226 476 146C508 224 447 258 360 271C276 283 192 307 191 365Z"/>
+  <path fill="#ff3860" d="M249 102C325 90 405 118 433 176C404 120 324 92 249 102Z"/>
+</g>
+<g id="Coroa" transform="translate(-140 -91)">
+  <path fill="#ffcb43" d="M271 187 318 218 345 159 372 218 419 187 396 252Q345 237 293 252Z"/></g></svg>

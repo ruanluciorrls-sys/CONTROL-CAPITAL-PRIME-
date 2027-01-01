@@ -13,7 +13,7 @@ import { AppProvider, useApp } from "@/contexts/AppContext";
 import { BlocoNotasProvider } from "@/contexts/BlocoNotasContext";
 import { SupabaseProvider } from "@/contexts/SupabaseContext";
 import Login from "@/pages/Login";
-import { Ellipsis, Moon, Sun, LogOut, Crown, Key, RefreshCw, X } from "lucide-react";
+import { Ellipsis, Moon, Sun, LogOut, Key, RefreshCw, X } from "lucide-react";
 import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { toast } from "sonner";
 import { useAuth } from "@/_core/hooks/useAuth";
@@ -222,15 +222,8 @@ function AppContent() {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="text-center">
-          <div style={{
-            width: 48, height: 48,
-            border: "3px solid rgba(26,58,143,0.2)",
-            borderTopColor: "#1a3a8f",
-            borderRadius: "50%",
-            animation: "spin 0.8s linear infinite",
-            margin: "0 auto 16px",
-          }} />
-          <p className="text-foreground font-medium">Capital Prime Control</p>
+          <PrimeEmblem className="mb-4" />
+          <p className="text-foreground font-medium">Capital Prime</p>
           <p className="text-muted-foreground text-sm">Carregando...</p>
         </div>
       </div>
@@ -248,7 +241,7 @@ function AppContent() {
       {/* ── MOBILE HEADER (ONLY VISIBLE ON MOBILE SCREENS) ── */}
       <div className="md:hidden w-full sticky top-0 z-20">
         <HeaderWithThemeToggle
-          nomeApp={state.nomeApp || "CAPITAL PRIME CONTROL"}
+          nomeApp={state.nomeApp || "CAPITAL PRIME"}
           activeTab={activeTab}
           onTabChange={handleTabChange}
           tabs={tabs}
@@ -272,7 +265,7 @@ function AppContent() {
           <PrimeEmblem />
           <div className="min-w-0">
             <h1 className="prime-wordmark">CAPITAL PRIME</h1>
-            <p className="prime-wordmark-sub">{emPrevia ? "PRÉVIA PRIVADA" : "CONTROL"}</p>
+            <p className="prime-wordmark-sub">{emPrevia ? "PRÉVIA PRIVADA" : "PAINEL"}</p>
           </div>
         </div>
 
@@ -287,7 +280,7 @@ function AppContent() {
             <div className="cp-acoes-rodape"><InstallButton /><NotificationCenter atalho /></div>
           </> : <>
           <div className="prime-account-profile">
-            {visualPrime ? <PrimeEmblem /> : <img src="/icon.svg" alt="" width="38" height="38" draggable={false} />}
+            <PrimeEmblem />
             <div className="min-w-0">
               <p className="prime-account-caption">Logado como</p>
               <p className="prime-account-email" title={user.email || user.name || undefined}>{user.email || user.name}</p>
@@ -546,25 +539,7 @@ function HeaderWithThemeToggle({
         
         {/* Left Side: Hexagonal Premium Logo and Badge */}
         <div className="flex items-center gap-3 w-full md:w-1/4 justify-center md:justify-start">
-          <div className="relative group cursor-pointer shrink-0">
-            <div className="absolute -inset-1.5 rounded-xl blur-lg opacity-30 group-hover:opacity-60 transition duration-500"
-              style={{ background: "linear-gradient(135deg, #d4a017, #f97316)" }}
-            />
-            <div className="relative flex items-center justify-center"
-              style={{
-                width: 42, height: 42,
-                background: "linear-gradient(145deg, #241400, #0d0500)",
-                borderRadius: 12,
-                border: "1.5px solid rgba(243,208,120,0.65)",
-                boxShadow: "0 0 20px rgba(212,160,23,0.45)",
-                flexShrink: 0,
-              }}
-            >
-              {visualPrime ? <PrimeEmblem /> : <Crown style={{ color: "#ffe9a8", filter: "drop-shadow(0 0 12px rgba(243,208,120,0.95))" }}
-                size={20} strokeWidth={2} className="group-hover:scale-110 transition duration-300"
-              />}
-            </div>
-          </div>
+          <PrimeEmblem className="prime-header-symbol" />
           <div className="hidden lg:flex flex-col">
             <span className="text-[10px] uppercase font-bold tracking-[0.2em] text-[#d4a017]">Premium Client</span>
             <span className="text-[11px] text-white/60 font-medium">Dashboard v2026</span>
@@ -597,7 +572,7 @@ function HeaderWithThemeToggle({
               textShadow: "0 0 10px rgba(212,160,23,0.5)",
               marginRight: "-0.5em" /* Compensa o letter-spacing da última letra */
             }}>
-              CONTROL
+              PAINEL
             </p>
             <span className="w-8 h-[1px]" style={{ background: "linear-gradient(to left, transparent, rgba(212,160,23,0.5))" }}></span>
           </div>

@@ -19,8 +19,8 @@ self.addEventListener("push", (event) => {
 
   const options = {
     body: data.body,
-    icon: "/icon.svg",
-    badge: "/icon.svg",
+    icon: "/prime-05a-192.png",
+    badge: "/prime-05a-badge.png",
     vibrate: [120, 60, 120],
     tag: data.tag || "capital-prime",
     renotify: true,

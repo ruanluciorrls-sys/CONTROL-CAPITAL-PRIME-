@@ -2,13 +2,15 @@
 
 > **Leia este arquivo inteiro antes de mexer no código.** Ele existe para que qualquer IA (Claude, GPT, Gemini, etc.) consiga continuar o trabalho sem quebrar nada e sem precisar redescobrir tudo. Mantenha-o atualizado quando fizer mudanças estruturais.
 
-Última atualização: **2026-12-15** · Versão do app: **1.48.0** (ver [`CHANGELOG.md`](CHANGELOG.md)).
+Última atualização: **2027-01-01** · Versão do app: **1.53.2** (ver [`CHANGELOG.md`](CHANGELOG.md)).
 
 O layout comum mantém a rolagem nativa e a transição de rota em `PageFade`. As cenas GSAP ficam restritas às páginas carregadas sob demanda e respeitam movimento reduzido. Não esconda conteúdo aguardando animação nem condicione ações ou salvamento a ela.
 
 `PrimeNavigation` compartilha ícones e grupos entre desktop e mobile, depois da filtragem de acesso em `App`. `PrimeAtmosphere` mantém o papel de parede do servidor e anima as estrelas acima dele. `usePrimeAmbient` segue a preferência de movimento do sistema por padrão e só permite ativação explícita do fundo neste navegador; não muda dados da conta nem reativa as outras animações.
 
 ---
+
+**Marca oficial:** [Capital Prime 05A](MARCA.md). Usar o P de fita vermelha com coroa dourada de `client/public/icon.svg` em futuras telas, apresentações e materiais. Não recuperar a coroa isolada nem substituir por outra proposta sem pedido do titular.
 
 ## 1. Quem é o usuário (importante)
 

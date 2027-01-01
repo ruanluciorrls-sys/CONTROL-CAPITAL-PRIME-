@@ -52,8 +52,7 @@
 
 .prime-side-nav { padding: 14px; }
 .prime-sidebar-brand { padding: 20px 16px; }
-.prime-sidebar-brand .prime-medallion { width: 49px; height: 49px; border-radius: 13px; }
-.prime-sidebar-brand .prime-medallion img { width: 37px; height: 37px; border-radius: 8px; }
+.prime-sidebar-brand .prime-medallion { width: 49px; height: 49px; }
 .prime-wordmark {
   color: #ffe4ab;
   font-size: 18px;
@@ -152,7 +151,7 @@
   border-radius: 13px;
   background: radial-gradient(ellipse at top right, #bc8a3430, transparent 75%), #141d2f;
 }
-.prime-account-profile img { flex: none; border-radius: 9px; }
+.prime-account-profile img { flex: none; }
 .prime-account-caption {
   color: #efcf8a;
   font-size: 10px;
@@ -268,12 +267,11 @@
   width: 62px;
   height: 62px;
   flex: none;
-  border: 1px solid #eccc838c;
-  border-radius: 17px;
-  background: linear-gradient(147deg, #79531d, #101422 67%);
-  box-shadow: 2px 4px 0 #493518, inset 0 0 9px #efcf8a32, 0 8px 24px #0203099c;
+  filter: drop-shadow(0 2px 7px #b2002226);
 }
-.prime-medallion img { display: block; border-radius: 11px; }
+.prime-medallion img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.prime-account-profile .prime-medallion { width: 38px; height: 38px; }
+.prime-header-symbol { width: 42px; height: 42px; }
 .prime-profit-decoration .prime-medallion {
   transform: translateY(-20px) rotate(-8deg);
   animation: prime-medallion-float 7s ease-in-out infinite alternate;

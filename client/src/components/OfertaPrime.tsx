@@ -3,7 +3,7 @@ export default function OfertaPrime() {
   return (
     <section className="overflow-hidden rounded-2xl border border-white/10 bg-[#100f13] text-white">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-gradient-to-r from-[#53091c] to-transparent p-4">
-        <h3 className="font-black">Capital Prime Control · Mensal</h3>
+        <h3 className="inline-flex items-center gap-2 font-black"><img src="/icon.svg?v=05a" alt="" width={26} height={26} />Capital Prime · Mensal</h3>
         <span className="text-xs font-semibold uppercase text-rose-200">
           {plano.desconto}% na primeira ativação
         </span>

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.53.2 · Identidade oficial Capital Prime 05A
+
+- Símbolo oficial: P de fita vermelha com coroa dourada interna. Aplicado no login, carregamento, navegação, conta, administração, oferta e apresentação do faturamento.
+- Novo ícone de navegador, instalação, notificações e compartilhamento. Arquivo-mestre: client/public/icon.svg. Manter a escolha nas próximas versões; consultar MARCA.md.
+- Reversão visual: voltar à versão 1.53.1, sem mudanças em banco, assinatura ou Cakto.
+
 ## 1.53.1 · Recadastro, plano manual e divulgação
 
 - Administrador principal: e-mails de contas excluídas podem ser usados no cadastro manual, inclusive exclusões da versão anterior. A nova conta tem outro ID, senha e prazo, sem herdar dados antigos. Não libera e-mail de conta existente, bloqueada ou apenas vencida.
