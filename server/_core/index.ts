@@ -42,6 +42,7 @@ async function startServer() {
   registerOAuthRoutes(app);
   // Cron externo: dispara o agendador de notificações (acorda o servidor nos horários)
   app.get("/api/cron", async (_req, res) => {
+    if (process.env.PRIME_AGENDADORES === "0") return void res.json({ ok: true, pausado: true });
     try {
       await executarTickAgendador();
       res.json({ ok: true, ts: new Date().toISOString() });
@@ -75,8 +76,10 @@ async function startServer() {
     console.log(`Server running on http://localhost:${port}/`);
   });
 
+  // A cópia de teste usa o mesmo banco: sem isto, avisos e cobranças sairiam em dobro.
+  const agendar = process.env.PRIME_AGENDADORES !== "0";
   if (process.env.DATABASE_URL) {
-    iniciarCobrancas();
+    if (agendar) iniciarCobrancas();
     void ensureOperadoresSchema().catch(() => console.error("[Operadores] Não foi possível preparar as tabelas."));
   }
 
@@ -86,7 +89,7 @@ async function startServer() {
     await ensureReceitasTable();
     await ensureRelatorioPrazo();
     await ensureChavesPixTables();
-    iniciarAgendadorPush();
+    if (agendar) iniciarAgendadorPush();
   } catch (e) { console.error("[Push] Falha ao iniciar push:", e); }
 }
 
