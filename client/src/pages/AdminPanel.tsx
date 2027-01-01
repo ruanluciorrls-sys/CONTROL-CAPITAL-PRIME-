@@ -1,6 +1,7 @@
 import PainelMensal, { LinkDivulgacao } from "@/components/PainelMensal";
 import { somarMeses } from "@shared/prazos";
 import AfiliadosAdmin from "@/components/AfiliadosAdmin";
+import PremiacoesAdmin from "@/components/PremiacoesAdmin";
 import CaktoAdmin from "@/components/CaktoAdmin";
 import { useState } from "react";
 import { trpc } from "@/lib/trpc";
@@ -435,7 +436,7 @@ export default function AdminPanel() {
         </label>
       </section>}
 
-      {user.isPrimaryAdmin && <><LinkDivulgacao /><PainelMensal /><AfiliadosAdmin /><CaktoAdmin /></>}
+      {user.isPrimaryAdmin && <><LinkDivulgacao /><PainelMensal /><AfiliadosAdmin /><PremiacoesAdmin /><CaktoAdmin /></>}
 
       <section aria-label="Usuários cadastrados" className="space-y-4">
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">

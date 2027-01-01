@@ -601,6 +601,7 @@ export async function excluirConta(id:number,admin:number,email:string){
  validarExclusao(u,admin,email);
  await t.update(users).set({isActive:0,loginMethod:"excluido",email:null,passwordHash:null,subscriptionStatus:"inactive",updatedAt:new Date()}).where(eq(users.id,id));
  if((await t.execute(sql`select to_regclass('prime_cobranca_contato') as nome`))[0]?.nome)await t.execute(sql`delete from prime_cobranca_contato where usuario=${id}`);
+ if((await t.execute(sql`select to_regclass('prime_placas') as nome`))[0]?.nome)await t.execute(sql`update prime_placas set entrega=null where usuario=${id}`);
  return {success:true};
  });
 }

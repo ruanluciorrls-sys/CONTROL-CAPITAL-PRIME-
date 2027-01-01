@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.54.0 · Premiações
+
+- Nova página Premiações: placas de R$ 10, 20, 30, 40, 50, 100, 500 mil e 1 milhão, liberadas pelo faturamento acumulado (metas finalizadas e receitas, antes das despesas). O servidor recalcula o total no pedido.
+- Etapas: pedido, análise, pagamento da taxa, produção e envio com rastreio. Recusa com motivo permite pedir de novo. A taxa vista no pedido não muda depois.
+- Painel Admin: pedidos de placas, taxa e link de pagamento da Cakto por faixa. Sem taxa cadastrada, a faixa mostra "abrem em breve". A confirmação do pagamento é manual e não altera assinaturas.
+- Endereço de entrega criptografado, visível só para o administrador principal e apagado quando a conta é excluída.
+- Tabelas novas: prime_placas e prime_placas_taxas, criadas no primeiro uso, com RLS. Exige publicar a API junto com o painel.
+- Reversão: voltar ao painel e à API anteriores. As tabelas novas podem ficar.
+
 ## 1.53.6 · capitalprime.site como endereço padrão
 
 - Abrir o painel em control-capital-prime.vercel.app leva à mesma página em capitalprime.site. Links de ativação e de nova senha são preservados.

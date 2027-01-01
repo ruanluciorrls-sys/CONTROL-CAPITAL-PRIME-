@@ -1,3 +1,5 @@
+import { minhasPlacas, solicitarPlaca, painelPlacas, salvarTaxaPlaca, gerirPlaca } from "./premiacoes";
+import { gerirPlacaInput, nomeDaPlaca, placaDoNivel, solicitarPlacaInput, taxaPlacaInput } from "../shared/premiacoes";
 import { pedirSenhaInput, novaSenhaInput, solicitarSenha, trocarSenhaPorLink } from "./recuperar-senha";
 import { fimCadastro } from "./gestao-contas";
 import { excluirConta } from "./db";
@@ -127,6 +129,30 @@ export const appRouter = router({
     gerir: primaryAdminProcedure.input(acaoAfiliado).mutation(({input})=>alterarAfiliado(input)),
     convite: primaryAdminProcedure.input(z.object({url:z.string().trim().max(1000).nullable()}).strict())
       .mutation(({input,ctx})=>salvarConvite(ctx.user.id,input.url)),
+  }),
+  premiacoes: router({
+    minhas: protectedProcedure.query(({ctx})=>{
+      ctx.res.setHeader("Cache-Control","private, no-store");
+      return minhasPlacas(ctx.user.id);
+    }),
+    solicitar: protectedProcedure.input(solicitarPlacaInput).mutation(async ({ctx,input})=>{
+      const resposta = await solicitarPlaca(ctx.user.id,input);
+      const admin = await getPrimaryAdminId();
+      if (admin) void sendPushToUser(admin,{title:"🏆 Novo pedido de placa",body:`Placa de ${nomeDaPlaca(placaDoNivel(input.nivel)!)} aguardando sua análise.`,tag:"placa-pedido"}).catch(()=>{});
+      return resposta;
+    }),
+    admin: primaryAdminProcedure.query(({ctx})=>{
+      ctx.res.setHeader("Cache-Control","private, no-store");
+      return painelPlacas();
+    }),
+    taxa: primaryAdminProcedure.input(taxaPlacaInput).mutation(({input})=>salvarTaxaPlaca(input)),
+    gerir: primaryAdminProcedure.input(gerirPlacaInput).mutation(async ({input})=>{
+      const {usuario,nivel} = await gerirPlaca(input);
+      const aviso = {aprovar:"foi aprovada. Abra Premiações para pagar a taxa.",recusar:"não foi aprovada. Veja o motivo em Premiações.",
+        pago:"está em produção. Pagamento confirmado.",enviar:"foi enviada. O rastreio está em Premiações."}[input.acao];
+      void sendPushToUser(usuario,{title:"🏆 Sua placa Capital Prime",body:`A placa de ${nomeDaPlaca(placaDoNivel(nivel)!)} ${aviso}`,tag:"placa-"+nivel}).catch(()=>{});
+      return {ok:true};
+    }),
   }),
   assinatura: router({
     minha: protectedProcedure.query(async ({ctx})=>{

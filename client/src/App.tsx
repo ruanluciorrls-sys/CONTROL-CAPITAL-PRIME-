@@ -48,6 +48,7 @@ const EditarDados = lazy(registrarAba("editar-dados", () => import("@/pages/Edit
 const Slots = lazy(registrarAba("slots", () => import("@/pages/Slots")));
 const Assinatura = lazy(registrarAba("assinatura", () => import("@/pages/Assinatura")));
 const Afiliado = lazy(registrarAba("afiliados", () => import("@/pages/Afiliado")));
+const Premiacoes = lazy(registrarAba("premiacoes", () => import("@/pages/Premiacoes")));
 const AdminPanel = lazy(registrarAba("admin", () => import("@/pages/AdminPanel")));
 const Operadores = lazy(registrarAba("operadores", () => import("@/pages/Operadores")));
 
@@ -65,6 +66,7 @@ const publicTabs: PrimeTab[] = [
 
 const assinaturaTab: PrimeTab = { id: "assinatura", label: "Minha assinatura", group: "Visão geral", icon: <PrimeIcon nome="faturamento" /> };
 const afiliadoTab: PrimeTab = { id: "afiliados", label: "Afiliados", group: "Gestão", icon: <PrimeIcon nome="afiliados" /> };
+const premiacoesTab: PrimeTab = { id: "premiacoes", label: "Premiações", group: "Visão geral", icon: <PrimeIcon nome="premiacoes" /> };
 const adminTab: PrimeTab = { id: "admin", label: "Painel Admin", group: "Gestão", icon: <PrimeIcon nome="admin" /> };
 const rankingTab: PrimeTab = { id: "ranking", label: "Ranking", group: "Visão geral", icon: <PrimeIcon nome="ranking" /> };
 const operadoresTab: PrimeTab = { id: "operadores", label: "Operadores", group: "Gestão", icon: <PrimeIcon nome="operadores" /> };
@@ -167,6 +169,7 @@ function AppContent() {
     ...menu.flatMap(tab => tab.id === "dashboard" && podeVerRanking ? [tab, rankingTab] : [tab]),
     ...(podeGerirOperadores ? [operadoresTab] : []),
     ...(podeUsarAreaOperador ? [metasRecebidasTab] : []),
+    ...(!emPrevia ? [premiacoesTab] : []),
     ...(!emPrevia && user?.role === "user" ? [assinaturaTab] : []),
     ...(!emPrevia && user?.role === "user" && user.subscriptionStatus === "active" && (!user.subscriptionExpiresAt || +new Date(user.subscriptionExpiresAt) > Date.now()) ? [afiliadoTab] : []),
     ...(canUseAdmin ? [adminTab] : []),
@@ -211,6 +214,7 @@ function AppContent() {
       case "slots": return visualPrime ? dashboard : <Slots />;
       case "operadores": return podeGerirOperadores ? <Operadores gestor /> : dashboard;
       case "metas-recebidas": return podeUsarAreaOperador ? <Operadores gestor={false} /> : dashboard;
+      case "premiacoes": return emPrevia ? dashboard : <Premiacoes />;
       case "assinatura": return !emPrevia && user?.role==="user"? <Assinatura />:dashboard;
       case "afiliados": return !emPrevia && user?.role === "user" && user.subscriptionStatus === "active" && (!user.subscriptionExpiresAt || +new Date(user.subscriptionExpiresAt) > Date.now()) ? <Afiliado /> : dashboard;
       case "admin": return canUseAdmin ? <AdminPanel /> : dashboard;

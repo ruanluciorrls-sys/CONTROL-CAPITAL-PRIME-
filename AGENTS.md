@@ -2,7 +2,7 @@
 
 > **Leia este arquivo inteiro antes de mexer no código.** Ele existe para que qualquer IA (Claude, GPT, Gemini, etc.) consiga continuar o trabalho sem quebrar nada e sem precisar redescobrir tudo. Mantenha-o atualizado quando fizer mudanças estruturais.
 
-Última atualização: **2027-01-01** · Versão do app: **1.53.6** (ver [`CHANGELOG.md`](CHANGELOG.md)).
+Última atualização: **2027-01-01** · Versão do app: **1.54.0** (ver [`CHANGELOG.md`](CHANGELOG.md)).
 
 O layout comum mantém a rolagem nativa e a transição de rota em `PageFade`. As cenas GSAP ficam restritas às páginas carregadas sob demanda e respeitam movimento reduzido. Não esconda conteúdo aguardando animação nem condicione ações ou salvamento a ela.
 
@@ -29,6 +29,8 @@ Painel full-stack que um operador CPA usa para controlar a operação:
 - **Painel Admin** (só admin): cria usuários, controla assinatura (active/inactive/trial), reseta senha.
 - **Operadores (piloto)**: exclusivamente o admin principal pode vincular contas comuns existentes e distribuir metas CPA/recarga. O operador usa a área Metas recebidas sem misturar com as operações pessoais.
 - **PWA com Web Push**: instalável no celular, recebe notificações com o app fechado.
+
+- **Premiações**: placas por faixa de faturamento (`shared/premiacoes.ts`, `server/premiacoes.ts`). Os valores são digitados pelo usuário, por isso o pedido passa pela análise do admin principal antes do pagamento.
 
 ### Conceitos do domínio (decore isto)
 - **Casa / Meta**: a plataforma onde se opera. Tem `prazo` (data limite), `meta` (valor alvo), `media`.

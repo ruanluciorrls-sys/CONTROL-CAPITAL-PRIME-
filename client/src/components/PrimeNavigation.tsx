@@ -15,6 +15,7 @@ const desenhos = {
   plataformas: "M4 6h16v14H4z M4 10h16 M8 3v4 M16 3v4 M8 14h2 M14 14h2 M8 17h2",
   operadores: "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M3 19v-1a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v1z M16 6a2.5 2.5 0 0 1 0 5 M17 14a4 4 0 0 1 4 4v1h-3",
   metas: "M4 8h16l2 7v4H2v-4z M2 15h6l2 2h4l2-2h6 M12 3v8 M9 8l3 3 3-3",
+  premiacoes: "M7 4h10v5a5 5 0 0 1-10 0z M7 6H3v1a4 4 0 0 0 4 4 M17 6h4v1a4 4 0 0 1-4 4 M12 14v4 M8 21h8 M9 18h6",
   admin: "M12 3l8 3v5c0 4-3 7-8 10-5-3-8-6-8-10V6z M8 9l1 5h6l1-5-2.5 2-1.5-3-1.5 3z",
 } as const;
 
