@@ -8,6 +8,7 @@
 - Metas, casas, despesas e receitas: a cada conferência automática o banco envia só uma assinatura do conteúdo. As linhas viajam de novo apenas quando algo muda.
 - Logo em 3D no topo e na entrada, com uma volta de vez em quando. Nova animação de carregamento com a logo. Respeita movimento reduzido e a pausa da animação de fundo.
 - Placas das Premiações inclinam ao passar o mouse.
+- capitalprime.site passa a ser servido pela Hostinger, painel e API juntos. www leva ao endereço sem www.
 - Exige publicar a API junto com o painel.
 
 ## 1.54.1 · Nome livre na placa
