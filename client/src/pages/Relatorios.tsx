@@ -11,6 +11,7 @@ import SeletorJogos from "@/components/SeletorJogos";
 import EditorReembolso from "@/components/EditorReembolso";
 import { usePageTransition } from "@/hooks/usePageTransition";
 import { useConfirm } from "@/hooks/useConfirm";
+import { primeScroller, primeScrollPosition } from "@/lib/primeMotion";
 import { aplicarOrdemRelatorios, moverRelatorio } from "@/lib/ordemRelatorios";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -472,11 +473,28 @@ export default function Relatorios() {
     catch { return ""; }
   });
 
+  const raiz = useRef<HTMLDivElement>(null);
+  const posicaoDaLista = useRef(0);
+  const noCelular = () => window.matchMedia?.("(max-width: 767px)").matches ?? false;
+  const rolarPara = (top: number) => requestAnimationFrame(() =>
+    primeScroller(raiz.current?.closest("main") ?? null).scrollTo?.({ top, behavior: "instant" }));
+
   const abrirRelatorio = (id: string) => {
+    if (noCelular()) {
+      // No celular a planilha ocupa a tela sozinha; guarda o ponto da lista para a volta.
+      if (!selectedRelatorioId) posicaoDaLista.current = primeScrollPosition(primeScroller(raiz.current?.closest("main") ?? null)).top;
+      rolarPara(0);
+    }
     setSelectedRelatorioId(id);
     setUltimoRelatorioId(id);
     try { sessionStorage.setItem(ULTIMO_RELATORIO_KEY, id); }
     catch { /* navigation still works without storage */ }
+  };
+
+  const voltarAosRelatorios = async () => {
+    if (rascunhoPendente && !(await confirm({ mensagem: "Há valores digitados que ainda não foram adicionados à planilha. Sair mesmo assim?", confirmar: "Sair", perigo: true }))) return;
+    setSelectedRelatorioId("");
+    rolarPara(posicaoDaLista.current);
   };
 
   const limparFiltros = () => {
@@ -754,16 +772,23 @@ export default function Relatorios() {
     );
   };
 
+  const planilhaAberta = activeTab === "relatorio" && Boolean(currentRelatorio);
+
   return (
-    <div className="space-y-4 md:space-y-8">
+    <div ref={raiz} data-planilha-aberta={planilhaAberta || undefined} className="space-y-4 md:space-y-8">
+      {planilhaAberta && (
+        <button type="button" onClick={() => void voltarAosRelatorios()} className="planilha-voltar md:hidden">
+          <ArrowLeft size={18} aria-hidden="true" /> Voltar aos relatórios
+        </button>
+      )}
       {/* Abas de Navegação */}
       <div data-cpa={visualPrime ? "abas" : undefined} className="flex gap-1 p-1 rounded-xl border border-white/10 w-fit max-w-full overflow-x-auto"
         style={{ background: "rgba(255,255,255,0.03)" }}
       >
         {[
           { id: "relatorio", label: "Relatório" },
-          { id: "reembolso", label: `💸 Reembolso (${relatoriosReembolso.length})` },
-          { id: "reembolso-hist", label: `Histórico de Reembolso (${relatoriosReembolsoHist.length})` },
+          { id: "reembolso", label: <><span className="max-md:hidden">💸 </span>Reembolso ({relatoriosReembolso.length})</> },
+          { id: "reembolso-hist", label: <>Histórico<span className="max-md:hidden"> de Reembolso</span> ({relatoriosReembolsoHist.length})</> },
           { id: "lixeira", label: `Lixeira (${relatoriosLixeira.length})` },
         ].map((tab) => (
           <button aria-pressed={visualPrime ? activeTab === tab.id : undefined} key={tab.id} onClick={() => setActiveTab(tab.id as any)}
@@ -800,6 +825,7 @@ export default function Relatorios() {
             <button
               onClick={() => setShowNewForm(!showNewForm)}
               disabled={criandoRelatorio}
+              data-cpa={visualPrime ? "criar" : undefined}
               className="flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl font-bold min-h-[44px] w-full md:w-auto text-[#050b18] transition-all hover:scale-[1.02]"
               style={{ background: "linear-gradient(135deg, #d4a017, #f59e0b)" }}
             >
@@ -1096,7 +1122,7 @@ export default function Relatorios() {
                       setFinalizarDialogId(selectedRelatorioId);
                     }
                   }}
-                  className="mt-6 px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors font-medium disabled:opacity-50"
+                  className="mt-6 w-full md:w-auto px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors font-medium disabled:opacity-50"
                 >
                   ✓ Finalizar Relatório
                 </button>

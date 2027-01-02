@@ -13,7 +13,7 @@ import { AppProvider, useApp } from "@/contexts/AppContext";
 import { BlocoNotasProvider } from "@/contexts/BlocoNotasContext";
 import { SupabaseProvider } from "@/contexts/SupabaseContext";
 import Login from "@/pages/Login";
-import { Ellipsis, Moon, Sun, LogOut, Key, RefreshCw, X } from "lucide-react";
+import { Ellipsis, Moon, Sun, LogOut, UserRound, Key, RefreshCw, X } from "lucide-react";
 import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { toast } from "sonner";
 import { useAuth } from "@/_core/hooks/useAuth";
@@ -475,7 +475,7 @@ function ContaPrime({ alterarSenha, nome, atualizar, sair, carregando }: { alter
         if (!event.ctrlKey) setAberto(atual => !atual);
       }}
     >
-      <PrimeEmblem /><span className="min-w-0"><b className="block text-sm">Minha conta</b><small className="block min-w-0 truncate" title={nome}>{nome}</small></span><Ellipsis size={16} />
+      <PrimeEmblem /><UserRound className="cp-perfil-icone hidden" size={20} aria-hidden="true" /><span className="min-w-0"><b className="block text-sm">Minha conta</b><small className="block min-w-0 truncate" title={nome}>{nome}</small></span><Ellipsis size={16} />
     </DropdownMenuTrigger>
     <DropdownMenuContent
       side="top"
@@ -615,6 +615,7 @@ function HeaderWithThemeToggle({
             <RefreshCw size={18} className={isRefreshing ? "animate-spin" : ""} />
           </button>}
 
+          <span className="cp-tema-topo contents">
           <button
             onClick={toggleTheme}
             className="p-2 rounded-xl transition-all duration-300 min-h-[42px] min-w-[42px] flex items-center justify-center hover:bg-white/10 hover:scale-105 active:scale-95"
@@ -629,6 +630,7 @@ function HeaderWithThemeToggle({
           >
             {theme === "light" ? <Moon size={19} /> : <Sun size={19} />}
           </button>
+          </span>
 
           {!visualPrime && <button
             onClick={logout}
@@ -646,7 +648,13 @@ function HeaderWithThemeToggle({
           </button>}
 
           <div className="md:hidden">
-            <MobileNav tabs={tabs} activeTab={activeTab} onTabChange={onTabChange} ambientControl={ambientControl} />
+            <MobileNav tabs={tabs} activeTab={activeTab} onTabChange={onTabChange} ambientControl={<>
+              {ambientControl}
+              <button type="button" className="prime-ambient-control mt-2" onClick={toggleTheme}>
+                {theme === "light" ? <Moon size={17} aria-hidden="true" /> : <Sun size={17} aria-hidden="true" />}
+                Usar modo {theme === "light" ? "noturno" : "claro"}
+              </button>
+            </>} />
           </div>
         </div>
 

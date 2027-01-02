@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.56.0 · Painel melhor no celular
+
+- Barra fixa no rodapé com Início, Operações, Faturamento, Despesas e Mais. O topo ocupa uma linha só. Ela some enquanto o teclado está aberto.
+- Abrir um relatório mostra só a planilha, com "Voltar aos relatórios". A volta cai no mesmo ponto da lista e avisa se houver valor digitado sem adicionar.
+- Planilha sem arrastar para o lado: cada lançamento vira um cartão. Teclado numérico nos valores.
+- Abas inteiras na tela em Minhas Operações. Filtros de Blogueiros recolhidos, lista das Chaves Pix antes da importação, calendário de despesas sem valor cortado e duas placas por linha em Premiações.
+- Tudo acima vale até 767 px. No computador mudam só: barra de progresso das Premiações visível, data do prazo das casas em dia/mês/ano e um acento corrigido.
+
 ## 1.55.0 · Painel mais rápido e logo em 3D
 
 - O papel de parede (1,4 MB) saiu da consulta de aparência, repetida a cada minuto por todos os usuários. Agora tem endereço próprio (/api/fundo) e o navegador guarda a imagem.

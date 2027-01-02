@@ -15,8 +15,8 @@ export default function MinhasOperacoes() {
   const subTabs = [
     { id: "operacao-cpa", label: "Operação CPA", icon: <FileText size={16} /> },
     { id: "gerenciar-casas", label: "Criação Meta", icon: <Home size={16} /> },
-    { id: "casas-finalizadas", label: "Casas Finalizadas", icon: <CheckCircle size={16} /> },
-    { id: "relatorios-finalizados", label: "Relatórios Finalizados", icon: <List size={16} /> },
+    { id: "casas-finalizadas", label: "Casas Finalizadas", curto: "Casas feitas", icon: <CheckCircle size={16} /> },
+    { id: "relatorios-finalizados", label: "Relatórios Finalizados", curto: "Relatórios feitos", icon: <List size={16} /> },
     { id: "bloco-notas", label: "Bloco de notas", icon: <NotebookPen size={16} /> },
   ];
 
@@ -41,7 +41,7 @@ export default function MinhasOperacoes() {
             }`}
           >
             {tab.icon}
-            {tab.label}
+            {tab.curto ? <><span className="max-md:hidden">{tab.label}</span><span className="md:hidden">{tab.curto}</span></> : tab.label}
           </button>
         ))}
       </div>

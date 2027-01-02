@@ -53,6 +53,8 @@ const fmt = (v: number) =>
 const valorOculto = "••••";
 const camposValores = ["deposito", "redeposito", "saque", "bau"] as const;
 type CampoValor = (typeof camposValores)[number];
+/** No celular a linha vira um cartão e cada valor leva o próprio título. */
+const rotulosCampos: Record<CampoValor, string> = { deposito: "Depósito", redeposito: "Redepósito", saque: "Saque", bau: "Baú" };
 
 const inputStyle = "w-full px-2 py-1.5 rounded-lg text-right text-sm text-white font-mono bg-transparent border border-white/20 focus:outline-none focus:border-[#d4a017] focus:bg-white/5";
 
@@ -437,13 +439,13 @@ export default function RelatorioSpreadsheet({
             <tbody>
               {rows.map((row, idx) =>
                 !ocultarValores && editingId === row.numero ? (
-                  <tr key={idx} style={{ background: "rgba(212,160,23,0.06)", borderBottom: "1px solid rgba(212,160,23,0.15)" }}>
+                  <tr key={idx} className="planilha-linha-edicao" style={{ background: "rgba(212,160,23,0.06)", borderBottom: "1px solid rgba(212,160,23,0.15)" }}>
                     <td className="px-4 py-2 text-[#d4a017] font-black text-sm">
                       <div className="flex items-center justify-center gap-1.5"><Edit2 size={12} className="animate-pulse" />{row.numero}</div>
                     </td>
                     {camposValores.map((f) => (
-                      <td key={f} className="px-2 py-2">
-                        <input type="number"
+                      <td key={f} data-rotulo={rotulosCampos[f]} className="px-2 py-2">
+                        <input type="number" inputMode="decimal"
                           aria-label={`Editar ${f} da linha ${row.numero}`}
                           value={editRow?.[f] === 0 ? "" : editRow?.[f] || 0}
                           onChange={(e) => setEditRow({ ...editRow!, [f]: parseFloat(e.target.value) || 0 })}
@@ -452,7 +454,7 @@ export default function RelatorioSpreadsheet({
                         />
                       </td>
                     ))}
-                    <td className="px-4 py-2 text-right font-mono text-sm font-black"
+                    <td data-rotulo="Resultado" className="px-4 py-2 text-right font-mono text-sm font-black"
                       style={{ color: calc(editRow?.deposito||0,editRow?.redeposito||0,editRow?.saque||0,editRow?.bau||0) >= 0 ? "#4ade80" : "#f87171" }}
                     >
                       {fmt(calc(editRow?.deposito||0,editRow?.redeposito||0,editRow?.saque||0,editRow?.bau||0))}
@@ -479,9 +481,9 @@ export default function RelatorioSpreadsheet({
                   >
                     <td className="px-4 py-3 text-white/40 font-bold text-sm">{row.numero}</td>
                     {[row.deposito, row.redeposito, row.saque, row.bau].map((v, i) => (
-                      <td key={i} className={tdStyle}>{exibirValor(v)}</td>
+                      <td key={i} data-rotulo={rotulosCampos[camposValores[i]]} className={tdStyle}>{exibirValor(v)}</td>
                     ))}
-                    <td className={`${tdStyle} font-black`}
+                    <td data-rotulo="Resultado" className={`${tdStyle} font-black`}
                       style={{ color: ocultarValores ? undefined : row.resultado < 0 ? "#f87171" : row.resultado > 0 ? "#4ade80" : "rgba(255,255,255,0.5)" }}
                     >
                       {exibirValor(row.resultado)}
@@ -501,11 +503,11 @@ export default function RelatorioSpreadsheet({
               )}
 
               {/* Nova linha */}
-              {!ocultarValores && <tr style={{ background: "rgba(212,160,23,0.04)", borderTop: "1px solid rgba(212,160,23,0.15)" }}>
+              {!ocultarValores && <tr className="planilha-linha-nova" style={{ background: "rgba(212,160,23,0.04)", borderTop: "1px solid rgba(212,160,23,0.15)" }}>
                 <td className="px-4 py-3 text-[#d4a017]/60 font-black text-sm">{newRow.numero}</td>
                 {camposValores.map((f) => (
-                  <td key={f} className="px-2 py-2">
-                    <input type="number"
+                  <td key={f} data-rotulo={rotulosCampos[f]} className="px-2 py-2">
+                    <input type="number" inputMode="decimal"
                       ref={input => { camposNovaLinha.current[f] = input; }}
                       aria-label={`Novo ${f}`}
                       value={newRow[f] || ""}
@@ -516,7 +518,7 @@ export default function RelatorioSpreadsheet({
                     />
                   </td>
                 ))}
-                <td className="px-4 py-3 text-right font-mono text-sm font-black text-white/40">
+                <td data-rotulo="Resultado" className="px-4 py-3 text-right font-mono text-sm font-black text-white/40">
                   {fmt(calc(newRow.deposito, newRow.redeposito, newRow.saque, newRow.bau))}
                 </td>
                 <td className="px-4 py-3 text-center">
@@ -531,9 +533,9 @@ export default function RelatorioSpreadsheet({
               <tr className="planilha-linha-totais" style={{ background: "rgba(255,255,255,0.04)", borderTop: "2px solid rgba(255,255,255,0.1)" }}>
                 <td className="px-4 py-3 text-[9px] font-black uppercase tracking-widest text-white/40">TOTAL</td>
                 {[totals.deposito, totals.redeposito, totals.saque, totals.bau].map((v, i) => (
-                  <td key={i} className="px-4 py-3 text-right font-mono text-sm font-black text-white/60">{exibirValor(v)}</td>
+                  <td key={i} data-rotulo={rotulosCampos[camposValores[i]]} className="px-4 py-3 text-right font-mono text-sm font-black text-white/60">{exibirValor(v)}</td>
                 ))}
-                <td className="px-4 py-3 text-right font-mono text-base font-black"
+                <td data-rotulo="Resultado" className="px-4 py-3 text-right font-mono text-base font-black"
                   style={{ color: ocultarValores ? undefined : totals.resultado < 0 ? "#f87171" : totals.resultado > 0 ? "#4ade80" : "rgba(255,255,255,0.5)" }}
                 >
                   {exibirValor(totals.resultado)}
@@ -545,7 +547,7 @@ export default function RelatorioSpreadsheet({
           </div>
           <div className="flex items-center justify-between gap-2 px-4 py-2 flex-wrap">
             <p className="text-[9px] text-white/45 dark:text-white/30">
-              {ocultarValores ? "Valores ocultos. Revele os valores para editar." : "Dica: clique numa linha para editar · arraste a tabela para o lado no celular"}
+              {ocultarValores ? "Valores ocultos. Revele os valores para editar." : "Dica: toque numa linha para editar"}
             </p>
             {onRestoreRows && (
               <button

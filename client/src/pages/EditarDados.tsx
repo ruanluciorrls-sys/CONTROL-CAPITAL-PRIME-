@@ -15,7 +15,7 @@ export default function EditarDados() {
           <div>
             <h1 className="text-2xl font-black text-foreground">Plataformas</h1>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              Calendario de plataformas e prazos da operacao
+              Calendário de plataformas e prazos da operação
             </p>
           </div>
         </div>

@@ -225,13 +225,18 @@ export default function ChavesPix() {
           ))}
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <button type="button" className="pix-importar md:hidden"
+          onClick={() => document.getElementById("importar-chaves")?.scrollIntoView({ block: "start" })}>
+          <Plus size={18} aria-hidden="true" /> Importar chaves
+        </button>
+
+        <div data-cp={visualPrime ? "colunas" : undefined} className="grid grid-cols-1 lg:grid-cols-12 gap-6">
 
           {/* Left Column */}
           <div className="lg:col-span-4 space-y-4">
 
             {/* Import Box */}
-            <div className="rounded-2xl p-5 border border-white/8" style={{ background: "linear-gradient(145deg, #070e20, #0c1524)" }}>
+            <div id="importar-chaves" className="rounded-2xl p-5 border border-white/8" style={{ background: "linear-gradient(145deg, #070e20, #0c1524)" }}>
               <div className="flex items-center gap-3 mb-5">
                 <div className="w-8 h-8 rounded-xl flex items-center justify-center text-[#050b18] font-black text-lg" style={{ background: "linear-gradient(135deg, #d4a017, #f59e0b)" }}>+</div>
                 <div>

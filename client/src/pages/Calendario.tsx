@@ -198,9 +198,10 @@ export default function Calendario() {
                 : "Calendário compartilhado pelo administrador."}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 max-md:w-full">
             {canCreate && <button
               disabled={listQuery.isPending || listQuery.isError}
+              data-nova-plataforma=""
               onClick={() => setShowForm(!showForm)}
               className="flex items-center gap-2 px-4 py-2 rounded-xl font-bold text-xs text-[#050b18] transition-all hover:scale-[1.02] disabled:opacity-50"
               style={{ background: "linear-gradient(135deg, #d4a017, #f59e0b)" }}

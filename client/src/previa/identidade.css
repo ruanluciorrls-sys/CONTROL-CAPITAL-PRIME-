@@ -318,3 +318,5 @@ html[data-prime-teste] :is(.prime-shell .cp-financas, .prime-shell, [role=dialog
   100% { background-position:100% 0 }
 }
 @media (prefers-reduced-motion: reduce) { [data-prime-teste] .prime-shell .sticky h1::before { animation:none } }
+
+[data-prime-teste] .prime-shell main [role=progressbar] > div[class*="bg-gradient-"]:not(button) { background:linear-gradient(90deg,#b71632,#ff5a72) !important }

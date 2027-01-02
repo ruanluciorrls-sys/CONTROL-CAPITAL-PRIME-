@@ -62,6 +62,7 @@ export default function BlogueirosBonus() {
     if (grupo) grupo.push(item);
     else porDia.set(dia, [item]);
   }
+  const [filtrosAbertos, setFiltrosAbertos] = useState(false);
   const temFiltros = periodo.tipo !== "todos" || origem !== "todos" || movimento !== "todos" || tipo !== "todos" || busca !== "";
 
   function limparFiltros() {
@@ -147,17 +148,19 @@ export default function BlogueirosBonus() {
       <div className="space-y-3 rounded-2xl border border-border bg-muted/20 p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="flex items-center gap-2 text-sm font-bold"><SlidersHorizontal size={16} className="text-[#d4a017]" aria-hidden="true" /> Filtros do histórico</h3>
+          <button type="button" aria-expanded={filtrosAbertos} onClick={() => setFiltrosAbertos(v => !v)}
+            className={botao + " border-border hover:bg-muted md:hidden"}>{filtrosAbertos ? "Recolher" : "Mostrar"}</button>
           {temFiltros && <button type="button" className={botao + " border-border hover:bg-muted"} onClick={limparFiltros}>Limpar filtros</button>}
         </div>
-        <SeletorPeriodoBlogueiros key={reinicio} periodo={periodo} hoje={hoje}
-          onChange={valor => { moverHistorico(); setPeriodo(valor); setLimite(lote); }} />
+        <div className={filtrosAbertos ? undefined : "max-md:hidden"}><SeletorPeriodoBlogueiros key={reinicio} periodo={periodo} hoje={hoje}
+          onChange={valor => { moverHistorico(); setPeriodo(valor); setLimite(lote); }} /></div>
         <label className="relative block">
           <span className="sr-only">Buscar lançamentos</span>
           <Search size={17} aria-hidden="true" className="pointer-events-none absolute left-3 top-3.5 text-slate-400" />
           <input type="search" className={campo + " pl-9"} placeholder="Buscar por blogueiro, casa, jogo ou anotação" value={busca}
             onChange={e => { setBusca(e.target.value); setLimite(lote); }} />
         </label>
-        <div className="grid gap-2 sm:grid-cols-3">
+        <div className={"grid gap-2 sm:grid-cols-3" + (filtrosAbertos ? "" : " max-md:hidden")}>
           <label className="grid gap-1 text-sm font-semibold">Origem
             <select aria-label="Origem dos lançamentos" className={campo} value={origem} onChange={e => { moverHistorico(); setOrigem(e.target.value as typeof origem); setLimite(lote); }}>
               <option value="todos">Todas as origens</option><option value="blogueiros">Blogueiros / Bônus</option><option value="manual">Receitas manuais</option>

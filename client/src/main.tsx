@@ -16,6 +16,7 @@ import { laboratorio } from "./previa/laboratorio";
 if (visualPrime) {
   document.documentElement.dataset.primeTeste = "on";
   void import("./previa/identidade.css");
+  void import("./previa/celular.css");
 }
 if (emPrevia) {
   document.addEventListener("visibilitychange", () => {

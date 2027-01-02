@@ -110,4 +110,24 @@ describe('MobileNav Component', () => {
     expect(screen.getByText('Relatórios')).toBeDefined();
     expect(screen.getByText('Configurações')).toBeDefined();
   });
+
+  it("no celular mostra os atalhos no rodapé e abre o menu em Mais", () => {
+    const largura = window.innerWidth;
+    vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 375 });
+    try {
+      const mudar = vi.fn();
+      render(<MobileNav tabs={[mockTabs[0], { id: "gasto-proxy", label: "Gastos / Despesas", icon: null }]} activeTab="dashboard" onTabChange={mudar} />);
+      const barra = within(screen.getByRole("navigation", { name: "Atalhos" }));
+      expect(barra.getByRole("button", { name: "Início" })).toHaveAttribute("aria-current", "page");
+      expect(barra.queryByRole("button", { name: "Faturamento" })).toBeNull();
+      fireEvent.click(barra.getByRole("button", { name: "Despesas" }));
+      expect(mudar).toHaveBeenCalledWith("gasto-proxy");
+      fireEvent.click(barra.getByRole("button", { name: "Mais" }));
+      expect(screen.getByRole("navigation", { name: "Navegação móvel" })).toBeDefined();
+    } finally {
+      vi.unstubAllGlobals();
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: largura });
+    }
+  });
 });

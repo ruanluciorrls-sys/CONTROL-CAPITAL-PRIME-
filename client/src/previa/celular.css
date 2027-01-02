@@ -1,0 +1,190 @@
+/* Ajustes só para telas de até 767 px. O computador não lê nada deste arquivo. */
+.planilha-voltar, .pix-importar { display: none; }
+
+@media (max-width: 767px) {
+  /* ── Topo em uma linha ── */
+  html[data-prime-teste] .prime-shell .sticky > div.flex {
+    flex-direction: row; justify-content: space-between; gap: 8px;
+    padding: 6px 12px; padding-top: max(6px, env(safe-area-inset-top));
+  }
+  html[data-prime-teste] .prime-shell .sticky > div.flex > div:has(h1) { width: auto; flex: 1 1 0; min-width: 0; align-items: flex-start; }
+  html[data-prime-teste] .prime-shell .sticky h1 { font-size: 15px !important; letter-spacing: .07em !important; white-space: nowrap; }
+  html[data-prime-teste] .prime-shell .sticky h1::before { width: 34px; height: 34px; margin-right: 7px; }
+  html[data-prime-teste] .prime-shell .cp-cabecalho-conta { flex-wrap: nowrap; gap: 6px; flex: none; }
+  html[data-prime-teste] .cp-cabecalho-conta :is(.cp-tema-topo, button[title*=Instalar]) { display: none !important; }
+  html[data-prime-teste] .cp-cabecalho-conta .cp-perfil { display: grid; place-items: center; grid-template-columns: 1fr; width: 44px; min-height: 44px; padding: 0; }
+  html[data-prime-teste] .cp-cabecalho-conta .cp-perfil > * { display: none !important; }
+  html[data-prime-teste] .cp-cabecalho-conta .cp-perfil > .cp-perfil-icone { display: block !important; }
+  html[data-prime-teste] .cp-cabecalho-conta > button,
+  html[data-prime-teste] .cp-cabecalho-conta button[aria-label$=" menu"] { min-width: 44px; min-height: 44px; }
+
+  /* ── Barra de atalhos no rodapé ── */
+  .barra-celular {
+    position: fixed; inset: auto 0 0; z-index: 40;
+    display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
+    padding: 5px 4px calc(5px + env(safe-area-inset-bottom));
+    background: #0c0b0d; border-top: 1px solid #ffffff24; box-shadow: 0 -8px 24px #0008;
+  }
+  .barra-celular button {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    min-height: 50px; min-width: 0; border-radius: 12px;
+    color: #bdb9c0; font-size: 11px; font-weight: 650; letter-spacing: -.01em;
+    touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+  }
+  .barra-celular button > span { display: grid; place-items: center; width: 40px; height: 26px; border-radius: 13px; }
+  .barra-celular button svg { width: 20px; height: 20px; }
+  .barra-celular button[aria-current=page] { color: #fff; }
+  .barra-celular button[aria-current=page] > span { background: #c3152f; color: #fff; }
+  .barra-celular button:focus-visible { outline: 2px solid #ff637b; outline-offset: -2px; }
+  /* Com o teclado aberto a barra sai do caminho. */
+  body:has(main :is(input:not([type=checkbox], [type=radio], [type=file]), textarea):focus) .barra-celular { display: none; }
+  html[data-prime-teste] .prime-shell main { padding: 14px 12px calc(84px + env(safe-area-inset-bottom)); }
+  .prime-back-top { bottom: calc(72px + env(safe-area-inset-bottom)); }
+  [data-sonner-toaster] { bottom: calc(72px + env(safe-area-inset-bottom)) !important; }
+
+  /* ── Menu lateral na identidade atual ── */
+  html[data-prime-teste] .prime-mobile-drawer { background: linear-gradient(180deg, #17090d, #0b0a0c 40%) !important; border: 0 !important; border-left: 1px solid #ffffff24 !important; }
+  html[data-prime-teste] .prime-mobile-drawer > div:first-child { background: #2a0c14 !important; }
+  html[data-prime-teste] .prime-mobile-drawer > div:first-child span { background: none !important; -webkit-text-fill-color: #fff !important; }
+
+  /* ── Avisos ── */
+  html[data-prime-teste] [data-prime-avisos] button[style*=linear-gradient] { background: #c3152f !important; color: #fff !important; min-height: 44px; }
+
+  /* ── Minhas Operações: abas inteiras na tela ── */
+  html[data-prime-teste] .prime-shell .operacoes-abas { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; overflow: visible; }
+  html[data-prime-teste] .prime-shell .operacoes-abas button { grid-column: span 2; justify-content: center; gap: 5px; padding: 6px 4px; white-space: normal; line-height: 1.2; text-align: center; }
+  html[data-prime-teste] .prime-shell .operacoes-abas button:nth-child(-n+2) { grid-column: span 3; }
+  html[data-prime-teste] .prime-shell .operacoes-abas button:nth-child(n+3) svg { display: none; }
+  html[data-prime-teste] .prime-shell [data-cpa=abas] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  html[data-prime-teste] .prime-shell [data-cpa=abas] button { padding-inline: 6px; }
+  html[data-prime-teste] .prime-shell [data-cpa=atalhos] > button { flex: 1; }
+  html[data-prime-teste] .prime-shell main button[data-cpa=criar][style] { min-height: 50px; background: #c3152f !important; color: #fff !important; }
+  html[data-prime-teste] .prime-shell [data-cpa=lista] { margin-top: 14px; }
+  html[data-prime-teste] [data-cpa=cabecalho] { align-items: center; gap: 8px; }
+  html[data-prime-teste] [data-cpa=cabecalho] > h3 { flex: 1 1 62%; font-size: 14px; white-space: nowrap; }
+  html[data-prime-teste] [data-cpa=cabecalho] > div { display: contents; }
+  html[data-prime-teste] [data-cpa=cabecalho] button { white-space: nowrap; letter-spacing: 0; order: 1; flex: 1 1 40%; justify-content: center; min-height: 44px; }
+  html[data-prime-teste] [data-cpa=filtros] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html[data-prime-teste] [data-cpa=filtros] > svg { display: none; }
+  html[data-prime-teste] [data-cpa=filtros] > :is(input, button) { grid-column: 1 / -1; width: 100%; }
+  html[data-prime-teste] [data-cpa=filtros] > select { width: 100%; }
+  html[data-prime-teste] [data-cpa=lista] article button[aria-label^="Abrir "] { flex: 1; min-height: 46px; font-size: 14px; }
+  html[data-prime-teste] [data-cpa=lista] article button[aria-label*="opiar login"] { width: 44px; height: 44px; }
+
+  /* ── Planilha aberta: só ela na tela ── */
+  html[data-prime-teste] .operacoes-legiveis:has([data-planilha-aberta]) > :is(header, .operacoes-abas),
+  [data-planilha-aberta] :is([data-cpa=abas], [data-cpa=atalhos], [data-cpa=criar], [data-cpa=lista], .prime-forms-entry) { display: none !important; }
+  .planilha-voltar {
+    display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px 0 10px;
+    color: #fff; font-size: 14px; font-weight: 700; border: 1px solid #ffffff2e; border-radius: 12px; background: #1b1a1d;
+  }
+  html[data-prime-teste] .operacoes-planilha.planilha-fonte-ampliada { --planilha-neon: none; }
+  html[data-prime-teste] .operacoes-planilha.planilha-fonte-ampliada > * + * { margin-top: 10px; }
+  html[data-prime-teste] .operacoes-planilha.planilha-fonte-ampliada :is(.planilha-cabecalho, .planilha-metricas) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  html[data-prime-teste] .operacoes-planilha.planilha-fonte-ampliada :is(.planilha-cabecalho, .planilha-metricas) > div:empty { display: none; }
+  html[data-prime-teste] .operacoes-planilha.planilha-fonte-ampliada :is(.planilha-cabecalho > :nth-child(3), .planilha-metricas > :last-child:nth-child(odd)) { grid-column: 1 / -1; }
+  html[data-prime-teste] .operacoes-planilha.planilha-fonte-ampliada :is(.planilha-cabecalho, .planilha-metricas) .planilha-cartao { padding: 10px; border-radius: 14px; }
+  html[data-prime-teste] .operacoes-planilha.planilha-fonte-ampliada .planilha-cartao :is(p, span):not(.planilha-metrica, .planilha-titulo-casa, .planilha-titulo-agente) { font-size: 12px !important; letter-spacing: .02em; margin-block: 0; }
+  html[data-prime-teste] .operacoes-planilha.planilha-fonte-ampliada :is(.planilha-titulo-agente, .planilha-titulo-casa) { font-size: 17px; }
+  html[data-prime-teste] .operacoes-planilha.planilha-fonte-ampliada .planilha-metrica { font-size: 20px; }
+
+  /* Cada lançamento vira um cartão: nada fica escondido para o lado. */
+  html[data-prime-teste] .operacoes-planilha.planilha-fonte-ampliada .planilha-tabela { display: block; min-width: 0; }
+  html[data-prime-teste] .operacoes-planilha.planilha-fonte-ampliada .planilha-tabela thead { display: none; }
+  html[data-prime-teste] .operacoes-planilha.planilha-fonte-ampliada .planilha-tabela tbody { display: block; }
+  html[data-prime-teste] .operacoes-planilha.planilha-fonte-ampliada .planilha-tabela tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px 6px; align-items: center; padding: 8px 10px; }
+  html[data-prime-teste] .operacoes-planilha.planilha-fonte-ampliada .planilha-tabela td { width: auto !important; padding: 0; min-width: 0; }
+  html[data-prime-teste] .operacoes-planilha.planilha-fonte-ampliada .planilha-tabela td[class*=font-mono] { font-family: inherit; font-size: 12.5px; white-space: nowrap; letter-spacing: -.02em; }
+  html[data-prime-teste] .operacoes-planilha.planilha-fonte-ampliada .planilha-tabela td[data-rotulo]::before {
+    content: attr(data-rotulo); display: block; color: #b8b5bc; font: 600 11px/1.4 system-ui, sans-serif; letter-spacing: 0;
+  }
+  /* número · resultado · ações em cima, os quatro valores embaixo */
+  html[data-prime-teste] .operacoes-planilha.planilha-fonte-ampliada .planilha-tabela td:first-child { order: -3; text-align: left; font-size: 15px; }
+  html[data-prime-teste] .operacoes-planilha.planilha-fonte-ampliada .planilha-tabela td:first-child:not(.planilha-linha-totais *)::before { content: "Nº "; font-size: 11px; }
+  html[data-prime-teste] .operacoes-planilha.planilha-fonte-ampliada .planilha-tabela td[data-rotulo=Resultado] { order: -2; grid-column: span 2; text-align: left; font-size: 16px; }
+  html[data-prime-teste] .operacoes-planilha.planilha-fonte-ampliada .planilha-tabela td:last-child { order: -1; }
+  html[data-prime-teste] .operacoes-planilha.planilha-fonte-ampliada .planilha-linha-totais td:last-child { display: none; }
+  html[data-prime-teste] .operacoes-planilha.planilha-fonte-ampliada .planilha-linha-totais td[data-rotulo=Resultado] { grid-column: span 3; text-align: right; }
+  html[data-prime-teste] .operacoes-planilha.planilha-fonte-ampliada .planilha-tabela .planilha-acoes-linha { justify-content: flex-end; }
+  html[data-prime-teste] .operacoes-planilha.planilha-fonte-ampliada .planilha-tabela .planilha-acoes-linha button { width: 40px; min-height: 40px; padding: 0; }
+  /* digitação: dois campos por linha e o botão largo no fim */
+  html[data-prime-teste] .operacoes-planilha.planilha-fonte-ampliada .planilha-tabela :is(.planilha-linha-nova, .planilha-linha-edicao) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  html[data-prime-teste] .operacoes-planilha.planilha-fonte-ampliada .planilha-tabela :is(.planilha-linha-nova, .planilha-linha-edicao) td[data-rotulo=Resultado] { grid-column: auto; text-align: right; }
+  html[data-prime-teste] .operacoes-planilha.planilha-fonte-ampliada .planilha-tabela :is(.planilha-linha-nova, .planilha-linha-edicao) td:last-child { order: 1; grid-column: 1 / -1; }
+  html[data-prime-teste] .operacoes-planilha.planilha-fonte-ampliada .planilha-tabela :is(.planilha-linha-nova, .planilha-linha-edicao) td:last-child :is(button:first-child) { width: 100%; min-height: 48px; font-size: 15px; }
+  html[data-prime-teste] .operacoes-planilha.planilha-fonte-ampliada .planilha-tabela .planilha-linha-edicao td:last-child button:last-child { width: 56px; }
+  html[data-prime-teste] .operacoes-planilha.planilha-fonte-ampliada .planilha-tabela .planilha-linha-edicao td:first-child > div { justify-content: flex-start; }
+
+  html[data-prime-teste] .operacoes-planilha.planilha-fonte-ampliada .planilha-layout { gap: 10px; }
+  html[data-prime-teste] .operacoes-planilha.planilha-fonte-ampliada .planilha-resumo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  html[data-prime-teste] .operacoes-planilha.planilha-fonte-ampliada .planilha-resumo > * { margin: 0; padding: 10px; border-radius: 14px; }
+  html[data-prime-teste] .operacoes-planilha.planilha-fonte-ampliada .planilha-resumo > :nth-child(n+5) { grid-column: 1 / -1; }
+  html[data-prime-teste] .operacoes-planilha.planilha-fonte-ampliada .planilha-resumo .planilha-total.operacoes-valor-neon { font-size: 18px; }
+  html[data-prime-teste] .operacoes-planilha.planilha-fonte-ampliada .planilha-resumo .planilha-total.operacoes-valor-neon.destaque { font-size: 24px; }
+  html[data-prime-teste] .operacoes-planilha.planilha-fonte-ampliada .planilha-resumo :is(p, span)[class~=uppercase] { font-size: 12px; }
+
+  html[data-prime-teste] .prime-operations-head:not(#_) { padding: 0 2px; border: 0; background: none !important; box-shadow: none; }
+  html[data-prime-teste] .prime-operations-head :is(.prime-section-kicker) { display: none; }
+  html[data-prime-teste] .prime-operations-head::before { display: none; }
+  html[data-prime-teste] .operacoes-planilha > section { padding: 10px 12px; border: 1px solid #ffffff24; border-radius: 14px; }
+  html[data-prime-teste] .prime-shell .operacoes-planilha .planilha-cartao p { background: none !important; }
+
+  /* ── Botão principal de cada tela sempre em vermelho e fácil de tocar ── */
+  html[data-prime-teste] .prime-shell main :is(.cp-custo-cta, [data-nova-plataforma])[style] { background: #c3152f !important; color: #fff !important; min-height: 48px; }
+  html[data-prime-teste] .prime-shell main [data-nova-plataforma] { width: 100%; justify-content: center; font-size: 14px; }
+
+  /* ── Páginas que tinham margem dobrada ── */
+  html[data-prime-teste] .prime-shell main :is(.cp-financas, [data-carteira]).p-4 { padding: 0; }
+
+  /* ── Criação Meta ── */
+  html[data-prime-teste] .cp-metas { padding-inline: 0; }
+  html[data-prime-teste] .cp-metas .metas-abas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  html[data-prime-teste] .cp-metas .metas-abas button { padding-inline: 4px; }
+  html[data-prime-teste] .cp-metas .metas-filtros:not(#_) { border: 0; padding: 0; }
+  html[data-prime-teste] .cp-metas .metas-acoes > div { height: auto; min-height: 44px; }
+
+  /* ── Chaves Pix: a lista vem antes, importar fica a um toque ── */
+  .pix-importar {
+    display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px;
+    color: #fff; background: #c3152f; border-radius: 12px; font-size: 14px; font-weight: 750;
+  }
+  #importar-chaves { scroll-margin-top: 80px; }
+  html[data-prime-teste] [data-cp=colunas] > :last-child { order: -1; }
+  html[data-prime-teste] [data-carteira] [data-cp=totais] > div *:not(#_) { background: none !important; }
+  html[data-prime-teste] [data-carteira] [data-cp=filtros]:not(#_) { display: flex; flex-wrap: wrap; overflow: visible; }
+  html[data-prime-teste] [data-carteira] [data-cp=filtros] button:not(#_) { flex: 1 1 auto; flex-shrink: 0; min-width: max-content; padding-inline: 8px; font-size: 11px; letter-spacing: 0; }
+  html[data-prime-teste] [data-carteira] [data-cp=chave] .w-10 { font-size: 10px; white-space: nowrap; overflow-wrap: normal; }
+
+  /* ── Despesas ── */
+  html[data-prime-teste] .cp-despesas .cp-cal-grade button strong { font-size: 12px; }
+
+  /* ── Plataformas ── */
+  html[data-prime-teste] main[data-prime-aba=editar-dados] h2 { display: none; }
+  html[data-prime-teste] main:is([data-prime-aba=editar-dados], [data-prime-aba=calendario]) h2 + p { margin: 0; font-size: 12px; letter-spacing: 0; text-transform: none; color: #c6c5ca; }
+  html[data-prime-teste] .cp-cal-abas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+  html[data-prime-teste] main:is([data-prime-aba=editar-dados], [data-prime-aba=calendario]) table :is(th, td) { padding-inline: 8px; letter-spacing: 0; overflow-wrap: anywhere; }
+  html[data-prime-teste] main:is([data-prime-aba=editar-dados], [data-prime-aba=calendario]) table { table-layout: fixed; min-width: 0; }
+
+  /* ── Faturamento: extrato mais alto ── */
+  html[data-prime-teste] .prime-shell .fat-lista { max-height: 60dvh; }
+
+  /* ── Premiações: duas placas por linha ── */
+  html[data-prime-teste] .prime-shell main[data-prime-aba=premiacoes] header:not(#_) { background: none !important; border: 0; }
+  html[data-prime-teste] main[data-prime-aba=premiacoes] ul { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  html[data-prime-teste] main[data-prime-aba=premiacoes] ul > li { padding: 10px; gap: 10px; }
+  html[data-prime-teste] main[data-prime-aba=premiacoes] ul > li :is(h2, p) { font-size: 12.5px; line-height: 1.35; }
+
+  /* Os quatro totais já aparecem nos quadros logo abaixo. */
+  html[data-prime-teste] .operacoes-planilha.planilha-fonte-ampliada .planilha-linha-totais td[data-rotulo]:not([data-rotulo=Resultado]) { display: none; }
+  html[data-prime-teste] .prime-shell main .operacoes-planilha :is(.planilha-linha-nova, .planilha-linha-edicao) td:last-child button[style]:not(#_) { background: #c3152f !important; color: #fff !important; }
+  html[data-prime-teste] .operacoes-planilha .planilha-linha-edicao td:first-child svg { display: none; }
+  html[data-prime-teste] .prime-shell main .planilha-resumo p:not(#_, [style*=gradient]) { background: none !important; }
+  /* Espaço para o botão de subir não cobrir o "Finalizar". */
+  html[data-prime-teste] [data-planilha-aberta] { padding-bottom: 56px; }
+  html[data-prime-teste] .prime-back-top { color: #fff; background: #1b1a1d; border-color: #ffffff38; }
+}
+
+@media (max-width: 359px) {
+  html[data-prime-teste] .prime-shell .sticky h1 { font-size: 0 !important; }
+  .barra-celular button { font-size: 10px; letter-spacing: -.03em; }
+}

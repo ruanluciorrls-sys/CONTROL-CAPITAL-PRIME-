@@ -3,6 +3,15 @@ import { useState, useEffect, useId, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import InstallButton from "@/components/InstallButton";
 import { PrimeNavigation, type PrimeTab } from "@/components/PrimeNavigation";
+import { useIsMobile } from "@/hooks/useMobile";
+
+/** Atalhos fixos no rodapé; as demais páginas ficam no menu. */
+const ATALHOS: [string, string][] = [
+  ["dashboard", "Início"],
+  ["gerenciar-casas", "Operações"],
+  ["faturamento", "Faturamento"],
+  ["gasto-proxy", "Despesas"],
+];
 
 interface MobileNavProps {
   tabs: PrimeTab[];
@@ -26,6 +35,11 @@ export default function MobileNav({
   const trigger = useRef<HTMLButtonElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const menuId = useId();
+  const isMobile = useIsMobile();
+  const atalhos = ATALHOS.flatMap(([id, nome]) => {
+    const tab = tabs.find(t => t.id === id);
+    return tab ? [{ id, nome, icon: tab.icon }] : [];
+  });
 
   function fechar() {
     setIsMobileOpen(false);
@@ -67,6 +81,21 @@ export default function MobileNav({
       >
         {isMobileOpen ? <X size={22} /> : <Menu size={22} />}
       </button>
+
+      {isMobile && atalhos.length > 0 && createPortal(
+        <nav aria-label="Atalhos" className="barra-celular md:hidden">
+          {atalhos.map(({ id, nome, icon }) => (
+            <button key={id} type="button" aria-current={activeTab === id ? "page" : undefined}
+              onClick={() => onTabChange(id)}>
+              <span aria-hidden="true">{icon}</span>{nome}
+            </button>
+          ))}
+          <button type="button" aria-expanded={isMobileOpen} aria-current={atalhos.some(a => a.id === activeTab) ? undefined : "page"}
+            onClick={() => setIsMobileOpen(true)}>
+            <span aria-hidden="true"><Menu size={20} /></span>Mais
+          </button>
+        </nav>, document.body,
+      )}
 
       {/* Mobile Menu Overlay */}
       {isMobileOpen && createPortal(

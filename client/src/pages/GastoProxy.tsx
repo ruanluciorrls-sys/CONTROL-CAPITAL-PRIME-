@@ -107,7 +107,8 @@ function CalendarioCustos({ gastos, hoje, dia, selecionar, abrirDia }: {
                     : undefined,
                 }}>
                 <span>{i + 1}</span>
-                <strong>{valor >= 1000 ? compacto.format(valor) : valor.toLocaleString("pt-BR")}</strong>
+                <strong className="max-md:hidden">{valor >= 1000 ? compacto.format(valor) : valor.toLocaleString("pt-BR")}</strong>
+                <strong className="md:hidden">{valor === 0 ? "·" : valor >= 1000 ? compacto.format(valor) : Math.round(valor).toLocaleString("pt-BR")}</strong>
               </button>
             );
           })}

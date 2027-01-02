@@ -1,3 +1,4 @@
+import { formatarDia } from "@/lib/prazo";
 import { useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { useApp } from "@/contexts/AppContext";
@@ -449,7 +450,7 @@ export default function GerenciarCasas() {
                           </span>
                         )}
                       </div>
-                      {casa.prazo && <p className="text-xs text-muted-foreground">Prazo: {casa.prazo}</p>}
+                      {casa.prazo && <p className="text-xs text-muted-foreground">Prazo: {formatarDia(casa.prazo) || casa.prazo}</p>}
                     </div>
                   </div>
                   <button
